@@ -5587,7 +5587,30 @@
         "round_of": "Round of {size}",
         "qualification": "Qualifying",
         "group": "Matches"
-      }
+      },
+      "bracket_title": "Draw",
+      "bracket_hint": "Read the draw left to right — from the first round to the final. Pick a stage to start the draw from it.",
+      "all_matches": "All matches as a list",
+      "legend_walkover": "W/O — opponent did not show up",
+      "legend_retired": "ret. — retired during the match",
+      "loose_qualification": "More qualifying matches"
+    }
+  },
+  "bracketBoard": {
+    "tbd": "TBD",
+    "bye": "Bye",
+    "walkover": "W/O",
+    "retired": "ret.",
+    "champion": "Champion",
+    "third_place": "Third-place match",
+    "stages": "Bracket stages",
+    "short": {
+      "qualification": "Q",
+      "round_of": "R{size}",
+      "quarterfinal": "QF",
+      "semifinal": "SF",
+      "final": "Final",
+      "round": "R{n}"
     }
   }
 }

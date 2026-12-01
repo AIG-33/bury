@@ -7,7 +7,7 @@ describe("external rounds", () => {
     expect(roundOfSize("final")).toBeNull();
   });
 
-  it("orders final → 3rd place → semis → quarters → early rounds → qualification → meetings", () => {
+  it("orders qualification → early rounds → quarters → semis → 3rd place → final → meetings", () => {
     const order = [
       "group",
       "round_of_64",
@@ -20,14 +20,14 @@ describe("external rounds", () => {
       "round_of_32",
     ].sort((a, b) => externalRoundRank(a) - externalRoundRank(b));
     expect(order).toEqual([
-      "final",
-      "third_place",
-      "semifinal",
-      "quarterfinal",
-      "round_of_16",
-      "round_of_32",
-      "round_of_64",
       "qualification",
+      "round_of_64",
+      "round_of_32",
+      "round_of_16",
+      "quarterfinal",
+      "semifinal",
+      "third_place",
+      "final",
       "group",
     ]);
   });
@@ -41,8 +41,8 @@ describe("external rounds", () => {
       { id: "e", round: "group", position: null, played_at: "2026-04-11T11:30:00Z" },
     ]);
     expect(groups.map((g) => [g.round, g.matches.map((m) => m.id)])).toEqual([
-      ["final", ["b"]],
       ["semifinal", ["c", "a"]],
+      ["final", ["b"]],
       ["group", ["e", "d"]],
     ]);
   });

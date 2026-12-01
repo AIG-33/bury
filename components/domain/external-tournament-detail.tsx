@@ -1,9 +1,27 @@
 import { getTranslations } from "next-intl/server";
-import { CalendarDays, ExternalLink, MapPin, Trophy, UserRound, Users } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ExternalLink,
+  MapPin,
+  Trophy,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { BracketBoard } from "@/components/domain/bracket-board";
+import { getBracketBoardLabels } from "@/components/domain/bracket-board-labels";
 import { groupExternalMatchesByRound, roundOfSize } from "@/lib/external-tournaments/rounds";
+import { buildLtBracket } from "@/lib/external-tournaments/bracket";
+import {
+  fillPendingSlots,
+  type BoardColumn,
+  type BoardData,
+  type BoardEntrant,
+  type BoardMatch,
+} from "@/lib/brackets/board";
 import type {
   ExternalTournamentDetail,
   ExternalTournamentPlayer,
@@ -139,6 +157,45 @@ function MatchCard({
   );
 }
 
+function toBoardEntrants(
+  ids: Array<string | null>,
+  players: Record<string, ExternalTournamentPlayer>,
+): BoardEntrant[] {
+  return ids
+    .map((id) => (id ? players[id] : undefined))
+    .filter((p): p is ExternalTournamentPlayer => Boolean(p))
+    .map((p) => ({
+      name: p.display_name,
+      href: p.profile_url,
+      external: true,
+      badgeHref: p.our_player_id ? `/players/${p.our_player_id}` : null,
+    }));
+}
+
+function toBoardMatch(
+  m: ExternalMatchRow,
+  players: Record<string, ExternalTournamentPlayer>,
+): BoardMatch {
+  const side = (n: 1 | 2) => ({
+    entrants: toBoardEntrants(
+      n === 1 ? [m.side1_player1_id, m.side1_player2_id] : [m.side2_player1_id, m.side2_player2_id],
+      players,
+    ),
+    placeholder: "tbd" as const,
+    winner: m.winner_side === n,
+  });
+  return {
+    id: m.id,
+    sides: [side(1), side(2)],
+    sets: m.score?.sets ?? [],
+    decided: m.winner_side != null,
+    walkover: m.score?.walkover ?? false,
+    retired: m.score?.retired ?? false,
+    note: m.score ? null : m.score_text,
+    pending: false,
+  };
+}
+
 /**
  * Results page of a Liga Tennisa tournament (/tournaments/lt/[externalId]
  * and the /m twin). Tournament title and every player name link to
@@ -211,7 +268,73 @@ export async function ExternalTournamentDetailView({
     return t(`detail.rounds.${round}` as "detail.rounds.final");
   };
 
+  const bracket = buildLtBracket(matches);
+  const boardCopy = await getBracketBoardLabels();
+  let board: BoardData | null = null;
+  if (bracket) {
+    const columns: BoardColumn[] = [];
+    if (bracket.qualification) {
+      columns.push({
+        key: "qualification",
+        title: roundLabel("qualification"),
+        short: boardCopy.shortQualification,
+        kind: "qualification",
+        slots: bracket.qualification.map((m) => (m ? toBoardMatch(m, players) : null)),
+      });
+    }
+    for (const r of bracket.rounds) {
+      const size = roundOfSize(r.round);
+      columns.push({
+        key: r.round,
+        title: roundLabel(r.round),
+        short: size
+          ? boardCopy.shortRoundOf(size)
+          : boardCopy.short[r.round as "final" | "semifinal" | "quarterfinal"],
+        kind: "main",
+        slots: r.slots.map((m) => (m ? toBoardMatch(m, players) : null)),
+      });
+    }
+    board = {
+      columns: fillPendingSlots(columns),
+      thirdPlace: bracket.thirdPlace ? toBoardMatch(bracket.thirdPlace, players) : null,
+      champion: winnerIds ? toBoardEntrants(winnerIds, players) : null,
+    };
+  }
+  const hasWalkover = matches.some((m) => m.score?.walkover);
+  const hasRetired = matches.some((m) => m.score?.retired);
+
   const cardRadius = mobile ? "rounded-[20px]" : "rounded-xl2";
+
+  const roundList = (
+    <section className={mobile ? "space-y-4" : "space-y-6"}>
+      {rounds.map(({ round, matches: list }) => (
+        <div key={round}>
+          <h2
+            className={`mb-2.5 flex items-baseline gap-2 font-display font-extrabold text-grass-900 ${
+              mobile ? "text-[14px]" : "text-[17px]"
+            }`}
+          >
+            {roundLabel(round)}
+            <span className="font-mono text-xs font-bold tabular-nums text-ink-400">
+              ·&nbsp;{list.length}
+            </span>
+          </h2>
+          <ul className={mobile ? "space-y-2" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
+            {list.map((m) => (
+              <MatchCard
+                key={m.id}
+                match={m}
+                players={players}
+                t={t}
+                timeFmt={timeFmt}
+                mobile={mobile}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
 
   return (
     <div className={mobile ? "space-y-4" : "space-y-6"}>
@@ -384,35 +507,84 @@ export async function ExternalTournamentDetailView({
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
           </a>
         </div>
-      ) : (
-        <section className={mobile ? "space-y-4" : "space-y-6"}>
-          {rounds.map(({ round, matches: list }) => (
-            <div key={round}>
-              <h2
-                className={`mb-2.5 flex items-baseline gap-2 font-display font-extrabold text-grass-900 ${
-                  mobile ? "text-[14px]" : "text-[17px]"
-                }`}
-              >
-                {roundLabel(round)}
-                <span className="font-mono text-xs font-bold tabular-nums text-ink-400">
-                  ·&nbsp;{list.length}
+      ) : board && bracket ? (
+        <>
+          <section
+            className={`border border-[rgba(20,60,30,0.08)] bg-white ${cardRadius} ${
+              mobile ? "p-3.5" : "p-5 md:p-6"
+            }`}
+          >
+            <h2
+              className={`font-display font-extrabold text-grass-900 ${mobile ? "text-[16px]" : "text-[20px]"}`}
+            >
+              {t("detail.bracket_title")}
+            </h2>
+            <p
+              className={`mb-4 mt-1 leading-snug text-ink-500 ${mobile ? "text-[12px]" : "text-[13px]"}`}
+            >
+              {t("detail.bracket_hint")}
+            </p>
+            {bracket.looseQualification.length > 0 && (
+              <div className="mb-5">
+                <h3 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-clay-700">
+                  {t("detail.loose_qualification")}
+                </h3>
+                <ul className={mobile ? "space-y-2" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
+                  {bracket.looseQualification.map((m) => (
+                    <MatchCard
+                      key={m.id}
+                      match={m}
+                      players={players}
+                      t={t}
+                      timeFmt={timeFmt}
+                      mobile={mobile}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+            <BracketBoard data={board} labels={boardCopy.labels} size={variant} />
+            {hasWalkover || hasRetired ? (
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-semibold text-ink-500">
+                {hasWalkover ? (
+                  <span className="inline-flex items-center gap-1">
+                    {t("detail.legend_walkover")}
+                    <HelpTooltip term="walkover" />
+                  </span>
+                ) : null}
+                {hasRetired ? (
+                  <span className="inline-flex items-center gap-1">
+                    {t("detail.legend_retired")}
+                    <HelpTooltip term="retired" />
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+          </section>
+
+          <details
+            className={`group border border-[rgba(20,60,30,0.08)] bg-white/70 ${cardRadius} ${
+              mobile ? "p-3.5" : "p-5"
+            }`}
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-display text-[15px] font-extrabold text-grass-900 [&::-webkit-details-marker]:hidden">
+              <span>
+                {t("detail.all_matches")}
+                <span className="ml-2 font-mono text-xs font-bold tabular-nums text-ink-400">
+                  ·&nbsp;{matches.length}
                 </span>
-              </h2>
-              <ul className={mobile ? "space-y-2" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
-                {list.map((m) => (
-                  <MatchCard
-                    key={m.id}
-                    match={m}
-                    players={players}
-                    t={t}
-                    timeFmt={timeFmt}
-                    mobile={mobile}
-                  />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
+              </span>
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-ink-400 transition-transform group-open:rotate-180"
+                strokeWidth={2.4}
+                aria-hidden
+              />
+            </summary>
+            <div className="mt-4">{roundList}</div>
+          </details>
+        </>
+      ) : (
+        roundList
       )}
 
       <footer

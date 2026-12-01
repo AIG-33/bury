@@ -4,24 +4,24 @@ export function roundOfSize(round: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Display order on the results page: the final on top, qualification and meetings last. */
+/** Display order on the results page: qualification first, then rounds up to the final; meetings last. */
 export function externalRoundRank(round: string): number {
   switch (round) {
-    case "final":
-      return 0;
-    case "third_place":
-      return 1;
-    case "semifinal":
-      return 2;
-    case "quarterfinal":
-      return 3;
     case "qualification":
+      return 0;
+    case "quarterfinal":
+      return 97;
+    case "semifinal":
+      return 98;
+    case "third_place":
+      return 99;
+    case "final":
       return 100;
     case "group":
       return 101;
     default: {
       const n = roundOfSize(round);
-      return n ? 3 + Math.log2(n / 8) : 99;
+      return n ? 97 - Math.log2(n / 8) : 50;
     }
   }
 }

@@ -5593,7 +5593,30 @@
         "round_of": "1/{n} финала",
         "qualification": "Квалификация",
         "group": "Встречи"
-      }
+      },
+      "bracket_title": "Сетка турнира",
+      "bracket_hint": "Сетка читается слева направо — от первого круга до финала. Выберите стадию, чтобы начать схему с неё.",
+      "all_matches": "Все матчи списком",
+      "legend_walkover": "W/O — неявка соперника",
+      "legend_retired": "отказ — снятие по ходу матча",
+      "loose_qualification": "Ещё матчи квалификации"
+    }
+  },
+  "bracketBoard": {
+    "tbd": "Определится",
+    "bye": "Свободный проход",
+    "walkover": "W/O",
+    "retired": "отказ",
+    "champion": "Чемпион",
+    "third_place": "Матч за 3-е место",
+    "stages": "Стадии сетки",
+    "short": {
+      "qualification": "Квал.",
+      "round_of": "1/{n}",
+      "quarterfinal": "1/4",
+      "semifinal": "1/2",
+      "final": "Финал",
+      "round": "Р{n}"
     }
   }
 }
