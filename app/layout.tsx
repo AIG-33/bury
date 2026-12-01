@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Manrope, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { getOgImageAlt } from "@/lib/seo/og-image";
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
@@ -10,25 +10,27 @@ import { NativeBridge } from "@/components/mobile/native-bridge";
 //   Manrope 400/500/700/800 — body and display copy;
 //   Space Grotesk 500/600/700 — numeric accent (ELO, score, stats, price)
 //   mapped onto the --font-mono slot used by eyebrows/tabular numbers.
-const fontDisplay = Manrope({
-  subsets: ["latin", "latin-ext", "cyrillic"],
+// Self-hosted variable woff2 (latin + latin-ext + cyrillic subset): next/font/google
+// fetches from Google at build time and Vercel's build cache kept stale font URLs (404).
+const fontDisplay = localFont({
+  src: "./fonts/Manrope-Variable.woff2",
   variable: "--font-display",
   display: "swap",
-  weight: ["400", "500", "700", "800"],
+  weight: "200 800",
 });
 
-const fontSans = Manrope({
-  subsets: ["latin", "latin-ext", "cyrillic"],
+const fontSans = localFont({
+  src: "./fonts/Manrope-Variable.woff2",
   variable: "--font-sans",
   display: "swap",
-  weight: ["400", "500", "700", "800"],
+  weight: "200 800",
 });
 
-const fontMono = Space_Grotesk({
-  subsets: ["latin", "latin-ext"],
+const fontMono = localFont({
+  src: "./fonts/SpaceGrotesk-Variable.woff2",
   variable: "--font-mono",
   display: "swap",
-  weight: ["500", "600", "700"],
+  weight: "300 700",
 });
 
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
