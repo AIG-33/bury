@@ -1,12 +1,12 @@
 "use client";
 
 import { Link, usePathname } from "@/i18n/routing";
-import { Home, Swords, Trophy, GraduationCap, UserRound } from "lucide-react";
+import { Home, ListChecks, Swords, Trophy, GraduationCap, UserRound } from "lucide-react";
 
 export type BottomTabItem = {
   href: string;
   label: string;
-  icon: "home" | "sparrings" | "tournaments" | "coaches" | "profile";
+  icon: "home" | "matches" | "sparrings" | "tournaments" | "coaches" | "profile";
   badge?: number;
 };
 
@@ -16,6 +16,7 @@ type Props = {
 
 const ICONS = {
   home: Home,
+  matches: ListChecks,
   sparrings: Swords,
   tournaments: Trophy,
   coaches: GraduationCap,

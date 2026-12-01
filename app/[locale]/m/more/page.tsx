@@ -14,6 +14,7 @@ import {
   Instagram,
   KeyRound,
   LayoutDashboard,
+  ListChecks,
   LifeBuoy,
   LogIn,
   LogOut,
@@ -158,9 +159,10 @@ export default async function MobileMorePage({ params }: Props) {
             icon: Handshake,
             badge: pendingProposals,
           },
+          { href: "/m/game", label: t("more.open_matches"), icon: Swords },
         ]
       : []),
-    { href: "/m/game", label: t("more.open_matches"), icon: Swords },
+    { href: "/m/matches?scope=all", label: t("more.all_matches"), icon: ListChecks },
   ];
 
   const competitionGroup: MoreItem[] = [
@@ -333,10 +335,7 @@ function MoreGroup({ eyebrow, items }: { eyebrow: string; items: MoreItem[] }) {
                   {item.badge > 9 ? "9+" : item.badge}
                 </span>
               ) : null}
-              <ChevronRight
-                className="h-[16px] w-[16px] shrink-0 text-[#A7B5A9]"
-                strokeWidth={2}
-              />
+              <ChevronRight className="h-[16px] w-[16px] shrink-0 text-[#A7B5A9]" strokeWidth={2} />
             </>
           );
           return (

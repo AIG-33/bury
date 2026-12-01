@@ -25,7 +25,7 @@
     },
     "comped": {
       "title": "Comped",
-      "body": "Lesson given for free (promo, comp, friend). Unlike \u201Cunpaid\u201D — this is intentional, not a debt."
+      "body": "Lesson given for free (promo, comp, friend). Unlike “unpaid” — this is intentional, not a debt."
     },
     "walkover": {
       "title": "Walkover (WO)",
@@ -37,7 +37,7 @@
     },
     "rrule": {
       "title": "RRULE",
-      "body": "iCal standard for recurring events. Example: \u201Cevery Tue/Thu at 6 PM for 8 weeks\u201D."
+      "body": "iCal standard for recurring events. Example: “every Tue/Thu at 6 PM for 8 weeks”."
     },
     "liga_tennisa": {
       "title": "Liga Tennisa",
@@ -78,6 +78,10 @@
     "theme_preset": {
       "title": "Theme",
       "body": "Light, dark or auto. 'Auto' follows the viewer's device theme. The text color is chosen automatically for readability."
+    },
+    "dsq": {
+      "title": "DSQ (disqualification)",
+      "body": "A player is removed from the match by the umpire or organiser for a rules violation — the win goes to the opponent."
     }
   }
 }

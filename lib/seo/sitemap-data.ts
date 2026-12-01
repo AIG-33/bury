@@ -21,7 +21,7 @@ const STATIC_PUBLIC_PATHS: Array<{
   { path: "/coaches/map", priority: 0.75, changeFrequency: "weekly" },
   { path: "/venues", priority: 0.9, changeFrequency: "weekly" },
   { path: "/clubs", priority: 0.85, changeFrequency: "weekly" },
-  { path: "/matches", priority: 0.8, changeFrequency: "daily" },
+  { path: "/matches", priority: 0.9, changeFrequency: "hourly" },
   { path: "/help", priority: 0.5, changeFrequency: "monthly" },
   { path: "/help/guide", priority: 0.55, changeFrequency: "monthly" },
   { path: "/support", priority: 0.4, changeFrequency: "monthly" },

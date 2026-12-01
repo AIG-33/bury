@@ -72,16 +72,16 @@ export async function Footer({ authed }: Props) {
           </div>
 
           <FooterColumn title={t("groups.play")}>
-            <FooterLink href="/open-matches">{t("links.sparrings")}</FooterLink>
+            <FooterLink href="/matches">{t("links.matches")}</FooterLink>
             <FooterLink href="/tournaments">{t("links.tournaments")}</FooterLink>
             <FooterLink href="/coaches">{t("links.coaches")}</FooterLink>
             <FooterLink href="/clubs">{t("links.clubs")}</FooterLink>
+            {authed ? <FooterLink href="/open-matches">{t("links.sparrings")}</FooterLink> : null}
           </FooterColumn>
 
           <FooterColumn title={t("groups.browse")}>
             <FooterLink href="/venues">{t("links.venues")}</FooterLink>
             <FooterLink href="/players">{t("links.players")}</FooterLink>
-            <FooterLink href="/matches">{t("links.matches")}</FooterLink>
             <FooterLink href="/leaderboard">{t("links.leaderboard")}</FooterLink>
           </FooterColumn>
 

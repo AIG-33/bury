@@ -7,6 +7,14 @@ import { MFilterTool, MSearchTool } from "@/components/mobile/m-header-tools";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadMyRatingTab, type RatingMatchRow } from "@/lib/rating/history";
 import { computeRecord, formatSetsScore } from "@/lib/mobile/format";
+import { MatchFeedList } from "@/components/match/match-feed-list";
+import {
+  FEED_PAGE_SIZE,
+  feedQueryString,
+  hasActiveFilters,
+  parseFeedFilters,
+} from "@/lib/matches/feed";
+import { loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
@@ -14,36 +22,68 @@ import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 // Sticky header «Матчи» + search + filter, group-by segment (По дате /
 // Турниры / Клубы), dark summary card (сыграно · баланс · винрейт · форма),
 // grouped match rows with W/L badges, score and ±ELO.
+// Scope «Все матчи» (?scope=all, default for guests) shows the public feed of
+// PlayTennis + Liga Tennisa matches instead (lib/matches/feed.ts).
 // =============================================================================
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ group?: string; q?: string; result?: string; period?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+type Scope = "all" | "mine";
+
+function scopeSegment(t: (key: string) => string, scope: Scope) {
+  return (
+    <MSegment
+      items={[
+        {
+          label: t("matches.scope_all"),
+          href: "/m/matches?scope=all",
+          active: scope === "all",
+        },
+        {
+          label: t("matches.scope_mine"),
+          href: "/m/matches?scope=mine",
+          active: scope === "mine",
+        },
+      ]}
+    />
+  );
+}
 
 export default async function MobileMatchesPage({ params, searchParams }: Props) {
   const { locale } = await params;
-  const sp = await searchParams;
+  const rawSp = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("mobile");
-
-  const group =
-    sp.group === "tournaments" ? "tournaments" : sp.group === "clubs" ? "clubs" : "date";
 
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const scope: Scope =
+    rawSp.scope === "all" ? "all" : rawSp.scope === "mine" ? "mine" : user ? "mine" : "all";
+  if (scope === "all") {
+    return <AllMatchesScreen locale={locale} sp={rawSp} authed={!!user} />;
+  }
+
+  const sp = {
+    group: typeof rawSp.group === "string" ? rawSp.group : undefined,
+    q: typeof rawSp.q === "string" ? rawSp.q : undefined,
+    result: typeof rawSp.result === "string" ? rawSp.result : undefined,
+    period: typeof rawSp.period === "string" ? rawSp.period : undefined,
+  };
+  const group =
+    sp.group === "tournaments" ? "tournaments" : sp.group === "clubs" ? "clubs" : "date";
+
   // Two independent ladders → two loads, merged into one timeline. Each row
   // carries is_doubles + partner names, so the list can label pair matches.
   const [singlesTab, doublesTab] = user
     ? await Promise.all([loadMyRatingTab("singles"), loadMyRatingTab("doubles")])
     : [null, null];
-  let matches = [
-    ...(singlesTab?.recentMatches ?? []),
-    ...(doublesTab?.recentMatches ?? []),
-  ]
+  let matches = [...(singlesTab?.recentMatches ?? []), ...(doublesTab?.recentMatches ?? [])]
     .filter((m) => m.outcome === "completed")
     .sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at));
 
@@ -122,7 +162,7 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
   });
 
   const segHref = (nextGroup: string) => {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams({ scope: "mine" });
     if (nextGroup !== "date") next.set("group", nextGroup);
     for (const key of ["q", "result", "period"] as const) {
       if (sp[key]) next.set(key, sp[key] as string);
@@ -169,7 +209,8 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
           </>
         }
       >
-        <div className="mt-3">
+        <div className="mt-3 space-y-2">
+          {scopeSegment(t, "mine")}
           <MSegment
             items={[
               { label: t("matches.seg_date"), href: segHref("date"), active: group === "date" },
@@ -365,6 +406,130 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
       </MContent>
 
       <MTabBar labels={getMobileTabLabels(t)} playLabels={getMobilePlayLabels(t)} authed={!!user} />
+    </div>
+  );
+}
+
+async function AllMatchesScreen({
+  locale,
+  sp,
+  authed,
+}: {
+  locale: string;
+  sp: Record<string, string | string[] | undefined>;
+  authed: boolean;
+}) {
+  const t = await getTranslations("mobile");
+  const tf = await getTranslations("matchFeed");
+  const filters = parseFeedFilters(sp);
+  const now = new Date();
+  const [feed, cities] = await Promise.all([loadMatchFeed(filters, now), loadMatchFeedCities()]);
+  const withScope = (qs: string) => `/m/matches?scope=all${qs ? `&${qs.slice(1)}` : ""}`;
+  const loadMoreHref = feed.hasMore
+    ? withScope(feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE }))
+    : null;
+  const active = hasActiveFilters(filters);
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <MStickyHeader
+        title={t("matches.title")}
+        actions={
+          <>
+            <MSearchTool
+              placeholder={t("matches.all_search_placeholder")}
+              ariaLabel={t("common.search")}
+            />
+            <MFilterTool
+              title={t("common.filters")}
+              applyLabel={t("common.apply")}
+              resetLabel={t("common.reset")}
+              anyLabel={t("common.any")}
+              ariaLabel={t("common.filters")}
+              groups={[
+                {
+                  param: "period",
+                  label: tf("filter.period_label"),
+                  options: (["today", "7d", "30d", "year"] as const).map((p) => ({
+                    value: p,
+                    label: tf(`filter.period.${p}`),
+                  })),
+                },
+                {
+                  param: "source",
+                  label: tf("filter.source_label"),
+                  options: (["playtennis", "liga_tennisa"] as const).map((s) => ({
+                    value: s,
+                    label: tf(`filter.source.${s}`),
+                  })),
+                },
+                {
+                  param: "status",
+                  label: tf("filter.status_label"),
+                  options: (["played", "upcoming"] as const).map((s) => ({
+                    value: s,
+                    label: tf(`filter.status.${s}`),
+                  })),
+                },
+                ...(cities.length > 1
+                  ? [
+                      {
+                        param: "city",
+                        label: tf("filter.city_label"),
+                        options: cities.map((c) => ({ value: c, label: c })),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </>
+        }
+      >
+        {authed ? <div className="mt-3">{scopeSegment(t, "all")}</div> : null}
+      </MStickyHeader>
+
+      <MContent className="flex-1 pt-4">
+        <p className="mb-3 text-[12px] font-semibold tabular-nums text-ink-500">
+          {tf("filter.found", { count: feed.total })}
+        </p>
+        {feed.failed ? (
+          <MEmptyState
+            title={tf("error.title")}
+            body={tf("error.body")}
+            cta={tf("error.cta")}
+            href={withScope(feedQueryString(filters))}
+          />
+        ) : feed.matches.length === 0 ? (
+          active ? (
+            <MEmptyState
+              title={tf("empty.filtered_title")}
+              body={tf("empty.filtered_body")}
+              cta={tf("empty.filtered_cta")}
+              href="/m/matches?scope=all"
+            />
+          ) : (
+            <MEmptyState
+              title={tf("empty.title")}
+              body={tf("empty.body")}
+              cta={tf("empty.cta")}
+              href={authed ? "/me/matches" : "/login"}
+            />
+          )
+        ) : (
+          <MatchFeedList
+            matches={feed.matches}
+            total={feed.total}
+            loadMoreHref={loadMoreHref}
+            locale={locale}
+            now={now}
+            t={tf}
+            variant="mobile"
+          />
+        )}
+        <p className="mt-5 text-[11px] leading-snug text-ink-400">{tf("source_note")}</p>
+      </MContent>
+
+      <MTabBar labels={getMobileTabLabels(t)} playLabels={getMobilePlayLabels(t)} authed={authed} />
     </div>
   );
 }

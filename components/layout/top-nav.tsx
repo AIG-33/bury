@@ -10,17 +10,18 @@ import { MobileMenu, type MobileMenuItem } from "./mobile-menu";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { telegramBotUrl } from "@/lib/telegram/bot-link";
 
-// Top navigation — variant A "3 pillars + Profile".
+// Top navigation — variant A "4 pillars + Profile".
 // -------------------------------------------------
-// Public capsule (always 4 destinations) reflects the project's
-// positioning: Спарринги / Турниры / Тренеры / Клубы.
+// Public capsule (always 4 destinations): Матчи / Турниры / Тренеры / Клубы.
 // Authenticated users get an additional Profile dropdown that hides the
 // secondary "me/*" pages (rating, bookings, my matches, my tournaments,
-// the personalised matchmaker), so the visible header stays calm.
+// the personalised matchmaker) and the sparring board, so the visible
+// header stays calm.
 //
 // Removed from the visible bar (still reachable):
+//   * /open-matches → Profile dropdown + mobile menu (signed-in only);
+//                     the pages themselves stay public for shared links
 //   * /players  → footer + cross-links from /open-matches & /me/find
-//   * /matches  → footer
 //   * /venues   → footer + mobile menu (was a pillar pre-clubs)
 //   * /help     → "?" icon in the right cluster + footer
 export async function TopNav() {
@@ -96,13 +97,13 @@ export async function TopNav() {
         { group: "personal", href: "/me/tournaments", label: t("my_tournaments") },
         { group: "personal", href: "/me/bookings", label: t("bookings") },
         { group: "personal", href: "/me/rating", label: t("my_elo") },
-        { group: "public", href: "/open-matches", label: t("sparrings") },
+        { group: "personal", href: "/open-matches", label: t("sparrings") },
+        { group: "public", href: "/matches", label: t("matches") },
         { group: "public", href: "/tournaments", label: t("tournaments") },
         { group: "public", href: "/coaches", label: t("coaches") },
         { group: "public", href: "/clubs", label: t("clubs") },
         { group: "public", href: "/venues", label: t("venues") },
         { group: "public", href: "/players", label: t("players") },
-        { group: "public", href: "/matches", label: t("matches") },
         { group: "public", href: "/help", label: t("help") },
         ...footerItems,
         ...(isCoach
@@ -127,12 +128,12 @@ export async function TopNav() {
           : []),
       ]
     : [
-        { group: "public", href: "/open-matches", label: t("sparrings") },
+        { group: "public", href: "/matches", label: t("matches") },
         { group: "public", href: "/tournaments", label: t("tournaments") },
         { group: "public", href: "/coaches", label: t("coaches") },
         { group: "public", href: "/clubs", label: t("clubs") },
         { group: "public", href: "/venues", label: t("venues") },
-        { group: "public", href: "/matches", label: t("matches") },
+        { group: "public", href: "/players", label: t("players") },
         { group: "public", href: "/help", label: t("help") },
         ...footerItems,
       ];
@@ -141,8 +142,8 @@ export async function TopNav() {
   // source of truth, single visual treatment.
   const pillars = (
     <>
-      <NavLink href="/open-matches" tone="public">
-        {t("sparrings")}
+      <NavLink href="/matches" tone="public">
+        {t("matches")}
       </NavLink>
       <NavLink href="/tournaments" tone="public">
         {t("tournaments")}
@@ -216,6 +217,7 @@ export async function TopNav() {
                     { href: "/me/profile", label: t("my_profile"), icon: "user" },
                     { href: "/me/clubs", label: t("my_clubs"), icon: "tournaments" },
                     { href: "/me/find", label: t("my_finder"), icon: "finder" },
+                    { href: "/open-matches", label: t("sparrings"), icon: "sparrings" },
                     {
                       href: "/me/find/proposals",
                       label: t("my_proposals"),

@@ -3,9 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, usePathname } from "@/i18n/routing";
-import { CalendarClock, ChevronDown, Gauge, ListChecks, Search, Trophy, User } from "lucide-react";
+import {
+  CalendarClock,
+  ChevronDown,
+  Gauge,
+  ListChecks,
+  Search,
+  Swords,
+  Trophy,
+  User,
+} from "lucide-react";
 
-type IconKey = "user" | "matches" | "tournaments" | "bookings" | "finder" | "elo";
+type IconKey = "user" | "matches" | "tournaments" | "bookings" | "finder" | "sparrings" | "elo";
 
 type Item = {
   href: string;
@@ -23,6 +32,7 @@ const ICONS: Record<IconKey, typeof User> = {
   tournaments: Trophy,
   bookings: CalendarClock,
   finder: Search,
+  sparrings: Swords,
   elo: Gauge,
 };
 

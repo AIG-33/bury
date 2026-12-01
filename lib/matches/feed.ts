@@ -1,0 +1,427 @@
+// =============================================================================
+// Public match feed (/matches, /m/matches «Все матчи»): filter parsing, date
+// ranges, row normalisation and day grouping. Framework-free — the Supabase
+// query lives in feed-query.ts; everything here is unit-tested.
+//
+// Source of rows: the `public_match_feed` view (PlayTennis matches + Liga
+// Tennisa results, see supabase/migrations/20261201200000_public_match_feed.sql).
+// =============================================================================
+
+import { z } from "zod";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import type { DisplaySet } from "@/lib/tournaments/score-format";
+
+export const FEED_TZ = "Europe/Minsk";
+export const FEED_PAGE_SIZE = 30;
+export const FEED_MAX_LIMIT = 300;
+export const FEED_QUERY_MAX_LENGTH = 80;
+
+export const FEED_PERIODS = ["all", "today", "7d", "30d", "year", "custom"] as const;
+export const FEED_SOURCES = ["all", "playtennis", "liga_tennisa"] as const;
+export const FEED_STATUSES = ["all", "played", "upcoming"] as const;
+
+export type FeedPeriod = (typeof FEED_PERIODS)[number];
+export type FeedSourceFilter = (typeof FEED_SOURCES)[number];
+export type FeedStatusFilter = (typeof FEED_STATUSES)[number];
+export type FeedSource = Exclude<FeedSourceFilter, "all">;
+
+export type FeedFilters = {
+  period: FeedPeriod;
+  /** Custom range bounds, `YYYY-MM-DD` in Europe/Minsk, inclusive. */
+  from: string | null;
+  to: string | null;
+  q: string | null;
+  source: FeedSourceFilter;
+  status: FeedStatusFilter;
+  city: string | null;
+  /** Rows to render: grows by FEED_PAGE_SIZE with «Показать ещё». */
+  limit: number;
+};
+
+export const DEFAULT_FEED_FILTERS: FeedFilters = {
+  period: "all",
+  from: null,
+  to: null,
+  q: null,
+  source: "all",
+  status: "all",
+  city: null,
+  limit: FEED_PAGE_SIZE,
+};
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function first(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+function oneOf<T extends string>(list: readonly T[], v: string | undefined, fallback: T): T {
+  return v && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
+
+/** `YYYY-MM-DD` that is a real calendar date, else null. */
+export function parseIsoDate(v: string | undefined | null): string | null {
+  if (!v) return null;
+  const m = ISO_DATE.exec(v.trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    return null;
+  }
+  return m[0];
+}
+
+/** Calendar arithmetic on `YYYY-MM-DD` strings (timezone-free). */
+export function addDaysIso(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** Today's calendar date in the feed timezone. */
+export function feedToday(now: Date): string {
+  return formatInTimeZone(now, FEED_TZ, "yyyy-MM-dd");
+}
+
+/** Calendar day of an instant in the feed timezone. */
+export function feedDayOf(iso: string): string {
+  return formatInTimeZone(new Date(iso), FEED_TZ, "yyyy-MM-dd");
+}
+
+export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
+  let from = parseIsoDate(first(sp.from));
+  let to = parseIsoDate(first(sp.to));
+  if (from && to && from > to) [from, to] = [to, from];
+
+  const rawPeriod = first(sp.period);
+  let period = oneOf(FEED_PERIODS, rawPeriod, "all");
+  if (!rawPeriod && (from || to)) period = "custom";
+  if (period === "custom" && !from && !to) period = "all";
+  if (period !== "custom") {
+    from = null;
+    to = null;
+  }
+
+  const qRaw = first(sp.q)?.replace(/\s+/gu, " ").trim() ?? "";
+  const q = qRaw.length > 0 ? qRaw.slice(0, FEED_QUERY_MAX_LENGTH) : null;
+
+  const cityRaw = first(sp.city)?.trim() ?? "";
+  const city = cityRaw.length > 0 ? cityRaw.slice(0, 80) : null;
+
+  const limitNum = Number.parseInt(first(sp.limit) ?? "", 10);
+  const limit = Number.isFinite(limitNum)
+    ? Math.min(FEED_MAX_LIMIT, Math.max(FEED_PAGE_SIZE, limitNum))
+    : FEED_PAGE_SIZE;
+
+  return {
+    period,
+    from,
+    to,
+    q,
+    source: oneOf(FEED_SOURCES, first(sp.source), "all"),
+    status: oneOf(FEED_STATUSES, first(sp.status), "all"),
+    city,
+    limit,
+  };
+}
+
+/** True when anything narrows the feed (the limit alone doesn't count). */
+export function hasActiveFilters(f: FeedFilters): boolean {
+  return (
+    f.period !== "all" || f.q != null || f.source !== "all" || f.status !== "all" || f.city != null
+  );
+}
+
+/** Query string for a feed URL; default values are omitted to keep links short. */
+export function feedQueryString(f: FeedFilters, overrides: Partial<FeedFilters> = {}): string {
+  const next = { ...f, ...overrides };
+  const sp = new URLSearchParams();
+  if (next.period !== "all") sp.set("period", next.period);
+  if (next.period === "custom") {
+    if (next.from) sp.set("from", next.from);
+    if (next.to) sp.set("to", next.to);
+  }
+  if (next.q) sp.set("q", next.q);
+  if (next.source !== "all") sp.set("source", next.source);
+  if (next.status !== "all") sp.set("status", next.status);
+  if (next.city) sp.set("city", next.city);
+  if (next.limit > FEED_PAGE_SIZE) sp.set("limit", String(next.limit));
+  const qs = sp.toString();
+  return qs ? `?${qs}` : "";
+}
+
+/**
+ * UTC bounds for `event_at`: `gte` inclusive, `lt` exclusive. Presets end at
+ * the end of today (Minsk), so «7 дней» = today and the 6 days before.
+ */
+export function resolveDateRange(
+  f: Pick<FeedFilters, "period" | "from" | "to">,
+  now: Date,
+): { gte: string | null; lt: string | null } {
+  const today = feedToday(now);
+  const startOf = (day: string) => fromZonedTime(`${day}T00:00:00`, FEED_TZ).toISOString();
+  const tomorrow = addDaysIso(today, 1);
+  switch (f.period) {
+    case "today":
+      return { gte: startOf(today), lt: startOf(tomorrow) };
+    case "7d":
+      return { gte: startOf(addDaysIso(today, -6)), lt: startOf(tomorrow) };
+    case "30d":
+      return { gte: startOf(addDaysIso(today, -29)), lt: startOf(tomorrow) };
+    case "year":
+      return { gte: startOf(addDaysIso(today, -364)), lt: startOf(tomorrow) };
+    case "custom":
+      return {
+        gte: f.from ? startOf(f.from) : null,
+        lt: f.to ? startOf(addDaysIso(f.to, 1)) : null,
+      };
+    default:
+      return { gte: null, lt: null };
+  }
+}
+
+/** Escape `%`, `_` and `\` for a PostgREST `ilike` pattern. */
+export function escapeIlike(q: string): string {
+  return q.replace(/[\\%_]/gu, (m) => `\\${m}`);
+}
+
+/** `%term%` pattern for `search_names` (lower-cased in the view). */
+export function feedSearchPattern(q: string): string {
+  return `%${escapeIlike(q.toLowerCase())}%`;
+}
+
+// -----------------------------------------------------------------------------
+// Row normalisation
+// -----------------------------------------------------------------------------
+
+const nullableText = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
+const nullableUuid = z
+  .string()
+  .uuid()
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
+const intOrNull = z
+  .union([z.number(), z.null(), z.undefined()])
+  .transform((v) => (typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : null));
+
+const FeedSetRaw = z.object({ p1: intOrNull, p2: intOrNull, tb_p1: intOrNull, tb_p2: intOrNull });
+
+/** One row of `public.public_match_feed`. */
+export const MatchFeedRow = z.object({
+  id: z.string().uuid(),
+  source: z.enum(["playtennis", "liga_tennisa"]),
+  status: z.enum(["played", "upcoming"]),
+  event_at: nullableText,
+  is_doubles: z
+    .boolean()
+    .nullable()
+    .transform((v) => v ?? false),
+  sets: z.array(FeedSetRaw).nullable().catch(null),
+  score_note: nullableText,
+  winner_side: z
+    .union([z.literal(1), z.literal(2), z.null()])
+    .catch(null)
+    .optional()
+    .transform((v) => v ?? null),
+  walkover: z
+    .boolean()
+    .nullable()
+    .transform((v) => v ?? false),
+  retired: z
+    .boolean()
+    .nullable()
+    .transform((v) => v ?? false),
+  dsq: z
+    .boolean()
+    .nullable()
+    .transform((v) => v ?? false),
+  s1_p1_id: nullableUuid,
+  s1_p1_name: nullableText,
+  s1_p1_avatar: nullableText,
+  s1_p1_url: nullableText,
+  s1_p2_id: nullableUuid,
+  s1_p2_name: nullableText,
+  s1_p2_avatar: nullableText,
+  s1_p2_url: nullableText,
+  s2_p1_id: nullableUuid,
+  s2_p1_name: nullableText,
+  s2_p1_avatar: nullableText,
+  s2_p1_url: nullableText,
+  s2_p2_id: nullableUuid,
+  s2_p2_name: nullableText,
+  s2_p2_avatar: nullableText,
+  s2_p2_url: nullableText,
+  tournament_id: nullableUuid,
+  tournament_external_id: nullableText,
+  tournament_name: nullableText,
+  round_code: nullableText,
+  city: nullableText,
+});
+export type MatchFeedRow = z.infer<typeof MatchFeedRow>;
+
+export const MATCH_FEED_COLUMNS = Object.keys(MatchFeedRow.shape).join(", ");
+
+export type FeedPlayer = {
+  name: string | null;
+  /** PlayTennis profile id (own players, or LT players who linked their account). */
+  ourId: string | null;
+  avatarUrl: string | null;
+  /** Public ligatennisa.com profile. */
+  externalUrl: string | null;
+};
+
+export type FeedMatch = {
+  id: string;
+  source: FeedSource;
+  status: "played" | "upcoming";
+  eventAt: string | null;
+  isDoubles: boolean;
+  sets: DisplaySet[];
+  scoreNote: string | null;
+  winnerSide: 1 | 2 | null;
+  walkover: boolean;
+  retired: boolean;
+  dsq: boolean;
+  sides: [FeedPlayer[], FeedPlayer[]];
+  tournament: { name: string | null; href: string } | null;
+  roundCode: string | null;
+  city: string | null;
+};
+
+function player(
+  id: string | null,
+  name: string | null,
+  avatar: string | null,
+  url: string | null,
+): FeedPlayer | null {
+  if (!id && !name) return null;
+  const externalUrl = url && /^https:\/\//u.test(url) ? url : null;
+  return { name, ourId: id, avatarUrl: avatar, externalUrl };
+}
+
+export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
+  const side = (players: Array<FeedPlayer | null>) =>
+    players.filter((p): p is FeedPlayer => p != null);
+  const sets: DisplaySet[] = (r.sets ?? [])
+    .filter((s) => s.p1 != null && s.p2 != null)
+    .map((s) => ({ p1: s.p1 ?? 0, p2: s.p2 ?? 0, tb_p1: s.tb_p1, tb_p2: s.tb_p2 }));
+
+  let tournament: FeedMatch["tournament"] = null;
+  if (r.source === "playtennis" && r.tournament_id) {
+    tournament = { name: r.tournament_name, href: `/tournaments/${r.tournament_id}` };
+  } else if (r.source === "liga_tennisa" && r.tournament_external_id) {
+    tournament = {
+      name: r.tournament_name,
+      href: `/tournaments/lt/${encodeURIComponent(r.tournament_external_id)}`,
+    };
+  }
+
+  return {
+    id: r.id,
+    source: r.source,
+    status: r.status,
+    eventAt: r.event_at,
+    isDoubles: r.is_doubles,
+    sets,
+    scoreNote: r.score_note,
+    winnerSide: r.winner_side,
+    walkover: r.walkover,
+    retired: r.retired,
+    dsq: r.dsq,
+    sides: [
+      side([
+        player(r.s1_p1_id, r.s1_p1_name, r.s1_p1_avatar, r.s1_p1_url),
+        player(r.s1_p2_id, r.s1_p2_name, r.s1_p2_avatar, r.s1_p2_url),
+      ]),
+      side([
+        player(r.s2_p1_id, r.s2_p1_name, r.s2_p1_avatar, r.s2_p1_url),
+        player(r.s2_p2_id, r.s2_p2_name, r.s2_p2_avatar, r.s2_p2_url),
+      ]),
+    ],
+    tournament,
+    roundCode: r.round_code,
+    city: r.city,
+  };
+}
+
+/** Parse raw view rows; malformed rows are dropped, not thrown. */
+export function parseFeedRows(data: unknown[] | null | undefined): FeedMatch[] {
+  const out: FeedMatch[] = [];
+  for (const raw of data ?? []) {
+    const parsed = MatchFeedRow.safeParse(raw);
+    if (parsed.success) out.push(normalizeFeedRow(parsed.data));
+  }
+  return out;
+}
+
+/**
+ * Where a player name links: our profile wins (own players and LT players who
+ * linked their account), else the ligatennisa.com profile, else plain text.
+ */
+export function feedPlayerHref(
+  p: FeedPlayer,
+): { href: string; external: false } | { href: string; external: true } | null {
+  if (p.ourId) return { href: `/players/${p.ourId}`, external: false };
+  if (p.externalUrl) return { href: p.externalUrl, external: true };
+  return null;
+}
+
+/** Up to two initials for the avatar placeholder. */
+export function playerInitials(name: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/u).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const letters = parts.length === 1 ? [parts[0][0]] : [parts[0][0], parts[parts.length - 1][0]];
+  return letters.join("").toUpperCase();
+}
+
+// -----------------------------------------------------------------------------
+// Day grouping
+// -----------------------------------------------------------------------------
+
+export type FeedDayKind = "today" | "yesterday" | "tomorrow" | "date" | "unknown";
+
+export type FeedDayGroup<T> = {
+  /** `YYYY-MM-DD` in Europe/Minsk, or null for undated rows. */
+  day: string | null;
+  kind: FeedDayKind;
+  items: T[];
+};
+
+/** Consecutive rows (already sorted newest first) bucketed by Minsk calendar day. */
+export function groupFeedByDay<T extends { eventAt: string | null }>(
+  items: readonly T[],
+  now: Date,
+): Array<FeedDayGroup<T>> {
+  const today = feedToday(now);
+  const yesterday = addDaysIso(today, -1);
+  const tomorrow = addDaysIso(today, 1);
+  const groups: Array<FeedDayGroup<T>> = [];
+  for (const item of items) {
+    const day = item.eventAt ? feedDayOf(item.eventAt) : null;
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) {
+      last.items.push(item);
+      continue;
+    }
+    const kind: FeedDayKind =
+      day == null
+        ? "unknown"
+        : day === today
+          ? "today"
+          : day === yesterday
+            ? "yesterday"
+            : day === tomorrow
+              ? "tomorrow"
+              : "date";
+    groups.push({ day, kind, items: [item] });
+  }
+  return groups;
+}

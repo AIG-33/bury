@@ -67,7 +67,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   // Authenticated users get the badge for unread match proposals on Profile.
   const bottomTabs: BottomTabItem[] = [
     { href: "/", label: t("tab_home"), icon: "home" },
-    { href: "/open-matches", label: t("sparrings"), icon: "sparrings" },
+    { href: "/matches", label: t("matches"), icon: "matches" },
     { href: "/tournaments", label: t("tournaments"), icon: "tournaments" },
     { href: "/coaches", label: t("coaches"), icon: "coaches" },
     {

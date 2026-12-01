@@ -856,7 +856,7 @@
     "rating": "Rating",
     "my_elo": "My Elo",
     "bookings": "Bookings",
-    "matches": "Matches feed",
+    "matches": "Matches",
     "tournaments": "Tournaments",
     "my_tournaments": "My tournaments",
     "find": "Find a Player",
@@ -3999,7 +3999,7 @@
       "clubs": "Clubs",
       "venues": "Venues",
       "players": "Players",
-      "matches": "Matches feed",
+      "matches": "Matches",
       "leaderboard": "Leaderboard",
       "help": "Help",
       "login": "Sign in",
@@ -5352,7 +5352,10 @@
       "doubles_badge": "Doubles",
       "empty_title": "No matches found",
       "empty_body": "Play a match or clear the filters — your history will appear here.",
-      "no_score": "no score"
+      "no_score": "no score",
+      "scope_all": "All matches",
+      "scope_mine": "My matches",
+      "all_search_placeholder": "Player name"
     },
     "play": {
       "open": "Play — choose a scenario",
@@ -5379,7 +5382,7 @@
       "my_rating": "Rating history",
       "find_opponent": "Find an opponent",
       "match_proposals": "Match proposals",
-      "open_matches": "Sparring · open matches",
+      "open_matches": "Sparrings · open matches",
       "venues": "Courts & venues",
       "leaderboard": "Rating · leaderboard",
       "my_tournaments": "My tournaments",
@@ -5405,7 +5408,8 @@
       "elo_singles": "ELO {elo}",
       "elo_doubles": "Doubles {elo}",
       "guest_title": "You are not signed in",
-      "guest_body": "Sign in to play and track your rating"
+      "guest_body": "Sign in to play and track your rating",
+      "all_matches": "All matches · feed"
     },
     "rating": {
       "title": "Rating",
@@ -5597,5 +5601,105 @@
       "final": "Final",
       "round": "R{n}"
     }
+  },
+  "matchFeed": {
+    "meta_title": "Matches — PlayTennis and Liga Tennisa results",
+    "meta_description": "Every played and upcoming tennis match in Belarus: PlayTennis tournaments and friendlies plus Liga Tennisa results. Filter by date, player and tournament.",
+    "eyebrow": "Match feed",
+    "title": "Matches",
+    "subtitle": "Every played and upcoming match — PlayTennis tournaments and friendlies plus Liga Tennisa results in one feed.",
+    "stats": {
+      "total": "{count, plural, =0 {no matches} one {# match} other {# matches}}",
+      "playtennis": "PlayTennis",
+      "liga_tennisa": "Liga Tennisa"
+    },
+    "filter": {
+      "search_label": "Search by player",
+      "search_placeholder": "Player first or last name…",
+      "search_submit": "Search",
+      "search_clear": "Clear search",
+      "period_label": "Period",
+      "period": {
+        "all": "All time",
+        "today": "Today",
+        "7d": "7 days",
+        "30d": "30 days",
+        "year": "Year",
+        "custom": "Custom dates"
+      },
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "source_label": "Source",
+      "source": {
+        "all": "All",
+        "playtennis": "PlayTennis",
+        "liga_tennisa": "Liga Tennisa"
+      },
+      "status_label": "Status",
+      "status": {
+        "all": "All",
+        "played": "Played",
+        "upcoming": "Upcoming"
+      },
+      "city_label": "City",
+      "city_all": "All cities",
+      "reset": "Reset",
+      "found": "{count, plural, =0 {Nothing found} one {# match found} other {# matches found}}",
+      "aria": "Match filters"
+    },
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "tomorrow": "Tomorrow",
+      "unknown": "Date not set",
+      "count": "{count, plural, one {# match} other {# matches}}"
+    },
+    "badge": {
+      "playtennis": "PlayTennis",
+      "liga_tennisa": "Liga Tennisa",
+      "friendly": "Friendly",
+      "upcoming": "Upcoming",
+      "doubles": "Doubles",
+      "walkover": "W/O",
+      "retired": "Ret.",
+      "dsq": "DSQ"
+    },
+    "rounds": {
+      "final": "Final",
+      "third_place": "Third-place match",
+      "semifinal": "Semifinal",
+      "quarterfinal": "Quarterfinal",
+      "round_of": "Round of {size}",
+      "qualification": "Qualifying",
+      "group": "Group stage",
+      "group_lt": "Meeting"
+    },
+    "card": {
+      "winner": "Winner",
+      "vs": "vs",
+      "no_score": "No score recorded",
+      "upcoming": "Not played yet",
+      "lt_profile": "{name} — profile on ligatennisa.com",
+      "our_profile": "{name} — PlayTennis profile",
+      "tbd": "Opponent to be decided"
+    },
+    "load_more": "Show more",
+    "shown": "Showing {shown, number} of {total, number}",
+    "empty": {
+      "title": "No matches yet",
+      "body": "PlayTennis tournament and friendly matches and Liga Tennisa results will appear here. Play a match and record the score — it joins the feed once your opponent confirms.",
+      "cta": "Record your match",
+      "secondary": "Browse tournaments",
+      "filtered_title": "Nothing matches these filters",
+      "filtered_body": "Try a wider period, pick «All» sources or search the player by last name only.",
+      "filtered_cta": "Reset filters"
+    },
+    "error": {
+      "title": "Couldn't load matches",
+      "body": "The server returned an error. Refresh the page in a minute.",
+      "cta": "Refresh"
+    },
+    "source_note": "Liga Tennisa results are pulled automatically every 3 hours from public ligatennisa.com data and don't affect the PlayTennis rating."
   }
 }
