@@ -267,7 +267,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
 }
 
 // =============================================================================
-// Sectioned list ("All" tab) — registration first, then upcoming, then finished.
+// Sectioned list ("All" tab) — registration first, then in progress, then finished.
 // =============================================================================
 
 function SectionedList({
@@ -279,13 +279,10 @@ function SectionedList({
   locale: string;
   t: Awaited<ReturnType<typeof getTranslations<"tournamentsPublic">>>;
 }) {
-  // Drafts are filtered out server-side (loadPublicTournaments) and never
-  // reach the public catalogue.
+  // Rows arrive pre-sorted by `sortPublicTournaments`; drafts never reach here.
   const registration = tournaments.filter((r) => r.status === "registration");
   const inProgress = tournaments.filter((r) => r.status === "in_progress");
-  const finished = tournaments
-    .filter((r) => r.status === "finished")
-    .sort((a, b) => (a.starts_on > b.starts_on ? -1 : 1));
+  const finished = tournaments.filter((r) => r.status === "finished" || r.status === "cancelled");
 
   return (
     <div className="space-y-8">
@@ -296,7 +293,7 @@ function SectionedList({
         locale={locale}
       />
       <SectionedGroup
-        title={t("sections.upcoming")}
+        title={t("sections.in_progress")}
         accent="ball"
         items={inProgress}
         locale={locale}

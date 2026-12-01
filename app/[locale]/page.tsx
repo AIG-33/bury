@@ -33,7 +33,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 type LandingHrefs = {
   primary: string;
   primaryLabelKey: "cta_primary" | "cta_primary_authed";
-  secondary: string;
   rating: string;
   find: string;
   tournaments: string;
@@ -42,10 +41,9 @@ type LandingHrefs = {
 };
 
 // Resolve all landing CTAs in one Supabase round-trip.
-// - Anonymous visitors: primary → /login (sign-up funnel),
-//   secondary → /tournaments (the flagship value: open tournaments to
-//   join or browse). Benefit cards → public catalogues so guests can
-//   browse real data.
+// The «Открытые турниры» CTAs always lead to the public /tournaments catalogue.
+// - Anonymous visitors: primary → /login (sign-up funnel). Benefit cards →
+//   public catalogues so guests can browse real data.
 // - Signed-in player: primary → /me/find (find a sparring partner —
 //   matches the new positioning of the project: sparring/coaches/
 //   tournaments first, rating later).
@@ -54,7 +52,6 @@ async function resolveLandingHrefs(): Promise<LandingHrefs> {
   const fallback: LandingHrefs = {
     primary: "/login",
     primaryLabelKey: "cta_primary",
-    secondary: "/tournaments",
     rating: "/login",
     find: "/login",
     tournaments: "/tournaments",
@@ -78,7 +75,6 @@ async function resolveLandingHrefs(): Promise<LandingHrefs> {
     return {
       primary: isStaff ? "/coach/dashboard" : "/me/find",
       primaryLabelKey: "cta_primary_authed",
-      secondary: isStaff ? "/coach/tournaments" : "/me/tournaments",
       rating: "/me/rating",
       find: "/me/find",
       tournaments: "/me/tournaments",
@@ -116,7 +112,6 @@ export default async function LandingPage({ params, searchParams }: Props) {
       <LandingHero
         primaryCtaHref={hrefs.primary}
         primaryCtaLabel={t(`hero.${hrefs.primaryLabelKey}`)}
-        secondaryCtaHref={hrefs.secondary}
         liveCount={liveCount}
       />
       {openRegistration.length > 0 && (
@@ -152,7 +147,6 @@ export default async function LandingPage({ params, searchParams }: Props) {
       <FinalCta
         primaryCtaHref={hrefs.primary}
         primaryCtaLabel={t(`final.${hrefs.primaryLabelKey}`)}
-        secondaryCtaHref={hrefs.secondary}
       />
     </>
   );

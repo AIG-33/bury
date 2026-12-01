@@ -3872,6 +3872,7 @@
     "sections": {
       "registration": "Открыта регистрация",
       "upcoming": "Скоро",
+      "in_progress": "Идут сейчас",
       "finished": "Завершённые"
     },
     "filters": {

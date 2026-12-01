@@ -11,6 +11,7 @@ import type {
 } from "@/lib/tournaments/schema";
 import { composePairName, pairSeedElo } from "@/lib/tournaments/pairs";
 import { computeRoundRobinStandings, type StandingRow } from "@/lib/tournaments/draw";
+import { sortPublicTournaments } from "@/lib/tournaments/public-order";
 import {
   tournamentBrandingFromRow,
   type TournamentBranding,
@@ -70,12 +71,14 @@ export type PublicTournamentRow = {
 /**
  * View filter for the public tournament catalogue.
  *
- *   "all"           → render the page as 3 sections (registration → upcoming → finished),
+ *   "all"           → render the page as 3 sections (registration → in progress → finished),
  *                     no DB-level status filter (drafts always excluded)
  *   "registration"  → only open-for-registration ones
  *   "upcoming"      → registration (legacy single-tab view)
  *   "in_progress"   → currently running
  *   "finished"      → finished
+ *
+ * Rows always come back in `sortPublicTournaments` order.
  */
 export type PublicTournamentStatusFilter =
   | "all"
@@ -227,10 +230,11 @@ export async function loadPublicTournaments(opts: {
   // can't be used as a filter on a child relation in PostgREST without the
   // `!inner` join hint that we've not declared here. The page set is small
   // (typically <100 rows), so the cost is negligible.
+  const sorted = sortPublicTournaments(built);
   if (opts.city) {
-    return built.filter((t) => t.venues.some((v) => v.city === opts.city));
+    return sorted.filter((t) => t.venues.some((v) => v.city === opts.city));
   }
-  return built;
+  return sorted;
 }
 
 /** One line of a public group standings table (pair name for doubles). */

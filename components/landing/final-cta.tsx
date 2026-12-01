@@ -1,19 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
-import type { Route } from "next";
+import { Link } from "@/i18n/routing";
 import { ArrowRight, Trophy } from "lucide-react";
 
 type Props = {
   primaryCtaHref: string;
   primaryCtaLabel: string;
-  secondaryCtaHref: string;
 };
 
 // Closing module: a single big CTA + the PlayTennis.by mission line.
 // Kept extremely calm visually — the page already has plenty of motion.
-export function FinalCta({ primaryCtaHref, primaryCtaLabel, secondaryCtaHref }: Props) {
+export function FinalCta({ primaryCtaHref, primaryCtaLabel }: Props) {
   const t = useTranslations("landing.final");
 
   return (
@@ -30,18 +28,12 @@ export function FinalCta({ primaryCtaHref, primaryCtaLabel, secondaryCtaHref }: 
         </p>
 
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap">
-          <Link
-            href={primaryCtaHref as Route}
-            className="btn btn-lg btn-primary group w-full sm:w-auto"
-          >
+          <Link href={primaryCtaHref} className="btn btn-lg btn-primary group w-full sm:w-auto">
             <span>{primaryCtaLabel}</span>
             <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
 
-          <Link
-            href={secondaryCtaHref as Route}
-            className="btn btn-lg btn-secondary w-full sm:w-auto"
-          >
+          <Link href="/tournaments" className="btn btn-lg btn-secondary w-full sm:w-auto">
             <Trophy className="h-4 w-4 text-grass-600" />
             {t("cta_secondary")}
           </Link>

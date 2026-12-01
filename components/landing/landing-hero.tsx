@@ -1,15 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { motion } from "framer-motion";
-import type { Route } from "next";
 import { ArrowRight, Trophy } from "lucide-react";
 
 type Props = {
   primaryCtaHref: string;
   primaryCtaLabel: string;
-  secondaryCtaHref: string;
   /** Public tournaments currently in progress — drives the pulsing badge. */
   liveCount: number;
 };
@@ -18,12 +16,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 // Dark hero per redesign spec §4.1: brand gradient + lime corner glow,
 // slogan, lime + glass CTAs, pulsing "live now" badge, 3 hero numbers.
-export function LandingHero({
-  primaryCtaHref,
-  primaryCtaLabel,
-  secondaryCtaHref,
-  liveCount,
-}: Props) {
+export function LandingHero({ primaryCtaHref, primaryCtaLabel, liveCount }: Props) {
   const t = useTranslations("landing.hero");
   const tt = useTranslations("landing.trust");
 
@@ -66,15 +59,12 @@ export function LandingHero({
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link
-              href={primaryCtaHref as Route}
-              className="btn btn-lg btn-accent group w-full sm:w-auto"
-            >
+            <Link href={primaryCtaHref} className="btn btn-lg btn-accent group w-full sm:w-auto">
               <span>{primaryCtaLabel}</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
             <Link
-              href={secondaryCtaHref as Route}
+              href="/tournaments"
               className="btn btn-lg glass-on-dark w-full font-bold hover:-translate-y-0.5 hover:bg-white/15 sm:w-auto"
             >
               <Trophy className="h-4 w-4 text-ball-400" />
@@ -86,7 +76,7 @@ export function LandingHero({
           <ul className="mt-10 grid grid-cols-1 gap-4 border-t border-white/15 pt-6 sm:grid-cols-3 sm:gap-6">
             {trust.map((item) => (
               <li key={item.key} className="flex flex-col gap-1">
-                <span className="font-mono text-3xl font-bold leading-none text-white tabular-nums md:text-4xl">
+                <span className="font-mono text-3xl font-bold tabular-nums leading-none text-white md:text-4xl">
                   {item.value}
                 </span>
                 <span className="text-[13px] leading-snug text-white/65">{item.label}</span>

@@ -99,11 +99,10 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
 
   // Mockup sections: «Открыта регистрация» → «Идут сейчас» → «Завершённые»
   // (cancelled sinks into the finished group, its pill says «Отменён»).
+  // Order inside each section comes from `sortPublicTournaments` in the loader.
   const registration = filtered.filter((r) => r.status === "registration");
   const live = filtered.filter((r) => r.status === "in_progress");
-  const finished = filtered
-    .filter((r) => r.status === "finished" || r.status === "cancelled")
-    .sort((a, b) => b.starts_on.localeCompare(a.starts_on));
+  const finished = filtered.filter((r) => r.status === "finished" || r.status === "cancelled");
 
   const order: Record<string, number> = {
     registration: 0,

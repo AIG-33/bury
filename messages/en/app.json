@@ -3866,6 +3866,7 @@
     "sections": {
       "registration": "Registration open",
       "upcoming": "Coming up",
+      "in_progress": "Live now",
       "finished": "Past"
     },
     "filters": {
