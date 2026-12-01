@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { motion } from "framer-motion";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight, Swords, Trophy } from "lucide-react";
 
 type Props = {
   primaryCtaHref: string;
@@ -15,17 +15,9 @@ type Props = {
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 // Dark hero per redesign spec §4.1: brand gradient + lime corner glow,
-// slogan, lime + glass CTAs, pulsing "live now" badge, 3 hero numbers.
+// slogan, lime + glass CTAs, pulsing "live now" badge.
 export function LandingHero({ primaryCtaHref, primaryCtaLabel, liveCount }: Props) {
   const t = useTranslations("landing.hero");
-  const tt = useTranslations("landing.trust");
-
-  const trust = [
-    { key: "cities", value: tt("items.cities.value"), label: tt("items.cities.label") },
-    { key: "venues", value: tt("items.venues.value"), label: tt("items.venues.label") },
-    { key: "formats", value: tt("items.formats.value"), label: tt("items.formats.label") },
-  ] as const;
-
   return (
     <section className="page-shell !pb-0 !pt-4 md:!pt-6">
       <motion.div
@@ -70,19 +62,14 @@ export function LandingHero({ primaryCtaHref, primaryCtaLabel, liveCount }: Prop
               <Trophy className="h-4 w-4 text-ball-400" />
               {t("cta_secondary")}
             </Link>
+            <Link
+              href="/matches"
+              className="btn btn-lg glass-on-dark w-full font-bold hover:-translate-y-0.5 hover:bg-white/15 sm:w-auto"
+            >
+              <Swords className="h-4 w-4 text-ball-400" />
+              {t("cta_matches")}
+            </Link>
           </div>
-
-          {/* Hero numbers — single column on mobile per spec breakpoints. */}
-          <ul className="mt-10 grid grid-cols-1 gap-4 border-t border-white/15 pt-6 sm:grid-cols-3 sm:gap-6">
-            {trust.map((item) => (
-              <li key={item.key} className="flex flex-col gap-1">
-                <span className="font-mono text-3xl font-bold tabular-nums leading-none text-white md:text-4xl">
-                  {item.value}
-                </span>
-                <span className="text-[13px] leading-snug text-white/65">{item.label}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </motion.div>
     </section>

@@ -41,7 +41,7 @@ type LandingHrefs = {
 };
 
 // Resolve all landing CTAs in one Supabase round-trip.
-// The «Открытые турниры» CTAs always lead to the public /tournaments catalogue.
+// The «Турниры» CTAs always lead to the public /tournaments catalogue.
 // - Anonymous visitors: primary → /login (sign-up funnel). Benefit cards →
 //   public catalogues so guests can browse real data.
 // - Signed-in player: primary → /me/find (find a sparring partner —

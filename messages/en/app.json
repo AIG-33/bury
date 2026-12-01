@@ -928,7 +928,8 @@
       "subtitle": "Amateur tennis without WhatsApp threads or spreadsheets. Open tournaments in 6 formats — join one or launch your own in five minutes. Sparring partners by level and time slot. Coaches with verified reviews.",
       "cta_primary": "Sign up · 1 minute",
       "cta_primary_authed": "Open my dashboard",
-      "cta_secondary": "Open tournaments",
+      "cta_secondary": "Tournaments",
+      "cta_matches": "Matches",
       "live_badge": "{n, plural, one {# tournament live now} other {# tournaments live now}}",
       "scroll": "Next"
     },
@@ -936,23 +937,6 @@
       "eyebrow": "Join in",
       "title": "Registration open",
       "all": "All tournaments"
-    },
-    "trust": {
-      "label": "Already running",
-      "items": {
-        "cities": {
-          "value": "12",
-          "label": "cities already playing"
-        },
-        "venues": {
-          "value": "26",
-          "label": "tennis venues"
-        },
-        "formats": {
-          "value": "6",
-          "label": "tournament formats to pick from"
-        }
-      }
     },
     "benefits": {
       "eyebrow": "01 — What you get",
@@ -1018,7 +1002,8 @@
       "body": "Registration takes a minute. Then it's sparring, training and tournaments at your own pace.",
       "cta_primary": "Sign up",
       "cta_primary_authed": "Open my dashboard",
-      "cta_secondary": "Open tournaments",
+      "cta_secondary": "Tournaments",
+      "cta_matches": "Matches",
       "quote_text": "“Fewer chats, more tennis. Run your own tournaments and invite everyone — we'll handle the logistics.”",
       "quote_author": "— PlayTennis · the open amateur-tennis community."
     }

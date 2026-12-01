@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight, Swords, Trophy } from "lucide-react";
 
 type Props = {
   primaryCtaHref: string;
@@ -36,6 +36,11 @@ export function FinalCta({ primaryCtaHref, primaryCtaLabel }: Props) {
           <Link href="/tournaments" className="btn btn-lg btn-secondary w-full sm:w-auto">
             <Trophy className="h-4 w-4 text-grass-600" />
             {t("cta_secondary")}
+          </Link>
+
+          <Link href="/matches" className="btn btn-lg btn-secondary w-full sm:w-auto">
+            <Swords className="h-4 w-4 text-grass-600" />
+            {t("cta_matches")}
           </Link>
         </div>
 
