@@ -1,0 +1,2426 @@
+{
+  "1831": {
+    "pageProps": {
+      "tournament": {
+        "id": 1831,
+        "name": "BASEL ROOKIES",
+        "logo_url": null,
+        "address": "теннисные корты Аква-Минск",
+        "start_date": "2026-10-22T00:00:00.000Z",
+        "surface": 3,
+        "draw_type": 4,
+        "players_order": "{\"players\":[2992,2599,2766,2748,2862,2593,3014,2598,3049,2855,2760,3030,3037,3052,3061,3062,2494,2579,3063,3057,2096,3072,2724,2770,3082]}",
+        "city": "Минск",
+        "tournament_type": 200,
+        "tournament_level": 0,
+        "status": 3,
+        "prestige": "default"
+      },
+      "tournamentMatches": [
+        {
+          "id": 38758,
+          "tournament_id": 1831,
+          "player1_id": 2494,
+          "player2_id": 2855,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2855",
+          "score": "6-4 6-7 7-10",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-22T05:20:00.000Z"
+        },
+        {
+          "id": 38759,
+          "tournament_id": 1831,
+          "player1_id": 2748,
+          "player2_id": 3061,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "3061",
+          "score": "3-6 3-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-22T08:00:00.000Z"
+        },
+        {
+          "id": 38753,
+          "tournament_id": 1831,
+          "player1_id": 2766,
+          "player2_id": 3049,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2766",
+          "score": "6-3 6-1",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-23T07:00:00.000Z"
+        },
+        {
+          "id": 38756,
+          "tournament_id": 1831,
+          "player1_id": 2862,
+          "player2_id": 2579,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2862",
+          "score": "4-6 6-0 10-7",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-23T09:00:00.000Z"
+        },
+        {
+          "id": 38765,
+          "tournament_id": 1831,
+          "player1_id": 3062,
+          "player2_id": 2599,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "3062",
+          "score": "6-1 6-3",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T13:00:00.000Z"
+        },
+        {
+          "id": 38766,
+          "tournament_id": 1831,
+          "player1_id": 3072,
+          "player2_id": 2855,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2855",
+          "score": "3-6 3-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-24T15:00:00.000Z"
+        },
+        {
+          "id": 38754,
+          "tournament_id": 1831,
+          "player1_id": 3052,
+          "player2_id": 2593,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2593",
+          "score": "3-6 4-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-24T15:00:00.000Z"
+        },
+        {
+          "id": 38757,
+          "tournament_id": 1831,
+          "player1_id": 2599,
+          "player2_id": 2992,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2599",
+          "score": "6-0 6-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-24T16:30:00.000Z"
+        },
+        {
+          "id": 38755,
+          "tournament_id": 1831,
+          "player1_id": 3030,
+          "player2_id": 3057,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "3030",
+          "score": "7-5 3-6 10-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-24T17:00:00.000Z"
+        },
+        {
+          "id": 38760,
+          "tournament_id": 1831,
+          "player1_id": 2724,
+          "player2_id": 2760,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2760",
+          "score": "3-6 2-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-24T17:00:00.000Z"
+        },
+        {
+          "id": 38770,
+          "tournament_id": 1831,
+          "player1_id": 3082,
+          "player2_id": 2862,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "2862",
+          "score": "6-4 3-6 4-10",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-28T09:00:00.000Z"
+        },
+        {
+          "id": 38761,
+          "tournament_id": 1831,
+          "player1_id": 2096,
+          "player2_id": 2766,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2096",
+          "score": "6-3 3-6 10-8",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T10:00:00.000Z"
+        },
+        {
+          "id": 38768,
+          "tournament_id": 1831,
+          "player1_id": 3014,
+          "player2_id": 2760,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2760",
+          "score": "1-6 6-2 7-10",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T12:00:00.000Z"
+        },
+        {
+          "id": 38763,
+          "tournament_id": 1831,
+          "player1_id": 3082,
+          "player2_id": 3030,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "3082",
+          "score": "7-6 6-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T15:00:00.000Z"
+        },
+        {
+          "id": 38767,
+          "tournament_id": 1831,
+          "player1_id": 3063,
+          "player2_id": 3061,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "3061",
+          "score": "1-6 2-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T14:30:00.000Z"
+        },
+        {
+          "id": 38764,
+          "tournament_id": 1831,
+          "player1_id": 3037,
+          "player2_id": 2862,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2862",
+          "score": "0-6 0-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T16:00:00.000Z"
+        },
+        {
+          "id": 38762,
+          "tournament_id": 1831,
+          "player1_id": 2598,
+          "player2_id": 2593,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2598",
+          "score": "6-7 6-3 10-5",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-25T16:00:00.000Z"
+        },
+        {
+          "id": 38771,
+          "tournament_id": 1831,
+          "player1_id": 3062,
+          "player2_id": 2855,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "2855",
+          "score": "0-6 5-7",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-26T18:00:00.000Z"
+        },
+        {
+          "id": 38769,
+          "tournament_id": 1831,
+          "player1_id": 2096,
+          "player2_id": 2598,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "2598",
+          "score": "5-7 4-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-27T18:00:00.000Z"
+        },
+        {
+          "id": 38772,
+          "tournament_id": 1831,
+          "player1_id": 3061,
+          "player2_id": 2760,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "3061",
+          "score": "6-3 6-3",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-28T09:00:00.000Z"
+        },
+        {
+          "id": 38773,
+          "tournament_id": 1831,
+          "player1_id": 2598,
+          "player2_id": 2862,
+          "is_completed": false,
+          "stage": 3,
+          "start_date": null,
+          "winner_id": "2862",
+          "score": "1-6 3-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-30T08:30:00.000Z"
+        },
+        {
+          "id": 38774,
+          "tournament_id": 1831,
+          "player1_id": 2855,
+          "player2_id": 3061,
+          "is_completed": false,
+          "stage": 3,
+          "start_date": null,
+          "winner_id": "3061",
+          "score": "2-6 1-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-10-30T18:00:00.000Z"
+        },
+        {
+          "id": 38775,
+          "tournament_id": 1831,
+          "player1_id": 2862,
+          "player2_id": 3061,
+          "is_completed": false,
+          "stage": 4,
+          "start_date": null,
+          "winner_id": "2862",
+          "score": "6-4 6-2",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-11-05T08:30:00.000Z"
+        }
+      ],
+      "brackets": [
+        [
+          {
+            "stageIndex": 0,
+            "matchIndex": 0,
+            "matchId": 38753
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 1,
+            "matchId": 38754
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 2,
+            "matchId": 38755
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 3,
+            "matchId": 38756
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 4,
+            "matchId": 38757
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 5,
+            "matchId": 38758
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 6,
+            "matchId": 38759
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 7,
+            "matchId": 38760
+          }
+        ],
+        [
+          {
+            "stageIndex": 1,
+            "matchIndex": 0,
+            "matchId": 38761
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 1,
+            "matchId": 38762
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 2,
+            "matchId": 38763
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 3,
+            "matchId": 38764
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 4,
+            "matchId": 38765
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 5,
+            "matchId": 38766
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 6,
+            "matchId": 38767
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 7,
+            "matchId": 38768
+          }
+        ],
+        [
+          {
+            "stageIndex": 2,
+            "matchIndex": 0,
+            "matchId": 38769
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 1,
+            "matchId": 38770
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 2,
+            "matchId": 38771
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 3,
+            "matchId": 38772
+          }
+        ],
+        [
+          {
+            "stageIndex": 3,
+            "matchIndex": 0,
+            "matchId": 38773
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 1,
+            "matchId": 38774
+          }
+        ],
+        [
+          {
+            "stageIndex": 4,
+            "matchIndex": 0,
+            "matchId": 38775
+          }
+        ]
+      ],
+      "registeredPlayers": [
+        {
+          "id": 2992,
+          "first_name": "Сергей ",
+          "last_name": "Митьков"
+        },
+        {
+          "id": 2599,
+          "first_name": "Владислав",
+          "last_name": "Шевченко"
+        },
+        {
+          "id": 2766,
+          "first_name": "Андрей",
+          "last_name": "Белоцерковец"
+        },
+        {
+          "id": 2748,
+          "first_name": "Вера",
+          "last_name": "Заяц"
+        },
+        {
+          "id": 2862,
+          "first_name": "Илья",
+          "last_name": "Еремеев"
+        },
+        {
+          "id": 2593,
+          "first_name": "Максим",
+          "last_name": "Кавунов"
+        },
+        {
+          "id": 3014,
+          "first_name": "Виктория ",
+          "last_name": "Павловская"
+        },
+        {
+          "id": 2598,
+          "first_name": "Дмитрий",
+          "last_name": "Грошев"
+        },
+        {
+          "id": 3049,
+          "first_name": "Евгений",
+          "last_name": "Куренчанин"
+        },
+        {
+          "id": 2855,
+          "first_name": "Влад",
+          "last_name": "Янчарский"
+        },
+        {
+          "id": 2760,
+          "first_name": "Вероника",
+          "last_name": "Рыжевская"
+        },
+        {
+          "id": 3030,
+          "first_name": "Владимир",
+          "last_name": "Сарайкин"
+        },
+        {
+          "id": 3037,
+          "first_name": "Артур ",
+          "last_name": "Люп"
+        },
+        {
+          "id": 3052,
+          "first_name": "Никита",
+          "last_name": "Шалимо"
+        },
+        {
+          "id": 3061,
+          "first_name": "Мирослава",
+          "last_name": "Карпович"
+        },
+        {
+          "id": 3062,
+          "first_name": "Дмитрий",
+          "last_name": "Мякота"
+        },
+        {
+          "id": 2494,
+          "first_name": "Елена",
+          "last_name": "Лихачева"
+        },
+        {
+          "id": 2579,
+          "first_name": "Юлия",
+          "last_name": "Тарасеня"
+        },
+        {
+          "id": 3063,
+          "first_name": "Алина",
+          "last_name": "Колесникович"
+        },
+        {
+          "id": 3057,
+          "first_name": "Никита",
+          "last_name": "Путейко"
+        },
+        {
+          "id": 2096,
+          "first_name": "Ольга",
+          "last_name": "Есис"
+        },
+        {
+          "id": 3072,
+          "first_name": "Елена",
+          "last_name": "Брановская"
+        },
+        {
+          "id": 2724,
+          "first_name": "Виктория",
+          "last_name": "Манатина"
+        },
+        {
+          "id": 3082,
+          "first_name": "Виталий",
+          "last_name": "Могилевский"
+        }
+      ],
+      "qualStageCount": 1,
+      "thirdPlaceMatchId": null
+    }
+  },
+  "1840": {
+    "pageProps": {
+      "tournament": {
+        "id": 1840,
+        "name": "FONBET DOUBLES LEGGER MIXED",
+        "logo_url": null,
+        "address": "теннисные корты Аква-Минск",
+        "start_date": "2026-11-07T00:00:00.000Z",
+        "surface": 3,
+        "draw_type": 3,
+        "players_order": "{\"players\":[224,2578,316,116,744,2280,2283,302,2156,650,158,548,93,95,1914,2400,756,3051,2298,722,2891,1441,501,1555,2120,1724,551,2404,41,2420,3097,2220],\"pairs\":[[224,2578],[316,116],[744,2280],[2283,302],[2156,650],[158,548],[93,95],[1914,2400],[756,3051],[2298,722],[2891,1441],[501,1555],[2120,1724],[551,2404],[41,2420],[3097,2220]]}",
+        "city": "Минск",
+        "tournament_type": 201,
+        "tournament_level": 3,
+        "status": 3,
+        "prestige": "default"
+      },
+      "tournamentMatches": [
+        {
+          "id": 38994,
+          "tournament_id": 1840,
+          "player1_id": 2156,
+          "player2_id": 2298,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2156",
+          "score": "4-6 6-3 10-5",
+          "player3_id": 650,
+          "player4_id": 722,
+          "time": "2026-11-07T12:00:00.000Z"
+        },
+        {
+          "id": 38993,
+          "tournament_id": 1840,
+          "player1_id": 316,
+          "player2_id": 551,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "551",
+          "score": "6-7 7-6 8-10",
+          "player3_id": 116,
+          "player4_id": 2404,
+          "time": "2026-11-07T12:00:00.000Z"
+        },
+        {
+          "id": 38996,
+          "tournament_id": 1840,
+          "player1_id": 224,
+          "player2_id": 2891,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2891",
+          "score": "6-7 6-2 6-10",
+          "player3_id": 2578,
+          "player4_id": 1441,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38987,
+          "tournament_id": 1840,
+          "player1_id": 744,
+          "player2_id": 41,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "744",
+          "score": "6-1 6-2",
+          "player3_id": 2280,
+          "player4_id": 2420,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38992,
+          "tournament_id": 1840,
+          "player1_id": 501,
+          "player2_id": 2120,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "501",
+          "score": "6-4 7-6",
+          "player3_id": 1555,
+          "player4_id": 1724,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38999,
+          "tournament_id": 1840,
+          "player1_id": 744,
+          "player2_id": 2891,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "744",
+          "score": "6-3 6-1",
+          "player3_id": 2280,
+          "player4_id": 1441,
+          "time": "2026-11-08T10:00:00.000Z"
+        },
+        {
+          "id": 39130,
+          "tournament_id": 1840,
+          "player1_id": 1914,
+          "player2_id": 2891,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "1914",
+          "score": "6-2 7-6",
+          "player3_id": 2400,
+          "player4_id": 1441,
+          "time": "2026-11-08T11:31:00.000Z"
+        },
+        {
+          "id": 39001,
+          "tournament_id": 1840,
+          "player1_id": 744,
+          "player2_id": 2156,
+          "is_completed": false,
+          "stage": 3,
+          "start_date": null,
+          "winner_id": "744",
+          "score": "6-2 0-6 10-4",
+          "player3_id": 2280,
+          "player4_id": 650,
+          "time": "2026-11-08T11:00:00.000Z"
+        },
+        {
+          "id": 38989,
+          "tournament_id": 1840,
+          "player1_id": 224,
+          "player2_id": 3097,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "224",
+          "score": "6-3 6-3",
+          "player3_id": 2578,
+          "player4_id": 2220,
+          "time": "2026-11-07T12:00:00.000Z"
+        },
+        {
+          "id": 38990,
+          "tournament_id": 1840,
+          "player1_id": 2891,
+          "player2_id": 2283,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "2891",
+          "score": "6-3 1-6 10-8",
+          "player3_id": 1441,
+          "player4_id": 302,
+          "time": "2026-11-07T12:00:00.000Z"
+        },
+        {
+          "id": 38995,
+          "tournament_id": 1840,
+          "player1_id": 744,
+          "player2_id": 93,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "744",
+          "score": "6-3 4-6 10-6",
+          "player3_id": 2280,
+          "player4_id": 95,
+          "time": "2026-11-07T15:00:00.000Z"
+        },
+        {
+          "id": 39000,
+          "tournament_id": 1840,
+          "player1_id": 1914,
+          "player2_id": 2156,
+          "is_completed": false,
+          "stage": 2,
+          "start_date": null,
+          "winner_id": "2156",
+          "score": "1-6 6-4 6-10",
+          "player3_id": 2400,
+          "player4_id": 650,
+          "time": "2026-11-08T10:00:00.000Z"
+        },
+        {
+          "id": 38991,
+          "tournament_id": 1840,
+          "player1_id": 1914,
+          "player2_id": 756,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "1914",
+          "score": "6-0 6-1",
+          "player3_id": 2400,
+          "player4_id": 3051,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38988,
+          "tournament_id": 1840,
+          "player1_id": 93,
+          "player2_id": 158,
+          "is_completed": false,
+          "stage": 0,
+          "start_date": null,
+          "winner_id": "93",
+          "score": "6-1 6-0",
+          "player3_id": 95,
+          "player4_id": 548,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38998,
+          "tournament_id": 1840,
+          "player1_id": 551,
+          "player2_id": 2156,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "2156",
+          "score": "1-6 4-6",
+          "player3_id": 2404,
+          "player4_id": 650,
+          "time": "2026-11-07T14:00:00.000Z"
+        },
+        {
+          "id": 38997,
+          "tournament_id": 1840,
+          "player1_id": 1914,
+          "player2_id": 501,
+          "is_completed": false,
+          "stage": 1,
+          "start_date": null,
+          "winner_id": "1914",
+          "score": "6-3 6-0",
+          "player3_id": 2400,
+          "player4_id": 1555,
+          "time": "2026-11-07T16:00:00.000Z"
+        }
+      ],
+      "brackets": [
+        [
+          {
+            "stageIndex": 0,
+            "matchIndex": 0,
+            "matchId": 38987
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 1,
+            "matchId": 38988
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 2,
+            "matchId": 38989
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 3,
+            "matchId": 38990
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 4,
+            "matchId": 38991
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 5,
+            "matchId": 38992
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 6,
+            "matchId": 38993
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 7,
+            "matchId": 38994
+          }
+        ],
+        [
+          {
+            "stageIndex": 1,
+            "matchIndex": 0,
+            "matchId": 38995
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 1,
+            "matchId": 38996
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 2,
+            "matchId": 38997
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 3,
+            "matchId": 38998
+          }
+        ],
+        [
+          {
+            "stageIndex": 2,
+            "matchIndex": 0,
+            "matchId": 38999
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 1,
+            "matchId": 39000
+          }
+        ],
+        [
+          {
+            "stageIndex": 3,
+            "matchIndex": 0,
+            "matchId": 39001
+          }
+        ]
+      ],
+      "registeredPlayers": [
+        {
+          "id": 224,
+          "first_name": "Евгений",
+          "last_name": "Пашко"
+        },
+        {
+          "id": 2578,
+          "first_name": "Арина",
+          "last_name": "Никулина"
+        },
+        {
+          "id": 316,
+          "first_name": "Тимофей",
+          "last_name": "Рыжковский"
+        },
+        {
+          "id": 116,
+          "first_name": "Наталья",
+          "last_name": "Голуза"
+        },
+        {
+          "id": 744,
+          "first_name": "Станислав",
+          "last_name": "Лукьяненко"
+        },
+        {
+          "id": 2280,
+          "first_name": "Алина",
+          "last_name": "Макарова"
+        },
+        {
+          "id": 2283,
+          "first_name": "Екатерина",
+          "last_name": "Суконкина"
+        },
+        {
+          "id": 302,
+          "first_name": "Федор",
+          "last_name": "Якубович"
+        },
+        {
+          "id": 2156,
+          "first_name": "Евгений",
+          "last_name": "Лузанов"
+        },
+        {
+          "id": 650,
+          "first_name": "Мария",
+          "last_name": "Шульгинова"
+        },
+        {
+          "id": 158,
+          "first_name": "Анна",
+          "last_name": "Щуко"
+        },
+        {
+          "id": 548,
+          "first_name": "Захар",
+          "last_name": "Потемкин"
+        },
+        {
+          "id": 93,
+          "first_name": "Дарья",
+          "last_name": "Савостьян"
+        },
+        {
+          "id": 95,
+          "first_name": "Павел",
+          "last_name": "Мигранов"
+        },
+        {
+          "id": 1914,
+          "first_name": "Кирилл",
+          "last_name": "Петровский"
+        },
+        {
+          "id": 2400,
+          "first_name": "Анастасия",
+          "last_name": "Пестерева"
+        },
+        {
+          "id": 756,
+          "first_name": "Павел",
+          "last_name": "Сердюк"
+        },
+        {
+          "id": 3051,
+          "first_name": "Агния",
+          "last_name": "Сердюк"
+        },
+        {
+          "id": 2298,
+          "first_name": "Максим ",
+          "last_name": "Макаров"
+        },
+        {
+          "id": 722,
+          "first_name": "Виталия",
+          "last_name": "Дейнека"
+        },
+        {
+          "id": 2891,
+          "first_name": "Ника",
+          "last_name": "Бурак"
+        },
+        {
+          "id": 1441,
+          "first_name": "Сергей",
+          "last_name": "Шакиров"
+        },
+        {
+          "id": 501,
+          "first_name": "Дмитрий",
+          "last_name": "Масловский "
+        },
+        {
+          "id": 1555,
+          "first_name": "Виктория",
+          "last_name": "Чистая"
+        },
+        {
+          "id": 2120,
+          "first_name": "Александра ",
+          "last_name": "Семенова"
+        },
+        {
+          "id": 1724,
+          "first_name": "Владислав",
+          "last_name": "Давидович"
+        },
+        {
+          "id": 551,
+          "first_name": "Александр",
+          "last_name": "Прозоров"
+        },
+        {
+          "id": 2404,
+          "first_name": "Аида",
+          "last_name": "Белецкая"
+        },
+        {
+          "id": 41,
+          "first_name": "Виктор ",
+          "last_name": "Шкурихин"
+        },
+        {
+          "id": 2420,
+          "first_name": "Евгения",
+          "last_name": "Евстафьева"
+        },
+        {
+          "id": 3097,
+          "first_name": "Анна",
+          "last_name": "Куцаева"
+        },
+        {
+          "id": 2220,
+          "first_name": "Максим",
+          "last_name": "Горбацевич"
+        }
+      ],
+      "qualStageCount": 0,
+      "thirdPlaceMatchId": 39130
+    }
+  },
+  "1848": {
+    "pageProps": {
+      "tournament": {
+        "id": 1848,
+        "name": "Fonbet One Point Slam 2",
+        "logo_url": null,
+        "address": "Турнир на 128 игроков и 13 команд. \n\nВ турнире каждый матч играется из одного розыгрыша по олимпийской системе на вылет!",
+        "start_date": "2026-11-07T00:00:00.000Z",
+        "surface": 3,
+        "draw_type": 13,
+        "players_order": "{\"players\":[2182,2465,2588,2075,1692,1517,1787,453,1468,2654,160,320,2065,1736,2042,163,1495,2895,2151,115,2711,82,1779,98,492,567,2303,2402,2521,2589,337,412,433,511,1229,2245,2344,2444,2752,2769,230,479,716,984,2124,2153,2281,2452,2461,2884,81,685,1833,2191,2272,2367,2439,2866,3103,397,3008,3104,3105,3106,3107,2282,2744,3098,3099,42,550,560,1755,1169,2309,2314,2728,3060,255,497,3100,3101,3102,3110,335,803,1553,1653,2017,2138,2466,2546,2853,109,414,522,990,1667,1907,1970,2451,2583,704,442,1095,1580,2986,3009,3010,3111,3112,3113,3114,1123,3108,3109,1613,118,407,483,577,698,763,2484,2965,2988,3011,2286]}",
+        "city": "Минск",
+        "tournament_type": 200,
+        "tournament_level": 7,
+        "status": 3,
+        "prestige": "default"
+      },
+      "tournamentMatches": [
+        {
+          "id": 39126,
+          "tournament_id": 1848,
+          "player1_id": 3113,
+          "player2_id": 3114,
+          "is_completed": false,
+          "stage": 5,
+          "start_date": null,
+          "winner_id": "3114",
+          "score": "0-1 W",
+          "player3_id": null,
+          "player4_id": null,
+          "time": null
+        },
+        {
+          "id": 39127,
+          "tournament_id": 1848,
+          "player1_id": 2153,
+          "player2_id": 3010,
+          "is_completed": false,
+          "stage": 5,
+          "start_date": null,
+          "winner_id": "2153",
+          "score": "1-0 W",
+          "player3_id": null,
+          "player4_id": null,
+          "time": null
+        },
+        {
+          "id": 39129,
+          "tournament_id": 1848,
+          "player1_id": 3113,
+          "player2_id": 3010,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "3010",
+          "score": "0-1 W",
+          "player3_id": null,
+          "player4_id": null,
+          "time": null
+        },
+        {
+          "id": 39128,
+          "tournament_id": 1848,
+          "player1_id": 3114,
+          "player2_id": 2153,
+          "is_completed": false,
+          "stage": 6,
+          "start_date": null,
+          "winner_id": "3114",
+          "score": "1-0 W",
+          "player3_id": null,
+          "player4_id": null,
+          "time": null
+        }
+      ],
+      "brackets": [
+        [
+          {
+            "stageIndex": 0,
+            "matchIndex": 0,
+            "matchId": 39002
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 1,
+            "matchId": 39003
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 2,
+            "matchId": 39004
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 3,
+            "matchId": 39005
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 4,
+            "matchId": 39006
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 5,
+            "matchId": 39007
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 6,
+            "matchId": 39008
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 7,
+            "matchId": 39009
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 8,
+            "matchId": 39010
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 9,
+            "matchId": 39011
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 10,
+            "matchId": 39012
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 11,
+            "matchId": 39013
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 12,
+            "matchId": 39014
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 13,
+            "matchId": 39015
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 14,
+            "matchId": 39016
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 15,
+            "matchId": 39017
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 16,
+            "matchId": 39018
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 17,
+            "matchId": 39019
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 18,
+            "matchId": 39020
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 19,
+            "matchId": 39021
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 20,
+            "matchId": 39022
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 21,
+            "matchId": 39023
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 22,
+            "matchId": 39024
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 23,
+            "matchId": 39025
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 24,
+            "matchId": 39026
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 25,
+            "matchId": 39027
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 26,
+            "matchId": 39028
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 27,
+            "matchId": 39029
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 28,
+            "matchId": 39030
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 29,
+            "matchId": 39031
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 30,
+            "matchId": 39032
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 31,
+            "matchId": 39033
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 32,
+            "matchId": 39034
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 33,
+            "matchId": 39035
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 34,
+            "matchId": 39036
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 35,
+            "matchId": 39037
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 36,
+            "matchId": 39038
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 37,
+            "matchId": 39039
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 38,
+            "matchId": 39040
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 39,
+            "matchId": 39041
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 40,
+            "matchId": 39042
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 41,
+            "matchId": 39043
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 42,
+            "matchId": 39044
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 43,
+            "matchId": 39045
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 44,
+            "matchId": 39046
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 45,
+            "matchId": 39047
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 46,
+            "matchId": 39048
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 47,
+            "matchId": 39049
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 48,
+            "matchId": 39050
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 49,
+            "matchId": 39051
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 50,
+            "matchId": 39052
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 51,
+            "matchId": 39053
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 52,
+            "matchId": 39054
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 53,
+            "matchId": 39055
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 54,
+            "matchId": 39056
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 55,
+            "matchId": 39057
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 56,
+            "matchId": 39058
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 57,
+            "matchId": 39059
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 58,
+            "matchId": 39060
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 59,
+            "matchId": 39061
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 60,
+            "matchId": 39062
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 61,
+            "matchId": 39063
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 62,
+            "matchId": 39064
+          },
+          {
+            "stageIndex": 0,
+            "matchIndex": 63,
+            "matchId": 39065
+          }
+        ],
+        [
+          {
+            "stageIndex": 1,
+            "matchIndex": 0,
+            "matchId": 39066
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 1,
+            "matchId": 39067
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 2,
+            "matchId": 39068
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 3,
+            "matchId": 39069
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 4,
+            "matchId": 39070
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 5,
+            "matchId": 39071
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 6,
+            "matchId": 39072
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 7,
+            "matchId": 39073
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 8,
+            "matchId": 39074
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 9,
+            "matchId": 39075
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 10,
+            "matchId": 39076
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 11,
+            "matchId": 39077
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 12,
+            "matchId": 39078
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 13,
+            "matchId": 39079
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 14,
+            "matchId": 39080
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 15,
+            "matchId": 39081
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 16,
+            "matchId": 39082
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 17,
+            "matchId": 39083
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 18,
+            "matchId": 39084
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 19,
+            "matchId": 39085
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 20,
+            "matchId": 39086
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 21,
+            "matchId": 39087
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 22,
+            "matchId": 39088
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 23,
+            "matchId": 39089
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 24,
+            "matchId": 39090
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 25,
+            "matchId": 39091
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 26,
+            "matchId": 39092
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 27,
+            "matchId": 39093
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 28,
+            "matchId": 39094
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 29,
+            "matchId": 39095
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 30,
+            "matchId": 39096
+          },
+          {
+            "stageIndex": 1,
+            "matchIndex": 31,
+            "matchId": 39097
+          }
+        ],
+        [
+          {
+            "stageIndex": 2,
+            "matchIndex": 0,
+            "matchId": 39098
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 1,
+            "matchId": 39099
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 2,
+            "matchId": 39100
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 3,
+            "matchId": 39101
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 4,
+            "matchId": 39102
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 5,
+            "matchId": 39103
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 6,
+            "matchId": 39104
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 7,
+            "matchId": 39105
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 8,
+            "matchId": 39106
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 9,
+            "matchId": 39107
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 10,
+            "matchId": 39108
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 11,
+            "matchId": 39109
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 12,
+            "matchId": 39110
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 13,
+            "matchId": 39111
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 14,
+            "matchId": 39112
+          },
+          {
+            "stageIndex": 2,
+            "matchIndex": 15,
+            "matchId": 39113
+          }
+        ],
+        [
+          {
+            "stageIndex": 3,
+            "matchIndex": 0,
+            "matchId": 39114
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 1,
+            "matchId": 39115
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 2,
+            "matchId": 39116
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 3,
+            "matchId": 39117
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 4,
+            "matchId": 39118
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 5,
+            "matchId": 39119
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 6,
+            "matchId": 39120
+          },
+          {
+            "stageIndex": 3,
+            "matchIndex": 7,
+            "matchId": 39121
+          }
+        ],
+        [
+          {
+            "stageIndex": 4,
+            "matchIndex": 0,
+            "matchId": 39122
+          },
+          {
+            "stageIndex": 4,
+            "matchIndex": 1,
+            "matchId": 39123
+          },
+          {
+            "stageIndex": 4,
+            "matchIndex": 2,
+            "matchId": 39124
+          },
+          {
+            "stageIndex": 4,
+            "matchIndex": 3,
+            "matchId": 39125
+          }
+        ],
+        [
+          {
+            "stageIndex": 5,
+            "matchIndex": 0,
+            "matchId": 39126
+          },
+          {
+            "stageIndex": 5,
+            "matchIndex": 1,
+            "matchId": 39127
+          }
+        ],
+        [
+          {
+            "stageIndex": 6,
+            "matchIndex": 0,
+            "matchId": 39128
+          }
+        ]
+      ],
+      "registeredPlayers": [
+        {
+          "id": 2153,
+          "first_name": "Иван",
+          "last_name": "Самбук "
+        },
+        {
+          "id": 3010,
+          "first_name": "Егор",
+          "last_name": "Герасимов  "
+        },
+        {
+          "id": 3113,
+          "first_name": "Дмитрий",
+          "last_name": "Жирмонт "
+        },
+        {
+          "id": 3114,
+          "first_name": "Вера",
+          "last_name": "Лапко "
+        }
+      ],
+      "qualStageCount": 1,
+      "thirdPlaceMatchId": 39129
+    }
+  },
+  "1704": {
+    "pageProps": {
+      "tournament": {
+        "id": 1704,
+        "name": "🇷🇺 Liga Tennisa vs Vamos • M Singles",
+        "logo_url": null,
+        "address": "теннисные корты Аква-Минск",
+        "start_date": "2026-04-11T00:00:00.000Z",
+        "surface": 0,
+        "draw_type": 14,
+        "players_order": null,
+        "city": "Минск",
+        "tournament_type": 200,
+        "tournament_level": 8,
+        "status": 3,
+        "prestige": "default"
+      },
+      "tournamentMatches": [
+        {
+          "id": 34914,
+          "tournament_id": 1704,
+          "player1_id": 2786,
+          "player2_id": 704,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2786",
+          "score": "7-6 7-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-04-12T11:30:00.000Z"
+        },
+        {
+          "id": 34916,
+          "tournament_id": 1704,
+          "player1_id": 2787,
+          "player2_id": 115,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "115",
+          "score": "3-6 3-6",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-04-11T12:30:00.000Z"
+        },
+        {
+          "id": 34926,
+          "tournament_id": 1704,
+          "player1_id": 2793,
+          "player2_id": 2584,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2793",
+          "score": "6-1 6-1",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-04-11T13:30:00.000Z"
+        },
+        {
+          "id": 34924,
+          "tournament_id": 1704,
+          "player1_id": 2792,
+          "player2_id": 2355,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2792",
+          "score": "6-4 6-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-04-11T11:30:00.000Z"
+        }
+      ],
+      "brackets": [
+        [
+          [
+            {
+              "matchId": 34913
+            },
+            {
+              "matchId": 34914
+            },
+            {
+              "matchId": 34915
+            },
+            {
+              "matchId": 34916
+            },
+            {
+              "matchId": 34917
+            },
+            {
+              "matchId": 34918
+            },
+            {
+              "matchId": 34919
+            },
+            {
+              "matchId": 34920
+            },
+            {
+              "matchId": 34921
+            },
+            {
+              "matchId": 34922
+            },
+            {
+              "matchId": 34923
+            },
+            {
+              "matchId": 34924
+            },
+            {
+              "matchId": 34925
+            },
+            {
+              "matchId": 34926
+            },
+            {
+              "matchId": 34927
+            },
+            {
+              "matchId": 34928
+            },
+            {
+              "matchId": 35003
+            }
+          ]
+        ],
+        [{}, {}],
+        [{}]
+      ],
+      "registeredPlayers": [
+        {
+          "id": 2786,
+          "first_name": "Михаил",
+          "last_name": "Гусев"
+        },
+        {
+          "id": 704,
+          "first_name": "Александр",
+          "last_name": "Вабищевич "
+        },
+        {
+          "id": 2787,
+          "first_name": "Денис",
+          "last_name": "Макаров"
+        },
+        {
+          "id": 115,
+          "first_name": "Сергей",
+          "last_name": "Рунович "
+        },
+        {
+          "id": 2793,
+          "first_name": "Вадим",
+          "last_name": "Коваленко"
+        },
+        {
+          "id": 2584,
+          "first_name": "Андрей",
+          "last_name": "Шишко"
+        },
+        {
+          "id": 2792,
+          "first_name": "Сергей",
+          "last_name": "Ломов"
+        },
+        {
+          "id": 2355,
+          "first_name": "Артем",
+          "last_name": "Липский"
+        },
+        {
+          "id": 2790,
+          "first_name": "Кирилл",
+          "last_name": "Игнатьев"
+        },
+        {
+          "id": 140,
+          "first_name": "Владимир ",
+          "last_name": "Жук"
+        },
+        {
+          "id": 2788,
+          "first_name": "Олег",
+          "last_name": "Вайнер"
+        },
+        {
+          "id": 1724,
+          "first_name": "Владислав",
+          "last_name": "Давидович"
+        },
+        {
+          "id": 2795,
+          "first_name": "Василий",
+          "last_name": "Поклонский"
+        },
+        {
+          "id": 304,
+          "first_name": "Сергей ",
+          "last_name": "Копылов "
+        },
+        {
+          "id": 2791,
+          "first_name": "Сергей",
+          "last_name": "Баратов"
+        },
+        {
+          "id": 2725,
+          "first_name": "Александр",
+          "last_name": "Фомин"
+        }
+      ],
+      "qualStageCount": 0,
+      "thirdPlaceMatchId": null
+    }
+  },
+  "1637": {
+    "pageProps": {
+      "tournament": {
+        "id": 1637,
+        "name": "🇦🇺 AO FUTURES 2026",
+        "logo_url": null,
+        "address": "теннисные корты Аква-Минск",
+        "start_date": "2026-01-15T00:00:00.000Z",
+        "surface": 0,
+        "draw_type": 12,
+        "players_order": null,
+        "city": "Минск",
+        "tournament_type": 200,
+        "tournament_level": 2,
+        "status": 3,
+        "prestige": "default"
+      },
+      "tournamentMatches": [
+        {
+          "id": 33692,
+          "tournament_id": 1637,
+          "player1_id": 155,
+          "player2_id": 2078,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2078",
+          "score": "1-4 3-4 2-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-01-25T16:00:00.000Z"
+        },
+        {
+          "id": 33693,
+          "tournament_id": 1637,
+          "player1_id": 2636,
+          "player2_id": 1420,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2636",
+          "score": "0-4 4-1 4-1 4-3",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-01-25T16:00:00.000Z"
+        },
+        {
+          "id": 33691,
+          "tournament_id": 1637,
+          "player1_id": 2516,
+          "player2_id": 98,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "98",
+          "score": "2-4 2-4 3-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-01-25T10:00:00.000Z"
+        },
+        {
+          "id": 33737,
+          "tournament_id": 1637,
+          "player1_id": 2451,
+          "player2_id": 2441,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2441",
+          "score": "0-4 2-4 3-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-01-27T07:00:00.000Z"
+        },
+        {
+          "id": 33755,
+          "tournament_id": 1637,
+          "player1_id": 2636,
+          "player2_id": 2441,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2441",
+          "score": "2-4 2-4 2-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-01-29T09:30:00.000Z"
+        },
+        {
+          "id": 33746,
+          "tournament_id": 1637,
+          "player1_id": 98,
+          "player2_id": 2078,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2078",
+          "score": "3-4 4-2 4-1 1-4 8-10",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-02-01T14:00:00.000Z"
+        },
+        {
+          "id": 33855,
+          "tournament_id": 1637,
+          "player1_id": 2441,
+          "player2_id": 2078,
+          "is_completed": false,
+          "stage": null,
+          "start_date": null,
+          "winner_id": "2078",
+          "score": "2-4 4-3 2-4 3-4",
+          "player3_id": null,
+          "player4_id": null,
+          "time": "2026-02-09T18:30:00.000Z"
+        }
+      ],
+      "brackets": [
+        [
+          {},
+          {
+            "matchId": 33541
+          },
+          {
+            "matchId": 33542
+          },
+          {
+            "matchId": 33543
+          },
+          {
+            "matchId": 33544
+          },
+          {
+            "matchId": 33545
+          },
+          {
+            "matchId": 33546
+          },
+          {
+            "matchId": 33547
+          },
+          {
+            "matchId": 33548
+          },
+          {
+            "matchId": 33549
+          },
+          {
+            "matchId": 33550
+          },
+          {
+            "matchId": 33551
+          },
+          {
+            "matchId": 33552
+          },
+          {
+            "matchId": 33553
+          },
+          {
+            "matchId": 33554
+          },
+          {
+            "matchId": 33555
+          },
+          {
+            "matchId": 33556
+          },
+          {
+            "matchId": 33557
+          },
+          {
+            "matchId": 33558
+          },
+          {
+            "matchId": 33559
+          },
+          {
+            "matchId": 33560
+          },
+          {
+            "matchId": 33561
+          },
+          {
+            "matchId": 33562
+          },
+          {
+            "matchId": 33563
+          },
+          {
+            "matchId": 33564
+          },
+          {
+            "matchId": 33565
+          },
+          {
+            "matchId": 33566
+          },
+          {
+            "matchId": 33567
+          },
+          {
+            "matchId": 33568
+          },
+          {
+            "matchId": 33569
+          },
+          {
+            "matchId": 33570
+          },
+          {
+            "matchId": 33571
+          }
+        ],
+        [
+          {
+            "matchId": 33602
+          },
+          {
+            "matchId": 33603
+          },
+          {
+            "matchId": 33581
+          },
+          {
+            "matchId": 33582
+          },
+          {
+            "matchId": 33583
+          },
+          {
+            "matchId": 33604
+          },
+          {
+            "matchId": 33605
+          },
+          {
+            "matchId": 33606
+          },
+          {
+            "matchId": 33607
+          },
+          {
+            "matchId": 33621
+          },
+          {
+            "matchId": 33575
+          },
+          {
+            "matchId": 33608
+          },
+          {
+            "matchId": 33609
+          },
+          {
+            "matchId": 33612
+          },
+          {
+            "matchId": 33610
+          },
+          {
+            "matchId": 33611
+          }
+        ],
+        [
+          {
+            "matchId": 33622
+          },
+          {
+            "matchId": 33623
+          },
+          {
+            "matchId": 33628
+          },
+          {
+            "matchId": 33624
+          },
+          {
+            "matchId": 33689
+          },
+          {
+            "matchId": 33647
+          },
+          {
+            "matchId": 33629
+          },
+          {
+            "matchId": 33630
+          }
+        ],
+        [
+          {
+            "matchId": 33691
+          },
+          {
+            "matchId": 33692
+          },
+          {
+            "matchId": 33737
+          },
+          {
+            "matchId": 33693
+          }
+        ],
+        [
+          {
+            "matchId": 33746
+          },
+          {
+            "matchId": 33755
+          }
+        ],
+        [
+          {
+            "matchId": 33855
+          }
+        ]
+      ],
+      "registeredPlayers": [
+        {
+          "id": 2516,
+          "first_name": "Александр",
+          "last_name": "Терешкевич"
+        },
+        {
+          "id": 155,
+          "first_name": "Вадим",
+          "last_name": "Гинько"
+        },
+        {
+          "id": 2441,
+          "first_name": "Дмитрий",
+          "last_name": "Чистый"
+        },
+        {
+          "id": 2636,
+          "first_name": "Игорь",
+          "last_name": "Томшин"
+        },
+        {
+          "id": 2078,
+          "first_name": "Максим",
+          "last_name": "Кладко"
+        },
+        {
+          "id": 1420,
+          "first_name": "Алексей",
+          "last_name": "Латышев"
+        },
+        {
+          "id": 98,
+          "first_name": "Александр",
+          "last_name": "Шостыр "
+        },
+        {
+          "id": 2451,
+          "first_name": "Павел",
+          "last_name": "Сушкевич "
+        }
+      ],
+      "qualStageCount": 0,
+      "thirdPlaceMatchId": null
+    }
+  }
+}

@@ -31,6 +31,10 @@
       "title": "Walkover (WO)",
       "body": "Match awarded without play, when an opponent doesn't show / withdraws before the match."
     },
+    "retired": {
+      "title": "Retired (ret.)",
+      "body": "The match ended early because a player retired mid-match. The opponent is awarded the win; the score is shown as it stood at retirement."
+    },
     "rrule": {
       "title": "RRULE",
       "body": "iCal standard for recurring events. Example: \u201Cevery Tue/Thu at 6 PM for 8 weeks\u201D."

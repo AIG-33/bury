@@ -55,6 +55,7 @@ describe("mapLtTournament", () => {
       max_participants: null,
       fee_byn: null,
       image_url: "https://www.ligatennisa.com/api/tournament-logos/13",
+      status: "registration",
     });
   });
 

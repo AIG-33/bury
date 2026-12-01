@@ -16,8 +16,11 @@ import { SURFACES } from "@/lib/tournaments/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 import { TournamentCard, type CardPillTone } from "./tournament-card";
-import { ExternalTournamentsSection } from "@/components/domain/external-tournaments-section";
-import { loadOpenExternalTournaments } from "@/lib/external-tournaments/queries";
+import {
+  ExternalFinishedList,
+  ExternalTournamentsSection,
+} from "@/components/domain/external-tournaments-section";
+import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
 
 // =============================================================================
 // Screen 02 — Список турниров («Tournaments List» mockup, июль 2026).
@@ -70,10 +73,11 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     : null;
   const fee = sp.fee === "free" || sp.fee === "paid" ? sp.fee : null;
 
-  // Partner announcements carry no surface/fee — hide them under those filters.
-  const showExternal = (tab === "all" || tab === "reg") && !surface && !fee;
+  // Partner tournaments carry no surface/fee — hide them under those filters.
+  const showExternal = tab !== "mine" && !surface && !fee;
+  const emptyCatalog: ExternalCatalog = { registration: [], in_progress: [], finished: [] };
 
-  const [rows, cities, mine, externalRows] = await Promise.all([
+  const [rows, cities, mine, externalCatalog] = await Promise.all([
     tab === "mine"
       ? Promise.resolve([] as PublicTournamentRow[])
       : loadPublicTournaments({
@@ -84,18 +88,38 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
         }),
     loadVenueCities(),
     tab === "mine" ? loadMyTournaments() : Promise.resolve(null),
-    showExternal ? loadOpenExternalTournaments() : Promise.resolve([]),
+    showExternal ? loadExternalCatalog() : Promise.resolve(emptyCatalog),
   ]);
 
   const q = sp.q?.trim().toLowerCase() ?? "";
   const filtered = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
-  const externalFiltered = externalRows.filter(
-    (r) => (!q || r.name.toLowerCase().includes(q)) && (!sp.city || r.city === sp.city),
-  );
-  const externalSection = (
-    <ExternalTournamentsSection rows={externalFiltered} locale={locale} variant="mobile" />
-  );
-  const hasExternal = externalFiltered.length > 0;
+  const externalFilter = <T extends { name: string; city: string | null }>(list: T[]) =>
+    list.filter(
+      (r) => (!q || r.name.toLowerCase().includes(q)) && (!sp.city || r.city === sp.city),
+    );
+  const ext = {
+    registration:
+      tab === "all" || tab === "reg" ? externalFilter(externalCatalog.registration) : [],
+    in_progress: tab === "all" || tab === "live" ? externalFilter(externalCatalog.in_progress) : [],
+    finished: tab === "all" ? externalFilter(externalCatalog.finished) : [],
+  };
+  const externalNodes = {
+    registration: ext.registration.length ? (
+      <ExternalTournamentsSection rows={ext.registration} locale={locale} variant="mobile" />
+    ) : null,
+    live: ext.in_progress.length ? (
+      <ExternalTournamentsSection
+        rows={ext.in_progress}
+        locale={locale}
+        variant="mobile"
+        mode="in_progress"
+      />
+    ) : null,
+    finished: ext.finished.length ? (
+      <ExternalFinishedList rows={ext.finished} locale={locale} variant="mobile" />
+    ) : null,
+  };
+  const hasExternal = ext.registration.length + ext.in_progress.length + ext.finished.length > 0;
 
   // Mockup sections: «Открыта регистрация» → «Идут сейчас» → «Завершённые»
   // (cancelled sinks into the finished group, its pill says «Отменён»).
@@ -202,7 +226,9 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             dotClass: "bg-ink-300",
             rows: finished,
           },
-        ].filter((s) => s.rows.length > 0)
+        ]
+          .map((s) => ({ ...s, extra: externalNodes[s.key as keyof typeof externalNodes] }))
+          .filter((s) => s.rows.length > 0 || s.extra)
       : [];
 
   const flatRows = tab === "reg" ? registration : tab === "live" ? live : [];
@@ -328,20 +354,26 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
                     <h2 className="font-display text-[13.5px] font-extrabold text-grass-900">
                       {section.label}
                     </h2>
-                    <span className="text-[12px] font-bold tabular-nums text-ink-400">
-                      · {section.rows.length}
-                    </span>
+                    {section.rows.length > 0 ? (
+                      <span className="text-[12px] font-bold tabular-nums text-ink-400">
+                        · {section.rows.length}
+                      </span>
+                    ) : null}
                   </div>
-                  <ul className="space-y-[12px]">
-                    {section.rows.map((row) => (
-                      <li key={row.id}>
-                        <TournamentCard {...cardPropsFor(row)} />
-                      </li>
-                    ))}
-                  </ul>
+                  {section.rows.length > 0 ? (
+                    <ul className="space-y-[12px]">
+                      {section.rows.map((row) => (
+                        <li key={row.id}>
+                          <TournamentCard {...cardPropsFor(row)} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {section.extra ? (
+                    <div className={section.rows.length > 0 ? "mt-4" : ""}>{section.extra}</div>
+                  ) : null}
                 </section>
               ))}
-              {externalSection}
             </div>
           )
         ) : flatRows.length === 0 && !hasExternal ? (
@@ -362,7 +394,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
                 ))}
               </ul>
             ) : null}
-            {externalSection}
+            {tab === "reg" ? externalNodes.registration : externalNodes.live}
           </div>
         )}
       </MContent>

@@ -10,8 +10,12 @@ import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { TournamentCard } from "@/components/domain/tournament-card";
-import { ExternalTournamentsSection } from "@/components/domain/external-tournaments-section";
-import { loadOpenExternalTournaments } from "@/lib/external-tournaments/queries";
+import type { ReactNode } from "react";
+import {
+  ExternalFinishedList,
+  ExternalTournamentsSection,
+} from "@/components/domain/external-tournaments-section";
+import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   loadPublicTournaments,
@@ -76,14 +80,14 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
   const city = sp.city && sp.city.trim().length > 0 ? sp.city.trim() : null;
 
   const hasFilter = Boolean(format || surface || fee || city);
-  // Partner announcements carry no format/surface/fee — hide them under those filters.
-  const showExternal =
-    (filter === "all" || filter === "registration") && !(format || surface || fee);
+  // Partner tournaments carry no format/surface/fee — hide them under those filters.
+  const showExternal = filter !== "upcoming" && !(format || surface || fee);
+  const emptyCatalog: ExternalCatalog = { registration: [], in_progress: [], finished: [] };
 
-  const [tournaments, cities, externalRows, sessionUser] = await Promise.all([
+  const [tournaments, cities, externalCatalog, sessionUser] = await Promise.all([
     loadPublicTournaments({ status: filter, format, surface, fee, city }),
     loadVenueCities(),
-    showExternal ? loadOpenExternalTournaments() : Promise.resolve([]),
+    showExternal ? loadExternalCatalog() : Promise.resolve(emptyCatalog),
     (async () => {
       const supabase = await createSupabaseServerClient();
       const {
@@ -93,7 +97,31 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
     })(),
   ]);
   const isGuest = !sessionUser;
-  const externalVisible = city ? externalRows.filter((r) => r.city === city) : externalRows;
+  const byCity = <T extends { city: string | null }>(rows: T[]) =>
+    city ? rows.filter((r) => r.city === city) : rows;
+  const show = (s: "registration" | "in_progress" | "finished") => filter === "all" || filter === s;
+  const ext = {
+    registration: show("registration") ? byCity(externalCatalog.registration) : [],
+    in_progress: show("in_progress") ? byCity(externalCatalog.in_progress) : [],
+    finished: show("finished") ? byCity(externalCatalog.finished) : [],
+  };
+  const hasExternal = ext.registration.length + ext.in_progress.length + ext.finished.length > 0;
+  const externalNodes = {
+    registration: ext.registration.length ? (
+      <ExternalTournamentsSection rows={ext.registration} locale={locale} variant="web" />
+    ) : null,
+    in_progress: ext.in_progress.length ? (
+      <ExternalTournamentsSection
+        rows={ext.in_progress}
+        locale={locale}
+        variant="web"
+        mode="in_progress"
+      />
+    ) : null,
+    finished: ext.finished.length ? (
+      <ExternalFinishedList rows={ext.finished} locale={locale} variant="web" />
+    ) : null,
+  };
 
   return (
     <div className="page-shell space-y-6">
@@ -235,7 +263,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
         </form>
       </Surface>
 
-      {tournaments.length === 0 ? (
+      {tournaments.length === 0 && !hasExternal ? (
         hasFilter ? (
           <EmptyState
             title={t("filters.empty_filtered_title")}
@@ -252,32 +280,42 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           />
         )
       ) : filter === "all" ? (
-        <SectionedList tournaments={tournaments} locale={locale} t={t} />
+        <SectionedList tournaments={tournaments} locale={locale} t={t} external={externalNodes} />
       ) : (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {tournaments.map((tn) => (
-            <TournamentCard key={tn.id} tn={tn} locale={locale} />
-          ))}
-        </ul>
+        <div className="space-y-8">
+          {tournaments.length > 0 ? (
+            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {tournaments.map((tn) => (
+                <TournamentCard key={tn.id} tn={tn} locale={locale} />
+              ))}
+            </ul>
+          ) : null}
+          {externalNodes.registration}
+          {externalNodes.in_progress}
+          {externalNodes.finished}
+        </div>
       )}
-
-      <ExternalTournamentsSection rows={externalVisible} locale={locale} variant="web" />
     </div>
   );
 }
 
 // =============================================================================
 // Sectioned list ("All" tab) — registration first, then in progress, then finished.
+// Liga Tennisa blocks sit at the end of the matching group.
 // =============================================================================
+
+type ExternalNodes = Record<"registration" | "in_progress" | "finished", ReactNode>;
 
 function SectionedList({
   tournaments,
   locale,
   t,
+  external,
 }: {
   tournaments: PublicTournamentRow[];
   locale: string;
   t: Awaited<ReturnType<typeof getTranslations<"tournamentsPublic">>>;
+  external: ExternalNodes;
 }) {
   // Rows arrive pre-sorted by `sortPublicTournaments`; drafts never reach here.
   const registration = tournaments.filter((r) => r.status === "registration");
@@ -291,18 +329,21 @@ function SectionedList({
         accent="grass"
         items={registration}
         locale={locale}
+        extra={external.registration}
       />
       <SectionedGroup
         title={t("sections.in_progress")}
         accent="ball"
         items={inProgress}
         locale={locale}
+        extra={external.in_progress}
       />
       <SectionedGroup
         title={t("sections.finished")}
         accent="ink"
         items={finished}
         locale={locale}
+        extra={external.finished}
       />
     </div>
   );
@@ -313,13 +354,15 @@ function SectionedGroup({
   accent,
   items,
   locale,
+  extra,
 }: {
   title: string;
   accent: "grass" | "ball" | "ink";
   items: PublicTournamentRow[];
   locale: string;
+  extra?: ReactNode;
 }) {
-  if (items.length === 0) return null;
+  if (items.length === 0 && !extra) return null;
   const dotCls =
     accent === "grass" ? "bg-grass-500" : accent === "ball" ? "bg-ball-500" : "bg-ink-300";
   return (
@@ -327,13 +370,18 @@ function SectionedGroup({
       <header className="mb-3 flex items-center gap-2">
         <span className={`inline-block h-2 w-2 rounded-full ${dotCls}`} />
         <h2 className="section-title text-[18px] md:text-[20px]">{title}</h2>
-        <span className="font-mono text-xs tabular-nums text-ink-400">·&nbsp;{items.length}</span>
+        {items.length > 0 ? (
+          <span className="font-mono text-xs tabular-nums text-ink-400">·&nbsp;{items.length}</span>
+        ) : null}
       </header>
-      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {items.map((tn) => (
-          <TournamentCard key={tn.id} tn={tn} locale={locale} />
-        ))}
-      </ul>
+      {items.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {items.map((tn) => (
+            <TournamentCard key={tn.id} tn={tn} locale={locale} />
+          ))}
+        </ul>
+      ) : null}
+      {extra ? <div className={items.length > 0 ? "mt-6" : ""}>{extra}</div> : null}
     </section>
   );
 }

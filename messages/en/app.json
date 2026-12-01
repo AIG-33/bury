@@ -5535,7 +5535,7 @@
     }
   },
   "externalTournaments": {
-    "section_title": "Liga Tennisa tournaments · registration open",
+    "section_title": "Liga Tennisa · registration open",
     "badge": "Liga Tennisa",
     "status_open": "Registration open",
     "cta": "Register on ligatennisa.com",
@@ -5544,6 +5544,50 @@
     "discipline_doubles": "Doubles",
     "participants": "Registered: {count}",
     "place_tba": "Venue TBA",
-    "opens_new_tab": "opens on ligatennisa.com"
+    "opens_new_tab": "opens on ligatennisa.com",
+    "section_title_live": "Liga Tennisa · in progress",
+    "section_title_finished": "Liga Tennisa · {year}",
+    "disclaimer_live": "Draws and scores are pulled from ligatennisa.com every 3 hours.",
+    "disclaimer_finished": "Liga Tennisa results for the season. These matches don't affect the PlayTennis rating.",
+    "status_live": "In progress",
+    "status_finished": "Finished",
+    "cta_results": "Draw and results",
+    "winner_short": "Winner: {name}",
+    "no_winner": "Team format",
+    "show_all": "Show all {count}",
+    "matches_count": "Matches: {count}",
+    "detail": {
+      "breadcrumb": "Liga Tennisa",
+      "back": "Back to tournaments",
+      "meta_title": "{name} — Liga Tennisa results",
+      "meta_description": "{name}: draw, match scores and results of the Liga Tennisa tournament ({dates}).",
+      "open_on_lt": "Tournament page on ligatennisa.com",
+      "register_on_lt": "Register on ligatennisa.com",
+      "results_title": "Results",
+      "winner": "Winner",
+      "finalist": "Finalist",
+      "matches_title": "Matches",
+      "walkover": "W/O",
+      "retired": "ret.",
+      "no_score": "no score yet",
+      "our_profile": "PlayTennis profile",
+      "player_lt_profile": "{name} — profile on ligatennisa.com",
+      "empty_registration_title": "The draw isn't published yet",
+      "empty_registration_body": "Liga Tennisa publishes the draw once registration closes. Meanwhile you can sign up on the league's website.",
+      "empty_results_title": "No results yet",
+      "empty_results_body": "Match scores will appear here as soon as the league enters them — data refreshes every 3 hours.",
+      "empty_cta": "Open on ligatennisa.com",
+      "source": "Data and results — Liga Tennisa",
+      "source_note": "This page is built from public ligatennisa.com data and updates automatically. Player names link to their profiles on the league's website. These matches don't count towards the PlayTennis rating.",
+      "rounds": {
+        "final": "Final",
+        "third_place": "Third-place match",
+        "semifinal": "Semifinals",
+        "quarterfinal": "Quarterfinals",
+        "round_of": "Round of {size}",
+        "qualification": "Qualifying",
+        "group": "Matches"
+      }
+    }
   }
 }

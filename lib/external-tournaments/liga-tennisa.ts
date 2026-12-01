@@ -10,7 +10,8 @@
 //
 // Privacy: the feed embeds player ids, draws and match slots. The validator
 // whitelists tournament fields only; player ids are used transiently to count
-// entries and are never stored.
+// entries. Draws and results are mirrored separately by
+// `liga-tennisa-results.ts` (id + public name per player, nothing else).
 // =============================================================================
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -26,17 +27,19 @@ import {
   LtPlayersOrder,
   LtTournamentFeedItem,
   type ExternalTournamentRegistrationStatus,
+  type ExternalTournamentStatus,
 } from "@/lib/validators/external-tournaments";
 
 export const LT_SOURCE = "liga_tennisa" as const;
 export const LT_API_TOURNAMENTS = `${LT_BASE_URL}/api/tournaments`;
 export const LT_TOURNAMENT_URL_PREFIX = `${LT_BASE_URL}/tournaments`;
 
-/** Upstream `status` value for tournaments listed under «Запись». */
+/** Upstream `status`: 1 = «Запись», 2 = in progress, 3 = finished (archive). */
 const LT_STATUS_REGISTRATION = 1;
+const LT_STATUS_IN_PROGRESS = 2;
 const LT_TYPE_DOUBLES = 201;
 /** ligatennisa.com shows every tournament as a 10-day window from start_date. */
-const LT_TOURNAMENT_SPAN_DAYS = 9;
+export const LT_TOURNAMENT_SPAN_DAYS = 9;
 const VENUE_MAX_LENGTH = 120;
 
 export type ExternalTournamentUpsert = {
@@ -55,7 +58,14 @@ export type ExternalTournamentUpsert = {
   max_participants: null;
   fee_byn: null;
   image_url: string | null;
+  status: ExternalTournamentStatus;
 };
+
+export function ltTournamentStatus(status: number): ExternalTournamentStatus {
+  if (status === LT_STATUS_REGISTRATION) return "registration";
+  if (status === LT_STATUS_IN_PROGRESS) return "in_progress";
+  return status > LT_STATUS_IN_PROGRESS ? "finished" : "registration";
+}
 
 /**
  * Validate the feed row-by-row: one malformed tournament must not hide the
@@ -115,7 +125,7 @@ export function ltVenue(address: string | null): string | null {
   return address.charAt(0).toUpperCase() + address.slice(1);
 }
 
-function addDays(isoDate: string, days: number): string {
+export function addDays(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -150,6 +160,7 @@ export function mapLtTournament(item: LtTournamentFeedItem): ExternalTournamentU
     max_participants: null,
     fee_byn: null,
     image_url: imageUrl,
+    status: ltTournamentStatus(item.status),
   };
 }
 

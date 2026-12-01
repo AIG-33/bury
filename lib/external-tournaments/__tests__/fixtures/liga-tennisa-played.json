@@ -1,0 +1,52 @@
+[
+  {
+    "id": 2161,
+    "name": "Пары # 2 Laver Cup D2",
+    "logo_url": null,
+    "status": 3,
+    "start_date": "2026-11-21T00:00:00.000Z",
+    "tournament_type": 201,
+    "tournament_level": 8,
+    "winnerName": ""
+  },
+  {
+    "id": 1848,
+    "name": "Fonbet One Point Slam 2",
+    "logo_url": null,
+    "status": 3,
+    "start_date": "2026-11-07T00:00:00.000Z",
+    "tournament_type": 200,
+    "tournament_level": 7,
+    "winnerName": "В. Лапко "
+  },
+  {
+    "id": 1833,
+    "name": "FONBET LEGGER",
+    "logo_url": null,
+    "status": 3,
+    "start_date": "2026-10-29T00:00:00.000Z",
+    "tournament_type": 200,
+    "tournament_level": 3,
+    "winnerName": "О. Федько"
+  },
+  {
+    "id": 1675,
+    "name": "#1 Командный турнир Davis Cup 2026",
+    "logo_url": null,
+    "status": 3,
+    "start_date": "2026-03-12T00:00:00.000Z",
+    "tournament_type": 200,
+    "tournament_level": 3,
+    "winnerName": "победитель не определен"
+  },
+  {
+    "id": 1715,
+    "name": "🇸🇴  HOUSTON LEGGER 2026",
+    "logo_url": null,
+    "status": 3,
+    "start_date": "2025-04-24T00:00:00.000Z",
+    "tournament_type": 200,
+    "tournament_level": 3,
+    "winnerName": "Д. Шичко"
+  }
+]
