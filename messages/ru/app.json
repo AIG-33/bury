@@ -2040,7 +2040,6 @@
     "title": "Площадки",
     "subtitle": "{venues} площадок · {courts} кортов в общем справочнике клуба.",
     "add_venue": "Добавить площадку",
-    "add_venue": "Добавить площадку",
     "indoor": "Крытая",
     "outdoor": "Открытая",
     "mixed": "Крытая + открытая",
@@ -5539,5 +5538,17 @@
       "support": "Помощь и поддержка",
       "logout": "Выйти из аккаунта"
     }
+  },
+  "externalTournaments": {
+    "section_title": "Турниры Лиги тенниса · идёт запись",
+    "badge": "Лига тенниса",
+    "status_open": "Идёт запись",
+    "cta": "Записаться на ligatennisa.com",
+    "disclaimer": "Анонсы из открытого календаря ligatennisa.com. Запись, взносы и правила турниров — на стороне Лиги тенниса.",
+    "discipline_singles": "Одиночки",
+    "discipline_doubles": "Пары",
+    "participants": "Записались: {count}",
+    "place_tba": "Место уточняется",
+    "opens_new_tab": "откроется на ligatennisa.com"
   }
 }

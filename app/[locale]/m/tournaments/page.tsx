@@ -16,6 +16,8 @@ import { SURFACES } from "@/lib/tournaments/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 import { TournamentCard, type CardPillTone } from "./tournament-card";
+import { ExternalTournamentsSection } from "@/components/domain/external-tournaments-section";
+import { loadOpenExternalTournaments } from "@/lib/external-tournaments/queries";
 
 // =============================================================================
 // Screen 02 — Список турниров («Tournaments List» mockup, июль 2026).
@@ -68,7 +70,10 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     : null;
   const fee = sp.fee === "free" || sp.fee === "paid" ? sp.fee : null;
 
-  const [rows, cities, mine] = await Promise.all([
+  // Partner announcements carry no surface/fee — hide them under those filters.
+  const showExternal = (tab === "all" || tab === "reg") && !surface && !fee;
+
+  const [rows, cities, mine, externalRows] = await Promise.all([
     tab === "mine"
       ? Promise.resolve([] as PublicTournamentRow[])
       : loadPublicTournaments({
@@ -79,10 +84,18 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
         }),
     loadVenueCities(),
     tab === "mine" ? loadMyTournaments() : Promise.resolve(null),
+    showExternal ? loadOpenExternalTournaments() : Promise.resolve([]),
   ]);
 
   const q = sp.q?.trim().toLowerCase() ?? "";
   const filtered = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
+  const externalFiltered = externalRows.filter(
+    (r) => (!q || r.name.toLowerCase().includes(q)) && (!sp.city || r.city === sp.city),
+  );
+  const externalSection = (
+    <ExternalTournamentsSection rows={externalFiltered} locale={locale} variant="mobile" />
+  );
+  const hasExternal = externalFiltered.length > 0;
 
   // Mockup sections: «Открыта регистрация» → «Идут сейчас» → «Завершённые»
   // (cancelled sinks into the finished group, its pill says «Отменён»).
@@ -297,7 +310,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             </ul>
           )
         ) : tab === "all" ? (
-          sections.length === 0 ? (
+          sections.length === 0 && !hasExternal ? (
             <MEmptyState
               title={t("tournaments.empty_title")}
               body={t("tournaments.empty_body")}
@@ -329,9 +342,10 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
                   </ul>
                 </section>
               ))}
+              {externalSection}
             </div>
           )
-        ) : flatRows.length === 0 ? (
+        ) : flatRows.length === 0 && !hasExternal ? (
           <MEmptyState
             title={t("tournaments.empty_title")}
             body={t("tournaments.empty_body")}
@@ -339,13 +353,18 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             href="/m/tournaments"
           />
         ) : (
-          <ul className="space-y-[12px]">
-            {flatRows.map((row) => (
-              <li key={row.id}>
-                <TournamentCard {...cardPropsFor(row)} />
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-5">
+            {flatRows.length > 0 ? (
+              <ul className="space-y-[12px]">
+                {flatRows.map((row) => (
+                  <li key={row.id}>
+                    <TournamentCard {...cardPropsFor(row)} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {externalSection}
+          </div>
         )}
       </MContent>
 

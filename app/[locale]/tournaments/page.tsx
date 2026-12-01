@@ -10,6 +10,8 @@ import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { TournamentCard } from "@/components/domain/tournament-card";
+import { ExternalTournamentsSection } from "@/components/domain/external-tournaments-section";
+import { loadOpenExternalTournaments } from "@/lib/external-tournaments/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   loadPublicTournaments,
@@ -67,13 +69,21 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
   const format = TOURNAMENT_FORMATS.includes(sp.format as TournamentFormat)
     ? (sp.format as TournamentFormat)
     : null;
-  const surface = SURFACES.includes(sp.surface as CourtSurface) ? (sp.surface as CourtSurface) : null;
+  const surface = SURFACES.includes(sp.surface as CourtSurface)
+    ? (sp.surface as CourtSurface)
+    : null;
   const fee = sp.fee === "free" || sp.fee === "paid" ? sp.fee : null;
   const city = sp.city && sp.city.trim().length > 0 ? sp.city.trim() : null;
 
-  const [tournaments, cities, sessionUser] = await Promise.all([
+  const hasFilter = Boolean(format || surface || fee || city);
+  // Partner announcements carry no format/surface/fee — hide them under those filters.
+  const showExternal =
+    (filter === "all" || filter === "registration") && !(format || surface || fee);
+
+  const [tournaments, cities, externalRows, sessionUser] = await Promise.all([
     loadPublicTournaments({ status: filter, format, surface, fee, city }),
     loadVenueCities(),
+    showExternal ? loadOpenExternalTournaments() : Promise.resolve([]),
     (async () => {
       const supabase = await createSupabaseServerClient();
       const {
@@ -83,7 +93,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
     })(),
   ]);
   const isGuest = !sessionUser;
-  const hasFilter = Boolean(format || surface || fee || city);
+  const externalVisible = city ? externalRows.filter((r) => r.city === city) : externalRows;
 
   return (
     <div className="page-shell space-y-6">
@@ -149,9 +159,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           <input type="hidden" name="status" value={filter} />
 
           <label className="text-xs font-medium text-ink-700">
-            <span className="mb-1 block label-eyebrow">
-              {t("filters.city")}
-            </span>
+            <span className="label-eyebrow mb-1 block">{t("filters.city")}</span>
             <select
               name="city"
               defaultValue={city ?? ""}
@@ -167,9 +175,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           </label>
 
           <label className="text-xs font-medium text-ink-700">
-            <span className="mb-1 block label-eyebrow">
-              {t("filters.format_label")}
-            </span>
+            <span className="label-eyebrow mb-1 block">{t("filters.format_label")}</span>
             <select
               name="format"
               defaultValue={format ?? ""}
@@ -185,9 +191,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           </label>
 
           <label className="text-xs font-medium text-ink-700">
-            <span className="mb-1 block label-eyebrow">
-              {t("filters.surface")}
-            </span>
+            <span className="label-eyebrow mb-1 block">{t("filters.surface")}</span>
             <select
               name="surface"
               defaultValue={surface ?? ""}
@@ -203,9 +207,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           </label>
 
           <label className="text-xs font-medium text-ink-700">
-            <span className="mb-1 block label-eyebrow">
-              {t("filters.fee")}
-            </span>
+            <span className="label-eyebrow mb-1 block">{t("filters.fee")}</span>
             <select
               name="fee"
               defaultValue={fee ?? ""}
@@ -226,9 +228,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
             </Button>
             {hasFilter && (
               <Button asChild variant="secondary" size="sm">
-                <Link href={`/${locale}/tournaments?status=${filter}`}>
-                  {t("filters.reset")}
-                </Link>
+                <Link href={`/${locale}/tournaments?status=${filter}`}>{t("filters.reset")}</Link>
               </Button>
             )}
           </div>
@@ -260,6 +260,8 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
           ))}
         </ul>
       )}
+
+      <ExternalTournamentsSection rows={externalVisible} locale={locale} variant="web" />
     </div>
   );
 }
@@ -322,11 +324,7 @@ function SectionedGroup({
 }) {
   if (items.length === 0) return null;
   const dotCls =
-    accent === "grass"
-      ? "bg-grass-500"
-      : accent === "ball"
-        ? "bg-ball-500"
-        : "bg-ink-300";
+    accent === "grass" ? "bg-grass-500" : accent === "ball" ? "bg-ball-500" : "bg-ink-300";
   return (
     <section>
       <header className="mb-3 flex items-center gap-2">

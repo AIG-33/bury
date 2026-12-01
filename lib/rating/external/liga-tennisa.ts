@@ -43,7 +43,7 @@ export const LT_USER_AGENT = "PlayTennisBY/1.0 (+https://www.playtennis.by)";
 const LIST_CACHE_TTL_MS = 10 * 60 * 1000;
 
 /** Network timeout for upstream calls. */
-const UPSTREAM_TIMEOUT_MS = 12_000;
+export const UPSTREAM_TIMEOUT_MS = 12_000;
 
 // ---------------------------------------------------------------------------
 // Tier mapping
@@ -292,7 +292,7 @@ export function _resetLtCacheForTests() {
   listCache = null;
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+export async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

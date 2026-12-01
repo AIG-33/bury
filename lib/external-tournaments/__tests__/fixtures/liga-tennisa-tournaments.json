@@ -1,0 +1,130 @@
+[
+  {
+    "id": 2178,
+    "name": "ТРАНСФЕРНОЕ ОКНО CHRISTMAS CUP",
+    "logo_url": "/api/tournament-logos/11",
+    "address": "Запись в трансферное окно\n\nна командный рождественский турнир Christmas Cup 2-3 января\n\nВ каждой команде 6 игроков\n1 лед",
+    "start_date": "2027-01-03T00:00:00.000Z",
+    "started_at": null,
+    "predictions_push_sent_at": null,
+    "surface": 3,
+    "draw_type": 1,
+    "players_order": "{\"players\":[2466,3017,1468,2434,2076,2309,2709,2314,2465,2478,3127,2659,685,2841]}",
+    "draw": "{\"brackets\":[[{\"stageIndex\":0,\"matchIndex\":0,\"matchId\":39592},{\"stageIndex\":0,\"m…",
+    "city": "Минск",
+    "tournament_type": 200,
+    "tournament_level": null,
+    "status": 1,
+    "prestige": "default",
+    "unregistered_players": "",
+    "match": [
+      {
+        "player1_id": null,
+        "player2_id": null,
+        "player3_id": null,
+        "player4_id": null
+      }
+    ]
+  },
+  {
+    "id": 2170,
+    "name": "ИТОГОВЫЙ DOUBLES SATELLITE 2026",
+    "logo_url": "/api/tournament-logos/12",
+    "address": "Теннисные корты Аква-Минск",
+    "start_date": "2026-12-12T00:00:00.000Z",
+    "started_at": "2026-12-10T09:57:00.000Z",
+    "predictions_push_sent_at": null,
+    "surface": 3,
+    "draw_type": 3,
+    "players_order": "{\"players\":[2466,2227,450,2303,2384,577,2484,2245,167,2884,2605,2247,2143,2443,2298,158,2737,2684,2683,2728,2841,2451,2699,2041,2042,1420,75,2977,2285,2733,2732,2677,2595],\"pairs\":[[2227,450],[2303,2384],[577,2484],[2245,167],[2884,2605],[2247,2143],[2443,2298],[158,2737],[2684,2683],[2841,2451],[2041,2042],[1420,75],[2977,2285],[2733,2732]]}",
+    "draw": "{\"brackets\":[[{\"stageIndex\":0,\"matchIndex\":0,\"matchId\":39460},{\"stageIndex\":0,\"m…",
+    "city": "Минск",
+    "tournament_type": 201,
+    "tournament_level": 1,
+    "status": 1,
+    "prestige": "default",
+    "unregistered_players": "",
+    "match": [
+      {
+        "player1_id": null,
+        "player2_id": null,
+        "player3_id": null,
+        "player4_id": null
+      }
+    ]
+  },
+  {
+    "id": 2164,
+    "name": "ИТОГОВЫЙ LEGGER 2026",
+    "logo_url": "/api/tournament-logos/13",
+    "address": "Теннисные корты Аква-Минск",
+    "start_date": "2026-12-05T00:00:00.000Z",
+    "started_at": "2026-12-01T06:00:00.000Z",
+    "predictions_push_sent_at": null,
+    "surface": 3,
+    "draw_type": 18,
+    "players_order": "{\"players\":[2281,98,246,820,280,155,316,984,142,2584,1676,108,1136,1950,2350,2245,2545,387]}",
+    "draw": "{\"brackets\":[[[],[],[],[]],[{\"stageIndex\":1,\"matchIndex\":0,\"matchId\":39401},{\"st…",
+    "city": "Минск",
+    "tournament_type": 200,
+    "tournament_level": 4,
+    "status": 1,
+    "prestige": "default",
+    "unregistered_players": "",
+    "match": [
+      {
+        "player1_id": null,
+        "player2_id": null,
+        "player3_id": null,
+        "player4_id": null
+      }
+    ]
+  },
+  {
+    "id": 1854,
+    "name": "NORDIC WC FUTURES",
+    "logo_url": null,
+    "address": "теннисные корты Аква-Минск",
+    "start_date": "2026-11-12T00:00:00.000Z",
+    "started_at": "2026-11-12T06:00:00.000Z",
+    "predictions_push_sent_at": "2026-11-12T09:00:10.140Z",
+    "surface": 3,
+    "draw_type": 4,
+    "players_order": "{\"players\":[2733,2173,2276,2478,2349,2128,2569,501,2963,1821,1017,1975,2744,1785,3059,2465,2382,1755,2203,2117,2075,3029,2384,2639,2595,2346]}",
+    "draw": "{\"brackets\":[[{\"stageIndex\":0,\"matchIndex\":0,\"matchId\":39131},{\"stageIndex\":0,\"m…",
+    "city": "Минск",
+    "tournament_type": 200,
+    "tournament_level": 2,
+    "status": 2,
+    "prestige": "default",
+    "unregistered_players": "",
+    "match": [
+      {
+        "player1_id": 2384,
+        "player2_id": 2075,
+        "player3_id": null,
+        "player4_id": null
+      }
+    ]
+  },
+  {
+    "id": 1853,
+    "name": "CHRISTMAS WOMEN ROOKIES",
+    "logo_url": null,
+    "address": "теннисные корты Аква-Минск ",
+    "start_date": "2026-12-24T00:00:00.000Z",
+    "started_at": "2026-12-24T05:32:00.000Z",
+    "predictions_push_sent_at": null,
+    "surface": 3,
+    "draw_type": null,
+    "players_order": "{\"players\":[2096,3017,2618,127,3093,3061,3014,2748,2579,3095,2768,3096,2679,2770,2850,2769,2724,2743,2870,2785,2494]}",
+    "draw": null,
+    "city": "Минск",
+    "tournament_type": 200,
+    "tournament_level": 0,
+    "status": 1,
+    "prestige": "default",
+    "unregistered_players": "",
+    "match": []
+  }
+]

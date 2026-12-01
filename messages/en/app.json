@@ -5532,5 +5532,17 @@
       "support": "Help & support",
       "logout": "Sign out"
     }
+  },
+  "externalTournaments": {
+    "section_title": "Liga Tennisa tournaments · registration open",
+    "badge": "Liga Tennisa",
+    "status_open": "Registration open",
+    "cta": "Register on ligatennisa.com",
+    "disclaimer": "Announcements from the public ligatennisa.com calendar. Registration, fees and tournament rules are handled by Liga Tennisa.",
+    "discipline_singles": "Singles",
+    "discipline_doubles": "Doubles",
+    "participants": "Registered: {count}",
+    "place_tba": "Venue TBA",
+    "opens_new_tab": "opens on ligatennisa.com"
   }
 }
