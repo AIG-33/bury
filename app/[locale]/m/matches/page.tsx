@@ -14,7 +14,8 @@ import {
   hasActiveFilters,
   parseFeedFilters,
 } from "@/lib/matches/feed";
-import { loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
+import { loadFeedPlayer, loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
+import { MPlayerSearchTool } from "@/components/mobile/m-player-search-tool";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
@@ -423,7 +424,11 @@ async function AllMatchesScreen({
   const tf = await getTranslations("matchFeed");
   const filters = parseFeedFilters(sp);
   const now = new Date();
-  const [feed, cities] = await Promise.all([loadMatchFeed(filters, now), loadMatchFeedCities()]);
+  const [feed, cities, selectedPlayer] = await Promise.all([
+    loadMatchFeed(filters, now),
+    loadMatchFeedCities(),
+    loadFeedPlayer(filters.player),
+  ]);
   const withScope = (qs: string) => `/m/matches?scope=all${qs ? `&${qs.slice(1)}` : ""}`;
   const loadMoreHref = feed.hasMore
     ? withScope(feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE }))
@@ -436,10 +441,7 @@ async function AllMatchesScreen({
         title={t("matches.title")}
         actions={
           <>
-            <MSearchTool
-              placeholder={t("matches.all_search_placeholder")}
-              ariaLabel={t("common.search")}
-            />
+            <MPlayerSearchTool selected={selectedPlayer} />
             <MFilterTool
               title={t("common.filters")}
               applyLabel={t("common.apply")}

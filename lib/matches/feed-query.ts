@@ -1,3 +1,4 @@
+import { createSupabaseAnonClient } from "@/lib/supabase/anon";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   MATCH_FEED_COLUMNS,
@@ -7,6 +8,14 @@ import {
   type FeedFilters,
   type FeedMatch,
 } from "@/lib/matches/feed";
+import {
+  PLAYER_SUGGESTION_LIMIT,
+  parsePlayerKey,
+  parseSuggestionRows,
+  playerFeedOrFilter,
+  rankSuggestions,
+  type PlayerSuggestion,
+} from "@/lib/matches/player-search";
 
 export type MatchFeedResult = {
   matches: FeedMatch[];
@@ -35,6 +44,8 @@ export async function loadMatchFeed(
   if (filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.city) query = query.eq("city", filters.city);
   if (filters.q) query = query.ilike("search_names", feedSearchPattern(filters.q));
+  const playerKey = parsePlayerKey(filters.player);
+  if (playerKey) query = query.or(playerFeedOrFilter(playerKey));
 
   const { data, count, error } = (await query) as {
     data: unknown[] | null;
@@ -66,4 +77,44 @@ export async function loadMatchFeedCities(): Promise<string[]> {
     return [];
   }
   return (data ?? []).map((r) => r.city).filter((c): c is string => !!c);
+}
+
+const SUGGESTION_COLUMNS =
+  "player_key, player_id, lt_external_id, display_name, avatar_url, matches_count, pt_matches, lt_matches";
+
+/**
+ * Combobox suggestions. Anonymous client on purpose: the data is public and
+ * the response is CDN-cacheable (no auth cookies involved).
+ */
+export async function searchFeedPlayers(q: string): Promise<PlayerSuggestion[] | null> {
+  const supabase = createSupabaseAnonClient();
+  const { data, error } = (await supabase.rpc(
+    "search_match_feed_players" as never,
+    {
+      p_query: q,
+      p_limit: 24,
+    } as never,
+  )) as { data: unknown[] | null; error: { message: string } | null };
+  if (error) {
+    console.error("[match-feed] player search failed", { message: error.message });
+    return null;
+  }
+  return rankSuggestions(parseSuggestionRows(data), q, PLAYER_SUGGESTION_LIMIT);
+}
+
+/** The picked person for the chip in the search field. */
+export async function loadFeedPlayer(key: string | null): Promise<PlayerSuggestion | null> {
+  const parsed = parsePlayerKey(key);
+  if (!parsed) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = (await supabase
+    .from("public_match_feed_players")
+    .select(SUGGESTION_COLUMNS)
+    .eq("player_key", `${parsed.kind}:${parsed.id}`)
+    .limit(1)) as { data: unknown[] | null; error: { message: string } | null };
+  if (error) {
+    console.error("[match-feed] player load failed", { message: error.message });
+    return null;
+  }
+  return parseSuggestionRows(data)[0] ?? null;
 }

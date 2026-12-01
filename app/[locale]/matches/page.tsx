@@ -14,7 +14,7 @@ import {
   hasActiveFilters,
   parseFeedFilters,
 } from "@/lib/matches/feed";
-import { loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
+import { loadFeedPlayer, loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -45,7 +45,11 @@ export default async function MatchesPage({ params, searchParams }: Props) {
 
   const filters = parseFeedFilters(sp);
   const now = new Date();
-  const [feed, cities] = await Promise.all([loadMatchFeed(filters, now), loadMatchFeedCities()]);
+  const [feed, cities, selectedPlayer] = await Promise.all([
+    loadMatchFeed(filters, now),
+    loadMatchFeedCities(),
+    loadFeedPlayer(filters.player),
+  ]);
   const active = hasActiveFilters(filters);
   const loadMoreHref = feed.hasMore
     ? `/matches${feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE })}`
@@ -97,6 +101,7 @@ export default async function MatchesPage({ params, searchParams }: Props) {
       <MatchFeedFilters
         key={feedQueryString({ ...filters, limit: FEED_PAGE_SIZE })}
         filters={filters}
+        selectedPlayer={selectedPlayer}
         cities={cities}
         basePath="/matches"
         total={feed.total}

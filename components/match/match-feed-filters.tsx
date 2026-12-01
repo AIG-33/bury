@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarRange, Loader2, MapPin, RotateCcw, Search, X } from "lucide-react";
+import { CalendarRange, MapPin, RotateCcw } from "lucide-react";
 import { Link, useRouter } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
+import { PlayerSearchCombobox } from "@/components/match/player-search-combobox";
+import type { PlayerSuggestion } from "@/lib/matches/player-search";
 import { cn } from "@/lib/utils";
 import {
   FEED_PAGE_SIZE,
@@ -51,8 +53,10 @@ export function MatchFeedFilters({
   cities,
   basePath,
   total,
+  selectedPlayer,
 }: {
   filters: FeedFilters;
+  selectedPlayer: PlayerSuggestion | null;
   cities: string[];
   basePath: string;
   total: number;
@@ -60,7 +64,6 @@ export function MatchFeedFilters({
   const t = useTranslations("matchFeed");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [q, setQ] = useState(filters.q ?? "");
   const [customOpen, setCustomOpen] = useState(filters.period === "custom");
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
@@ -78,52 +81,17 @@ export function MatchFeedFilters({
   return (
     <section
       aria-label={t("filter.aria")}
-      className="rounded-[22px] border border-[rgba(20,60,30,0.08)] bg-white/90 p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04),0_18px_40px_-30px_rgba(20,60,30,0.35)] backdrop-blur sm:p-4"
+      className="relative z-30 rounded-[22px] border border-[rgba(20,60,30,0.08)] bg-white/90 p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04),0_18px_40px_-30px_rgba(20,60,30,0.35)] backdrop-blur sm:p-4"
     >
-      <form
-        role="search"
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go({ q: q.trim() || null });
-        }}
-      >
-        <label className="relative block min-w-0 flex-1">
-          <span className="sr-only">{t("filter.search_label")}</span>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("filter.search_placeholder")}
-            maxLength={80}
-            className={cn(FIELD, "pl-10 pr-10")}
-          />
-          {q ? (
-            <button
-              type="button"
-              aria-label={t("filter.search_clear")}
-              onClick={() => {
-                setQ("");
-                if (filters.q) go({ q: null });
-              }}
-              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-ink-400 hover:bg-ink-50 hover:text-ink-700"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
-        </label>
-        <button
-          type="submit"
-          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 font-display text-[13.5px] font-bold text-white shadow-glow transition hover:-translate-y-0.5"
-        >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-          {t("filter.search_submit")}
-        </button>
-      </form>
+      <PlayerSearchCombobox
+        initialQuery={filters.q ?? ""}
+        selected={selectedPlayer}
+        onQuerySubmit={(next) => go({ q: next || null, player: null })}
+        onSelect={(p) => go({ player: p.key, q: null })}
+        onClear={() => go({ player: null })}
+        submitLabel={t("filter.search_submit")}
+        pending={pending}
+      />
 
       <div className="mt-3 space-y-2.5">
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

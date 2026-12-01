@@ -5700,6 +5700,18 @@
       "body": "The server returned an error. Refresh the page in a minute.",
       "cta": "Refresh"
     },
-    "source_note": "Liga Tennisa results are pulled automatically every 3 hours from public ligatennisa.com data and don't affect the PlayTennis rating."
+    "source_note": "Liga Tennisa results are pulled automatically every 3 hours from public ligatennisa.com data and don't affect the PlayTennis rating.",
+    "player_search": {
+      "listbox": "Player suggestions",
+      "loading": "Searching…",
+      "none": "No one found. Press Enter to search by part of the name",
+      "error": "Couldn't load suggestions. Press Enter to search by part of the name",
+      "hint": "Pick a player or press Enter",
+      "matches": "{count, plural, one {# match} other {# matches}}",
+      "clear_player": "Clear player",
+      "selected": "Player",
+      "open": "Search player",
+      "close": "Close search"
+    }
   }
 }

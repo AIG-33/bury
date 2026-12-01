@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { DisplaySet } from "@/lib/tournaments/score-format";
+import { formatPlayerKey, parsePlayerKey } from "@/lib/matches/player-search";
 
 export const FEED_TZ = "Europe/Minsk";
 export const FEED_PAGE_SIZE = 30;
@@ -31,6 +32,8 @@ export type FeedFilters = {
   from: string | null;
   to: string | null;
   q: string | null;
+  /** One picked person (`pt:<uuid>` / `lt:<id>`), see lib/matches/player-search.ts. */
+  player: string | null;
   source: FeedSourceFilter;
   status: FeedStatusFilter;
   city: string | null;
@@ -43,6 +46,7 @@ export const DEFAULT_FEED_FILTERS: FeedFilters = {
   from: null,
   to: null,
   q: null,
+  player: null,
   source: "all",
   status: "all",
   city: null,
@@ -116,11 +120,14 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
     ? Math.min(FEED_MAX_LIMIT, Math.max(FEED_PAGE_SIZE, limitNum))
     : FEED_PAGE_SIZE;
 
+  const playerKey = parsePlayerKey(first(sp.player));
+
   return {
     period,
     from,
     to,
     q,
+    player: playerKey ? formatPlayerKey(playerKey) : null,
     source: oneOf(FEED_SOURCES, first(sp.source), "all"),
     status: oneOf(FEED_STATUSES, first(sp.status), "all"),
     city,
@@ -131,7 +138,12 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
 /** True when anything narrows the feed (the limit alone doesn't count). */
 export function hasActiveFilters(f: FeedFilters): boolean {
   return (
-    f.period !== "all" || f.q != null || f.source !== "all" || f.status !== "all" || f.city != null
+    f.period !== "all" ||
+    f.q != null ||
+    f.player != null ||
+    f.source !== "all" ||
+    f.status !== "all" ||
+    f.city != null
   );
 }
 
@@ -145,6 +157,7 @@ export function feedQueryString(f: FeedFilters, overrides: Partial<FeedFilters> 
     if (next.to) sp.set("to", next.to);
   }
   if (next.q) sp.set("q", next.q);
+  if (next.player) sp.set("player", next.player);
   if (next.source !== "all") sp.set("source", next.source);
   if (next.status !== "all") sp.set("status", next.status);
   if (next.city) sp.set("city", next.city);
