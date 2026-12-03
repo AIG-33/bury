@@ -2,7 +2,6 @@ import { createSupabaseAnonClient } from "@/lib/supabase/anon";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   MATCH_FEED_COLUMNS,
-  feedSearchPattern,
   parseFeedRows,
   resolveDateRange,
   type FeedFilters,
@@ -16,6 +15,16 @@ import {
   rankSuggestions,
   type PlayerSuggestion,
 } from "@/lib/matches/player-search";
+import { feedTextOrFilter } from "@/lib/matches/text-search";
+import {
+  TOURNAMENT_SUGGESTION_LIMIT,
+  formatTournamentKey,
+  parseTournamentKey,
+  parseTournamentRows,
+  rankTournaments,
+  tournamentFeedFilters,
+  type TournamentSuggestion,
+} from "@/lib/matches/tournament-search";
 
 export type MatchFeedResult = {
   matches: FeedMatch[];
@@ -24,14 +33,17 @@ export type MatchFeedResult = {
   failed: boolean;
 };
 
-/** One server-side page of `public_match_feed` (newest first), honouring every filter. */
+/**
+ * One server-side page of the feed (newest first), honouring every filter.
+ * `public_match_feed_search` = `public_match_feed` + normalised name columns.
+ */
 export async function loadMatchFeed(
   filters: FeedFilters,
   now: Date = new Date(),
 ): Promise<MatchFeedResult> {
   const supabase = await createSupabaseServerClient();
   let query = supabase
-    .from("public_match_feed")
+    .from("public_match_feed_search")
     .select(MATCH_FEED_COLUMNS, { count: "exact" })
     .order("event_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
@@ -43,9 +55,16 @@ export async function loadMatchFeed(
   if (filters.source !== "all") query = query.eq("source", filters.source);
   if (filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.city) query = query.eq("city", filters.city);
-  if (filters.q) query = query.ilike("search_names", feedSearchPattern(filters.q));
+  const text = feedTextOrFilter(filters.q);
+  if (text) query = query.or(text);
   const playerKey = parsePlayerKey(filters.player);
   if (playerKey) query = query.or(playerFeedOrFilter(playerKey));
+  const tournamentKey = parseTournamentKey(filters.tournament);
+  if (tournamentKey) {
+    for (const [column, value] of tournamentFeedFilters(tournamentKey)) {
+      query = query.eq(column, value);
+    }
+  }
 
   const { data, count, error } = (await query) as {
     data: unknown[] | null;
@@ -117,4 +136,44 @@ export async function loadFeedPlayer(key: string | null): Promise<PlayerSuggesti
     return null;
   }
   return parseSuggestionRows(data)[0] ?? null;
+}
+
+const TOURNAMENT_COLUMNS = "tournament_key, source, name, starts_on, ends_on, matches_count";
+
+/** «Турниры» group of the combobox (anonymous client, CDN-cacheable like players). */
+export async function searchFeedTournaments(q: string): Promise<TournamentSuggestion[] | null> {
+  const supabase = createSupabaseAnonClient();
+  const { data, error } = (await supabase.rpc(
+    "search_match_feed_tournaments" as never,
+    {
+      p_query: q,
+      p_limit: 18,
+    } as never,
+  )) as { data: unknown[] | null; error: { message: string } | null };
+  if (error) {
+    console.error("[match-feed] tournament search failed", { message: error.message });
+    return null;
+  }
+  return rankTournaments(parseTournamentRows(data), q, TOURNAMENT_SUGGESTION_LIMIT);
+}
+
+/** The picked tournament for the chip in the search field. */
+export async function loadFeedTournament(
+  key: string | null,
+  client: "server" | "anon" = "server",
+): Promise<TournamentSuggestion | null> {
+  const parsed = parseTournamentKey(key);
+  if (!parsed) return null;
+  const supabase =
+    client === "anon" ? createSupabaseAnonClient() : await createSupabaseServerClient();
+  const { data, error } = (await supabase
+    .from("public_match_feed_tournaments")
+    .select(TOURNAMENT_COLUMNS)
+    .eq("tournament_key", formatTournamentKey(parsed))
+    .limit(1)) as { data: unknown[] | null; error: { message: string } | null };
+  if (error) {
+    console.error("[match-feed] tournament load failed", { message: error.message });
+    return null;
+  }
+  return parseTournamentRows(data)[0] ?? null;
 }

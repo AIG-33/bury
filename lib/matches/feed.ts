@@ -11,6 +11,7 @@ import { z } from "zod";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { DisplaySet } from "@/lib/tournaments/score-format";
 import { formatPlayerKey, parsePlayerKey } from "@/lib/matches/player-search";
+import { formatTournamentKey, parseTournamentKey } from "@/lib/matches/tournament-search";
 
 export const FEED_TZ = "Europe/Minsk";
 export const FEED_PAGE_SIZE = 30;
@@ -34,6 +35,8 @@ export type FeedFilters = {
   q: string | null;
   /** One picked person (`pt:<uuid>` / `lt:<id>`), see lib/matches/player-search.ts. */
   player: string | null;
+  /** One picked tournament (`pt:<uuid>` / `lt:<id>`), see lib/matches/tournament-search.ts. */
+  tournament: string | null;
   source: FeedSourceFilter;
   status: FeedStatusFilter;
   city: string | null;
@@ -47,6 +50,7 @@ export const DEFAULT_FEED_FILTERS: FeedFilters = {
   to: null,
   q: null,
   player: null,
+  tournament: null,
   source: "all",
   status: "all",
   city: null,
@@ -121,6 +125,7 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
     : FEED_PAGE_SIZE;
 
   const playerKey = parsePlayerKey(first(sp.player));
+  const tournamentKey = parseTournamentKey(first(sp.tournament));
 
   return {
     period,
@@ -128,6 +133,7 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
     to,
     q,
     player: playerKey ? formatPlayerKey(playerKey) : null,
+    tournament: tournamentKey ? formatTournamentKey(tournamentKey) : null,
     source: oneOf(FEED_SOURCES, first(sp.source), "all"),
     status: oneOf(FEED_STATUSES, first(sp.status), "all"),
     city,
@@ -141,6 +147,7 @@ export function hasActiveFilters(f: FeedFilters): boolean {
     f.period !== "all" ||
     f.q != null ||
     f.player != null ||
+    f.tournament != null ||
     f.source !== "all" ||
     f.status !== "all" ||
     f.city != null
@@ -158,6 +165,7 @@ export function feedQueryString(f: FeedFilters, overrides: Partial<FeedFilters> 
   }
   if (next.q) sp.set("q", next.q);
   if (next.player) sp.set("player", next.player);
+  if (next.tournament) sp.set("tournament", next.tournament);
   if (next.source !== "all") sp.set("source", next.source);
   if (next.status !== "all") sp.set("status", next.status);
   if (next.city) sp.set("city", next.city);
@@ -194,16 +202,6 @@ export function resolveDateRange(
     default:
       return { gte: null, lt: null };
   }
-}
-
-/** Escape `%`, `_` and `\` for a PostgREST `ilike` pattern. */
-export function escapeIlike(q: string): string {
-  return q.replace(/[\\%_]/gu, (m) => `\\${m}`);
-}
-
-/** `%term%` pattern for `search_names` (lower-cased in the view). */
-export function feedSearchPattern(q: string): string {
-  return `%${escapeIlike(q.toLowerCase())}%`;
 }
 
 // -----------------------------------------------------------------------------

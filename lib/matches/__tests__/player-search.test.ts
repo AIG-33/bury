@@ -133,6 +133,8 @@ describe("matchRank / rankSuggestions", () => {
     expect(matchRank("Максим Кладко", "ладк")).toBe(2);
     expect(matchRank("Максим Кладко", "zzz")).toBe(3);
     expect(matchRank("Пётр Ёлкин", "елк")).toBe(1);
+    expect(matchRank("Иван Иванов", "Иванов Иван")).toBe(1);
+    expect(matchRank("Иван Иванов", "иванов петр")).toBe(3);
   });
 
   it("puts name/surname prefix matches first, then by matches played, and caps the list", () => {
@@ -168,6 +170,14 @@ describe("highlightParts", () => {
     expect(highlightParts("Ламан Ман", "ман")).toEqual([
       { text: "Ламан ", match: false },
       { text: "Ман", match: true },
+    ]);
+  });
+
+  it("highlights every word of a multi-word query in any order", () => {
+    expect(highlightParts("Максим Кладко", "кладко макс")).toEqual([
+      { text: "Макс", match: true },
+      { text: "им ", match: false },
+      { text: "Кладко", match: true },
     ]);
   });
 

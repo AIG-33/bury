@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarRange, MapPin, RotateCcw } from "lucide-react";
+import { CalendarRange, Info, MapPin, RotateCcw } from "lucide-react";
 import { Link, useRouter } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
-import { PlayerSearchCombobox } from "@/components/match/player-search-combobox";
+import { MatchSearchCombobox } from "@/components/match/match-search-combobox";
 import type { PlayerSuggestion } from "@/lib/matches/player-search";
+import type { TournamentSuggestion } from "@/lib/matches/tournament-search";
 import { cn } from "@/lib/utils";
 import {
   FEED_PAGE_SIZE,
@@ -54,9 +55,11 @@ export function MatchFeedFilters({
   basePath,
   total,
   selectedPlayer,
+  selectedTournament,
 }: {
   filters: FeedFilters;
   selectedPlayer: PlayerSuggestion | null;
+  selectedTournament: TournamentSuggestion | null;
   cities: string[];
   basePath: string;
   total: number;
@@ -77,21 +80,43 @@ export function MatchFeedFilters({
     });
 
   const active = hasActiveFilters(filters);
+  /** Picking a person or tournament shows all of their matches, not just the current period. */
+  const allTime = { period: "all", from: null, to: null } as const;
+  const showPeriodNote =
+    filters.period !== "all" && (filters.player != null || filters.tournament != null);
 
   return (
     <section
       aria-label={t("filter.aria")}
       className="relative z-30 rounded-[22px] border border-[rgba(20,60,30,0.08)] bg-white/90 p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04),0_18px_40px_-30px_rgba(20,60,30,0.35)] backdrop-blur sm:p-4"
     >
-      <PlayerSearchCombobox
+      <MatchSearchCombobox
         initialQuery={filters.q ?? ""}
-        selected={selectedPlayer}
-        onQuerySubmit={(next) => go({ q: next || null, player: null })}
-        onSelect={(p) => go({ player: p.key, q: null })}
-        onClear={() => go({ player: null })}
+        selectedPlayer={selectedPlayer}
+        selectedTournament={selectedTournament}
+        onQuerySubmit={(next) => go({ q: next || null })}
+        onSelectPlayer={(p) => go({ player: p.key, q: null, ...allTime })}
+        onSelectTournament={(x) => go({ tournament: x.key, q: null, ...allTime })}
+        onClearPlayer={() => go({ player: null })}
+        onClearTournament={() => go({ tournament: null })}
         submitLabel={t("filter.search_submit")}
         pending={pending}
       />
+
+      {showPeriodNote ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] bg-ball-50 px-3 py-2 text-[12.5px] font-medium text-ink-700 ring-1 ring-ball-200">
+          <Info className="h-3.5 w-3.5 shrink-0 text-ball-600" aria-hidden />
+          {t("player_search.period_note", { period: t(`filter.period.${filters.period}`) })}
+          <Link
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            href={href(allTime) as any}
+            scroll={false}
+            className="font-bold text-grass-700 underline-offset-2 hover:underline"
+          >
+            {t("player_search.period_note_cta")}
+          </Link>
+        </p>
+      ) : null}
 
       <div className="mt-3 space-y-2.5">
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

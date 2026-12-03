@@ -5614,8 +5614,8 @@
       "liga_tennisa": "Liga Tennisa"
     },
     "filter": {
-      "search_label": "Search by player",
-      "search_placeholder": "Player first or last name…",
+      "search_label": "Search by player or tournament",
+      "search_placeholder": "Player or tournament",
       "search_submit": "Search",
       "search_clear": "Clear search",
       "period_label": "Period",
@@ -5692,7 +5692,7 @@
       "cta": "Record your match",
       "secondary": "Browse tournaments",
       "filtered_title": "Nothing matches these filters",
-      "filtered_body": "Try a wider period, pick «All» sources or search the player by last name only.",
+      "filtered_body": "Try a wider period, pick «All» sources or search by the player's last name or part of the tournament title.",
       "filtered_cta": "Reset filters"
     },
     "error": {
@@ -5702,16 +5702,22 @@
     },
     "source_note": "Liga Tennisa results are pulled automatically every 3 hours from public ligatennisa.com data and don't affect the PlayTennis rating.",
     "player_search": {
-      "listbox": "Player suggestions",
+      "listbox": "Suggestions: players and tournaments",
       "loading": "Searching…",
-      "none": "No one found. Press Enter to search by part of the name",
-      "error": "Couldn't load suggestions. Press Enter to search by part of the name",
-      "hint": "Pick a player or press Enter",
+      "none": "Nothing found. Press Enter to search by part of a name or title",
+      "error": "Couldn't load suggestions. Press Enter to search by part of a name or title",
+      "hint": "Pick a player or tournament, or press Enter",
       "matches": "{count, plural, one {# match} other {# matches}}",
       "clear_player": "Clear player",
       "selected": "Player",
-      "open": "Search player",
-      "close": "Close search"
+      "open": "Search player or tournament",
+      "close": "Close search",
+      "group_players": "Players",
+      "group_tournaments": "Tournaments",
+      "selected_tournament": "Tournament",
+      "clear_tournament": "Clear tournament",
+      "period_note": "The «{period}» period still applies — some matches may be hidden.",
+      "period_note_cta": "Show all time"
     }
   }
 }

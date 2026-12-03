@@ -9,6 +9,12 @@
 // =============================================================================
 
 import { z } from "zod";
+import {
+  highlightTokens,
+  searchTokens,
+  tokenMatchRank,
+  type HighlightPart,
+} from "@/lib/matches/text-search";
 
 export const PLAYER_SUGGESTION_LIMIT = 8;
 export const PLAYER_QUERY_MIN = 2;
@@ -118,18 +124,12 @@ export function parseSuggestionRows(data: unknown[] | null | undefined): PlayerS
   return out;
 }
 
-function normalize(s: string): string {
-  return s.toLocaleLowerCase("ru").replace(/ё/gu, "е");
-}
-
-/** 0 = whole name starts with q, 1 = some word starts with q, 2 = substring, 3 = no match. */
+/**
+ * 0 = name starts with the first word of q, 1 = every word of q starts a word
+ * of the name, 2 = every word is a substring, 3 = no match. See text-search.ts.
+ */
 export function matchRank(name: string, q: string): number {
-  const n = normalize(name);
-  const needle = normalize(q.trim());
-  if (!needle) return 3;
-  if (n.startsWith(needle)) return 0;
-  if (n.split(/[\s-]+/u).some((w) => w.startsWith(needle))) return 1;
-  return n.includes(needle) ? 2 : 3;
+  return tokenMatchRank(name, searchTokens(q));
 }
 
 /**
@@ -154,26 +154,9 @@ export function rankSuggestions(
 }
 
 /**
- * Split `name` around the matched part of `q` for <mark> highlighting. Prefers
- * a match at the start of a word; case- and ё-insensitive.
+ * Split `name` around the matched words of `q` for <mark> highlighting.
+ * Prefers matches at the start of a word; case- and ё-insensitive.
  */
-export function highlightParts(name: string, q: string): Array<{ text: string; match: boolean }> {
-  const needle = normalize(q.trim());
-  if (!needle) return [{ text: name, match: false }];
-  const hay = normalize(name);
-  let idx = -1;
-  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
-    if (idx < 0) idx = i;
-    if (i === 0 || /[\s-]/u.test(hay[i - 1])) {
-      idx = i;
-      break;
-    }
-  }
-  if (idx < 0) return [{ text: name, match: false }];
-  const parts = [
-    { text: name.slice(0, idx), match: false },
-    { text: name.slice(idx, idx + needle.length), match: true },
-    { text: name.slice(idx + needle.length), match: false },
-  ];
-  return parts.filter((p) => p.text.length > 0);
+export function highlightParts(name: string, q: string): HighlightPart[] {
+  return highlightTokens(name, searchTokens(q));
 }

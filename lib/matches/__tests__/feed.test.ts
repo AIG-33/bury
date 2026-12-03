@@ -6,7 +6,6 @@ import {
   addDaysIso,
   feedPlayerHref,
   feedQueryString,
-  feedSearchPattern,
   groupFeedByDay,
   hasActiveFilters,
   parseFeedFilters,
@@ -187,13 +186,6 @@ describe("resolveDateRange", () => {
     expect(
       resolveDateRange({ period: "custom", from: null, to: "2026-11-30" }, NOW).gte,
     ).toBeNull();
-  });
-});
-
-describe("feedSearchPattern", () => {
-  it("lower-cases and escapes LIKE wildcards", () => {
-    expect(feedSearchPattern("Иван")).toBe("%иван%");
-    expect(feedSearchPattern("50%_a\\b")).toBe("%50\\%\\_a\\\\b%");
   });
 });
 
