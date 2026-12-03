@@ -413,6 +413,7 @@ export default async function PublicPlayersPage({ params, searchParams }: Props)
                           : // eslint-disable-next-line @typescript-eslint/no-explicit-any
                             (`/me/find?focus=${p.id}` as any))
                       }
+                      rel={isGuest ? "nofollow" : undefined}
                     >
                       {t("card.propose_login")}
                     </Link>
