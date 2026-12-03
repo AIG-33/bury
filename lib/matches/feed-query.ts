@@ -1,6 +1,7 @@
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  FEED_PAGE_SIZE,
   MATCH_FEED_COLUMNS,
   parseFeedRows,
   resolveDateRange,
@@ -16,6 +17,7 @@ import {
   type PlayerSuggestion,
 } from "@/lib/matches/player-search";
 import { feedTextOrFilter } from "@/lib/matches/text-search";
+import { cursorOrFilter, mergeTimeline, type TimelineRequest } from "@/lib/matches/timeline";
 import {
   TOURNAMENT_SUGGESTION_LIMIT,
   formatTournamentKey,
@@ -26,58 +28,120 @@ import {
   type TournamentSuggestion,
 } from "@/lib/matches/tournament-search";
 
-export type MatchFeedResult = {
+export type MatchTimelineResult = {
+  /** Ascending by (sort_at, id). */
   matches: FeedMatch[];
+  /** Rows matching the filters, all time directions. */
   total: number;
-  hasMore: boolean;
+  hasBefore: boolean;
+  hasAfter: boolean;
   failed: boolean;
 };
 
+type FeedClient = "server" | "anon";
+
 /**
- * One server-side page of the feed (newest first), honouring every filter.
- * `public_match_feed_search` = `public_match_feed` + normalised name columns.
+ * One filtered query on `public_match_feed_search` (the feed + normalised
+ * name columns + `sort_at`). Several OR-groups (free text, player, cursor)
+ * are folded into a single `or=(and(or(..),or(..)))` so they AND together.
  */
-export async function loadMatchFeed(
-  filters: FeedFilters,
-  now: Date = new Date(),
-): Promise<MatchFeedResult> {
-  const supabase = await createSupabaseServerClient();
-  let query = supabase
-    .from("public_match_feed_search")
-    .select(MATCH_FEED_COLUMNS, { count: "exact" })
-    .order("event_at", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: false })
-    .range(0, filters.limit - 1);
-
-  const { gte, lt } = resolveDateRange(filters, now);
-  if (gte) query = query.gte("event_at", gte);
-  if (lt) query = query.lt("event_at", lt);
-  if (filters.source !== "all") query = query.eq("source", filters.source);
-  if (filters.status !== "all") query = query.eq("status", filters.status);
-  if (filters.city) query = query.eq("city", filters.city);
-  const text = feedTextOrFilter(filters.q);
-  if (text) query = query.or(text);
-  const playerKey = parsePlayerKey(filters.player);
-  if (playerKey) query = query.or(playerFeedOrFilter(playerKey));
-  const tournamentKey = parseTournamentKey(filters.tournament);
-  if (tournamentKey) {
-    for (const [column, value] of tournamentFeedFilters(tournamentKey)) {
-      query = query.eq(column, value);
+async function feedQuery(filters: FeedFilters, now: Date, client: FeedClient, extraOr: string[]) {
+  const supabase =
+    client === "anon" ? createSupabaseAnonClient() : await createSupabaseServerClient();
+  return (select: string, count: boolean) => {
+    let query = supabase
+      .from("public_match_feed_search")
+      .select(select, count ? { count: "exact", head: true } : undefined);
+    const { gte, lt } = resolveDateRange(filters, now);
+    if (gte) query = query.gte("event_at", gte);
+    if (lt) query = query.lt("event_at", lt);
+    if (filters.source !== "all") query = query.eq("source", filters.source);
+    if (filters.status !== "all") query = query.eq("status", filters.status);
+    if (filters.city) query = query.eq("city", filters.city);
+    const tournamentKey = parseTournamentKey(filters.tournament);
+    if (tournamentKey) {
+      for (const [column, value] of tournamentFeedFilters(tournamentKey)) {
+        query = query.eq(column, value);
+      }
     }
-  }
-
-  const { data, count, error } = (await query) as {
-    data: unknown[] | null;
-    count: number | null;
-    error: { message: string } | null;
+    const groups: string[] = [];
+    const text = feedTextOrFilter(filters.q);
+    if (text) groups.push(text);
+    const playerKey = parsePlayerKey(filters.player);
+    if (playerKey) groups.push(playerFeedOrFilter(playerKey));
+    if (!count) groups.push(...extraOr);
+    if (groups.length === 1) query = query.or(groups[0]);
+    else if (groups.length > 1) query = query.or(`and(${groups.map((g) => `or(${g})`).join(",")})`);
+    return query;
   };
+}
+
+type Rows = { data: unknown[] | null; error: { message: string } | null };
+
+async function chunk(
+  filters: FeedFilters,
+  now: Date,
+  client: FeedClient,
+  side: "before" | "after",
+  bound: string,
+): Promise<{ rows: FeedMatch[]; more: boolean } | null> {
+  const build = await feedQuery(filters, now, client, [bound]);
+  const { data, error } = (await build(MATCH_FEED_COLUMNS, false)
+    .order("sort_at", { ascending: side === "after" })
+    .order("id", { ascending: side === "after" })
+    .limit(FEED_PAGE_SIZE + 1)) as Rows;
   if (error) {
-    console.error("[match-feed] load failed", { message: error.message });
-    return { matches: [], total: 0, hasMore: false, failed: true };
+    console.error("[match-feed] chunk failed", { side, message: error.message });
+    return null;
   }
-  const matches = parseFeedRows(data);
-  const total = count ?? matches.length;
-  return { matches, total, hasMore: total > filters.limit, failed: false };
+  const rows = parseFeedRows(data);
+  return { rows: rows.slice(0, FEED_PAGE_SIZE), more: rows.length > FEED_PAGE_SIZE };
+}
+
+/**
+ * One timeline window (see lib/matches/timeline.ts): around «now» on open,
+ * or one chunk before / after a cursor. Every filter applies to every chunk.
+ */
+export async function loadMatchTimeline(
+  filters: FeedFilters,
+  request: TimelineRequest,
+  now: Date = new Date(),
+  { client = "server", withTotal = true }: { client?: FeedClient; withTotal?: boolean } = {},
+): Promise<MatchTimelineResult> {
+  const nowIso = now.toISOString();
+  const nowBound = (side: "before" | "after") =>
+    side === "before" ? `sort_at.lt."${nowIso}"` : `sort_at.gte."${nowIso}"`;
+
+  const totalP = withTotal
+    ? feedQuery(filters, now, client, []).then(
+        async (build) => (await build("id", true)) as { count: number | null; error: unknown },
+      )
+    : Promise.resolve({ count: null, error: null });
+
+  let before: { rows: FeedMatch[]; more: boolean } | null = { rows: [], more: true };
+  let after: { rows: FeedMatch[]; more: boolean } | null = { rows: [], more: true };
+  if (request.kind === "around") {
+    [before, after] = await Promise.all([
+      chunk(filters, now, client, "before", nowBound("before")),
+      chunk(filters, now, client, "after", nowBound("after")),
+    ]);
+  } else if (request.kind === "before") {
+    before = await chunk(filters, now, client, "before", cursorOrFilter("before", request.cursor));
+  } else {
+    after = await chunk(filters, now, client, "after", cursorOrFilter("after", request.cursor));
+  }
+  const total = await totalP;
+  if (!before || !after) {
+    return { matches: [], total: 0, hasBefore: false, hasAfter: false, failed: true };
+  }
+  const matches = mergeTimeline(before.rows, after.rows);
+  return {
+    matches,
+    total: typeof total.count === "number" ? total.count : matches.length,
+    hasBefore: before.more,
+    hasAfter: after.more,
+    failed: false,
+  };
 }
 
 /** City options for the filter, busiest first. */

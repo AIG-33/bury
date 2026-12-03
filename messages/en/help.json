@@ -82,6 +82,10 @@
     "dsq": {
       "title": "DSQ (disqualification)",
       "body": "A player is removed from the match by the umpire or organiser for a rules violation — the win goes to the opponent."
+    },
+    "time_tbd": {
+      "title": "Time TBD",
+      "body": "Liga Tennisa assigns the time when a court frees up. The match stays under today (or the tournament start day) until the time is set."
     }
   }
 }

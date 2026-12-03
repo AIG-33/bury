@@ -3872,7 +3872,10 @@
       "reset": "Reset",
       "results_count": "{count, plural, =0 {No tournaments found} one {# tournament found} other {# tournaments found}}",
       "empty_filtered_title": "No tournaments match",
-      "empty_filtered_body": "Try a different tab, city, or reset the filter."
+      "empty_filtered_body": "Try a different tab, city, or reset the filter.",
+      "open": "Filters",
+      "close": "Close",
+      "remove": "Remove filter “{label}”"
     },
     "format": {
       "single_elimination": "Single elimination",
@@ -3982,6 +3985,10 @@
           "1": "Pros and parents alike can follow along without an account."
         }
       }
+    },
+    "timeline": {
+      "now": "Now",
+      "to_now": "Back to today"
     }
   },
   "footer": {
@@ -5183,7 +5190,10 @@
       "mine_next_match": "Next match: {opponent}",
       "section_registration": "Open for registration",
       "section_live": "Happening now",
-      "section_finished": "Finished"
+      "section_finished": "Finished",
+      "timeline_now": "Now",
+      "timeline_to_now": "Back to today",
+      "remove_filter": "Remove filter"
     },
     "tournament": {
       "format_single_elimination": "Single elimination",
@@ -5622,9 +5632,8 @@
       "period": {
         "all": "All time",
         "today": "Today",
-        "7d": "7 days",
-        "30d": "30 days",
-        "year": "Year",
+        "week": "This week",
+        "month": "This month",
         "custom": "Custom dates"
       },
       "from": "From",
@@ -5646,7 +5655,12 @@
       "city_all": "All cities",
       "reset": "Reset",
       "found": "{count, plural, =0 {Nothing found} one {# match found} other {# matches found}}",
-      "aria": "Match filters"
+      "aria": "Match filters",
+      "open": "Filters",
+      "title": "Filters",
+      "close": "Close",
+      "remove": "Remove filter",
+      "show": "{count, plural, =0 {Nothing found} one {Show # match} other {Show # matches}}"
     },
     "day": {
       "today": "Today",
@@ -5682,7 +5696,8 @@
       "upcoming": "Not played yet",
       "lt_profile": "{name} — profile on ligatennisa.com",
       "our_profile": "{name} — PlayTennis profile",
-      "tbd": "Opponent to be decided"
+      "tbd": "Opponent to be decided",
+      "time_tbd": "Time TBD"
     },
     "load_more": "Show more",
     "shown": "Showing {shown, number} of {total, number}",
@@ -5718,6 +5733,16 @@
       "clear_tournament": "Clear tournament",
       "period_note": "The «{period}» period still applies — some matches may be hidden.",
       "period_note_cta": "Show all time"
+    },
+    "timeline": {
+      "now": "Now",
+      "to_now": "Back to now",
+      "earlier": "Show earlier",
+      "later": "Show later",
+      "loading": "Loading…",
+      "retry": "Failed to load — retry",
+      "start": "No earlier matches",
+      "end": "No later matches yet"
     }
   }
 }

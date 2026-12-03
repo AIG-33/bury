@@ -489,7 +489,7 @@ export function MatchSearchCombobox({
         {submitLabel ? (
           <button
             type="submit"
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 font-display text-[13.5px] font-bold text-white shadow-glow transition hover:-translate-y-0.5"
+            className="hidden h-11 shrink-0 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 font-display text-[13.5px] font-bold text-white shadow-glow transition hover:-translate-y-0.5 sm:inline-flex"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {submitLabel}

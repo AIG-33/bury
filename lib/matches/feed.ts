@@ -14,11 +14,14 @@ import { formatPlayerKey, parsePlayerKey } from "@/lib/matches/player-search";
 import { formatTournamentKey, parseTournamentKey } from "@/lib/matches/tournament-search";
 
 export const FEED_TZ = "Europe/Minsk";
-export const FEED_PAGE_SIZE = 30;
-export const FEED_MAX_LIMIT = 300;
+/** Matches per timeline chunk (each side of «now» on open, each «earlier»/«later» load). */
+export const FEED_PAGE_SIZE = 20;
 export const FEED_QUERY_MAX_LENGTH = 80;
 
-export const FEED_PERIODS = ["all", "today", "7d", "30d", "year", "custom"] as const;
+/** Calendar periods in Minsk: today, this Mon–Sun week, this calendar month, or a custom range. */
+export const FEED_PERIODS = ["all", "today", "week", "month", "custom"] as const;
+/** Old preset links (`?period=7d`) keep working. */
+const LEGACY_PERIODS: Record<string, FeedPeriod> = { "7d": "week", "30d": "month", year: "all" };
 export const FEED_SOURCES = ["all", "playtennis", "liga_tennisa"] as const;
 export const FEED_STATUSES = ["all", "played", "upcoming"] as const;
 
@@ -40,8 +43,6 @@ export type FeedFilters = {
   source: FeedSourceFilter;
   status: FeedStatusFilter;
   city: string | null;
-  /** Rows to render: grows by FEED_PAGE_SIZE with «Показать ещё». */
-  limit: number;
 };
 
 export const DEFAULT_FEED_FILTERS: FeedFilters = {
@@ -54,7 +55,6 @@ export const DEFAULT_FEED_FILTERS: FeedFilters = {
   source: "all",
   status: "all",
   city: null,
-  limit: FEED_PAGE_SIZE,
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -105,7 +105,7 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
   if (from && to && from > to) [from, to] = [to, from];
 
   const rawPeriod = first(sp.period);
-  let period = oneOf(FEED_PERIODS, rawPeriod, "all");
+  let period = oneOf(FEED_PERIODS, LEGACY_PERIODS[rawPeriod ?? ""] ?? rawPeriod, "all");
   if (!rawPeriod && (from || to)) period = "custom";
   if (period === "custom" && !from && !to) period = "all";
   if (period !== "custom") {
@@ -118,11 +118,6 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
 
   const cityRaw = first(sp.city)?.trim() ?? "";
   const city = cityRaw.length > 0 ? cityRaw.slice(0, 80) : null;
-
-  const limitNum = Number.parseInt(first(sp.limit) ?? "", 10);
-  const limit = Number.isFinite(limitNum)
-    ? Math.min(FEED_MAX_LIMIT, Math.max(FEED_PAGE_SIZE, limitNum))
-    : FEED_PAGE_SIZE;
 
   const playerKey = parsePlayerKey(first(sp.player));
   const tournamentKey = parseTournamentKey(first(sp.tournament));
@@ -137,11 +132,10 @@ export function parseFeedFilters(sp: RawSearchParams): FeedFilters {
     source: oneOf(FEED_SOURCES, first(sp.source), "all"),
     status: oneOf(FEED_STATUSES, first(sp.status), "all"),
     city,
-    limit,
   };
 }
 
-/** True when anything narrows the feed (the limit alone doesn't count). */
+/** True when anything narrows the feed. */
 export function hasActiveFilters(f: FeedFilters): boolean {
   return (
     f.period !== "all" ||
@@ -169,14 +163,14 @@ export function feedQueryString(f: FeedFilters, overrides: Partial<FeedFilters> 
   if (next.source !== "all") sp.set("source", next.source);
   if (next.status !== "all") sp.set("status", next.status);
   if (next.city) sp.set("city", next.city);
-  if (next.limit > FEED_PAGE_SIZE) sp.set("limit", String(next.limit));
   const qs = sp.toString();
   return qs ? `?${qs}` : "";
 }
 
 /**
- * UTC bounds for `event_at`: `gte` inclusive, `lt` exclusive. Presets end at
- * the end of today (Minsk), so «7 дней» = today and the 6 days before.
+ * UTC bounds for `event_at`: `gte` inclusive, `lt` exclusive. Presets are
+ * whole calendar units around today (Minsk), so they cover past and upcoming
+ * matches alike: «Эта неделя» = Monday 00:00 … next Monday 00:00.
  */
 export function resolveDateRange(
   f: Pick<FeedFilters, "period" | "from" | "to">,
@@ -188,12 +182,17 @@ export function resolveDateRange(
   switch (f.period) {
     case "today":
       return { gte: startOf(today), lt: startOf(tomorrow) };
-    case "7d":
-      return { gte: startOf(addDaysIso(today, -6)), lt: startOf(tomorrow) };
-    case "30d":
-      return { gte: startOf(addDaysIso(today, -29)), lt: startOf(tomorrow) };
-    case "year":
-      return { gte: startOf(addDaysIso(today, -364)), lt: startOf(tomorrow) };
+    case "week": {
+      const [y, m, d] = today.split("-").map(Number);
+      const isoDow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+      const monday = addDaysIso(today, -isoDow);
+      return { gte: startOf(monday), lt: startOf(addDaysIso(monday, 7)) };
+    }
+    case "month": {
+      const [y, m] = today.split("-").map(Number);
+      const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+      return { gte: startOf(`${today.slice(0, 7)}-01`), lt: startOf(next) };
+    }
     case "custom":
       return {
         gte: f.from ? startOf(f.from) : null,
@@ -275,6 +274,13 @@ export const MatchFeedRow = z.object({
   tournament_name: nullableText,
   round_code: nullableText,
   city: nullableText,
+  /** Timeline key (public_match_feed_search): `event_at`, or the end of its Minsk day when time_tbd. */
+  sort_at: nullableText,
+  /** Upcoming match without a court slot yet; `event_at` is a placeholder (noon, Minsk). */
+  time_tbd: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
 });
 export type MatchFeedRow = z.infer<typeof MatchFeedRow>;
 
@@ -294,6 +300,10 @@ export type FeedMatch = {
   source: FeedSource;
   status: "played" | "upcoming";
   eventAt: string | null;
+  /** Chronological key + cursor part, see lib/matches/timeline.ts. */
+  sortAt: string | null;
+  /** The day is known, the hour isn't (Liga Tennisa assigns slots as courts free up). */
+  timeTbd: boolean;
   isDoubles: boolean;
   sets: DisplaySet[];
   scoreNote: string | null;
@@ -340,6 +350,8 @@ export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
     source: r.source,
     status: r.status,
     eventAt: r.event_at,
+    sortAt: r.sort_at ?? r.event_at,
+    timeTbd: r.time_tbd && r.status === "upcoming",
     isDoubles: r.is_doubles,
     sets,
     scoreNote: r.score_note,
@@ -436,3 +448,44 @@ export function groupFeedByDay<T extends { eventAt: string | null }>(
   }
   return groups;
 }
+
+const FeedPlayerSchema = z.object({
+  name: z.string().nullable(),
+  ourId: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+  externalUrl: z.string().nullable(),
+});
+
+/** Wire shape of FeedMatch (client-side validation of /api/matches/feed). */
+export const FeedMatchSchema = z.object({
+  id: z.string(),
+  source: z.enum(["playtennis", "liga_tennisa"]),
+  status: z.enum(["played", "upcoming"]),
+  eventAt: z.string().nullable(),
+  sortAt: z.string().nullable(),
+  timeTbd: z.boolean(),
+  isDoubles: z.boolean(),
+  sets: z.array(
+    z.object({
+      p1: z.number(),
+      p2: z.number(),
+      tb_p1: z.number().nullable().optional(),
+      tb_p2: z.number().nullable().optional(),
+    }),
+  ),
+  scoreNote: z.string().nullable(),
+  winnerSide: z.union([z.literal(1), z.literal(2), z.null()]),
+  walkover: z.boolean(),
+  retired: z.boolean(),
+  dsq: z.boolean(),
+  sides: z.tuple([z.array(FeedPlayerSchema), z.array(FeedPlayerSchema)]),
+  tournament: z.object({ name: z.string().nullable(), href: z.string() }).nullable(),
+  roundCode: z.string().nullable(),
+  city: z.string().nullable(),
+}) satisfies z.ZodType<FeedMatch>;
+
+export const FeedChunkResponse = z.object({
+  ok: z.literal(true),
+  matches: z.array(FeedMatchSchema),
+  hasMore: z.boolean(),
+});

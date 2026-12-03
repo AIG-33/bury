@@ -6,18 +6,14 @@ import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { TennisBall } from "@/components/icons/tennis-ball";
 import { MatchFeedFilters } from "@/components/match/match-feed-filters";
-import { MatchFeedList } from "@/components/match/match-feed-list";
+import { MatchTimeline } from "@/components/match/match-timeline";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import {
-  FEED_PAGE_SIZE,
-  feedQueryString,
-  hasActiveFilters,
-  parseFeedFilters,
-} from "@/lib/matches/feed";
+import { parseTimelineRequest } from "@/lib/matches/timeline";
+import { feedQueryString, hasActiveFilters, parseFeedFilters } from "@/lib/matches/feed";
 import {
   loadFeedPlayer,
   loadFeedTournament,
-  loadMatchFeed,
+  loadMatchTimeline,
   loadMatchFeedCities,
 } from "@/lib/matches/feed-query";
 
@@ -49,17 +45,15 @@ export default async function MatchesPage({ params, searchParams }: Props) {
   const tCrumb = await getTranslations("breadcrumbs");
 
   const filters = parseFeedFilters(sp);
+  const request = parseTimelineRequest(sp);
   const now = new Date();
   const [feed, cities, selectedPlayer, selectedTournament] = await Promise.all([
-    loadMatchFeed(filters, now),
+    loadMatchTimeline(filters, request, now),
     loadMatchFeedCities(),
     loadFeedPlayer(filters.player),
     loadFeedTournament(filters.tournament),
   ]);
   const active = hasActiveFilters(filters);
-  const loadMoreHref = feed.hasMore
-    ? `/matches${feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE })}`
-    : null;
 
   return (
     <div className="page-shell space-y-6 pb-16">
@@ -105,7 +99,7 @@ export default async function MatchesPage({ params, searchParams }: Props) {
       </header>
 
       <MatchFeedFilters
-        key={feedQueryString({ ...filters, limit: FEED_PAGE_SIZE })}
+        key={feedQueryString(filters)}
         filters={filters}
         selectedPlayer={selectedPlayer}
         selectedTournament={selectedTournament}
@@ -168,13 +162,16 @@ export default async function MatchesPage({ params, searchParams }: Props) {
           )}
         </div>
       ) : (
-        <MatchFeedList
-          matches={feed.matches}
-          total={feed.total}
-          loadMoreHref={loadMoreHref}
+        <MatchTimeline
+          key={`${feedQueryString(filters)}|${request.kind}`}
+          initial={feed.matches}
+          hasBefore={feed.hasBefore}
+          hasAfter={feed.hasAfter}
+          basePath="/matches"
+          filtersQs={feedQueryString(filters).slice(1)}
+          nowIso={now.toISOString()}
           locale={locale}
-          now={now}
-          t={t}
+          autoScroll={request.kind === "around"}
         />
       )}
 

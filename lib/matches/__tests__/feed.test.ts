@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FEED_FILTERS,
-  FEED_MAX_LIMIT,
-  FEED_PAGE_SIZE,
   addDaysIso,
   feedPlayerHref,
   feedQueryString,
@@ -77,14 +75,14 @@ describe("parseFeedFilters", () => {
 
   it("whitelists enums and trims the query", () => {
     const f = parseFeedFilters({
-      period: "7d",
+      period: "week",
       source: "liga_tennisa",
       status: "upcoming",
       q: "  Иван   Петров ",
       city: " Минск ",
     });
     expect(f).toMatchObject({
-      period: "7d",
+      period: "week",
       source: "liga_tennisa",
       status: "upcoming",
       q: "Иван Петров",
@@ -103,18 +101,21 @@ describe("parseFeedFilters", () => {
   });
 
   it("drops bounds for presets and falls back when custom has no bounds", () => {
-    expect(parseFeedFilters({ period: "30d", from: "2026-01-01" })).toMatchObject({
-      period: "30d",
+    expect(parseFeedFilters({ period: "month", from: "2026-01-01" })).toMatchObject({
+      period: "month",
       from: null,
       to: null,
     });
     expect(parseFeedFilters({ period: "custom", from: "garbage" }).period).toBe("all");
   });
 
-  it("clamps the limit and caps the query length", () => {
-    expect(parseFeedFilters({ limit: "5" }).limit).toBe(FEED_PAGE_SIZE);
-    expect(parseFeedFilters({ limit: "100000" }).limit).toBe(FEED_MAX_LIMIT);
-    expect(parseFeedFilters({ limit: "60" }).limit).toBe(60);
+  it("maps old rolling presets onto calendar ones", () => {
+    expect(parseFeedFilters({ period: "7d" }).period).toBe("week");
+    expect(parseFeedFilters({ period: "30d" }).period).toBe("month");
+    expect(parseFeedFilters({ period: "year" }).period).toBe("all");
+  });
+
+  it("caps the query length", () => {
     expect(parseFeedFilters({ q: "x".repeat(500) }).q).toHaveLength(80);
   });
 
@@ -136,7 +137,6 @@ describe("feedQueryString / hasActiveFilters", () => {
       to: "2026-11-30",
       q: "Иван",
       source: "playtennis",
-      limit: "90",
     });
     const qs = feedQueryString(f);
     const back = parseFeedFilters(Object.fromEntries(new URLSearchParams(qs.slice(1))));
@@ -144,10 +144,12 @@ describe("feedQueryString / hasActiveFilters", () => {
     expect(hasActiveFilters(f)).toBe(true);
   });
 
-  it("applies overrides (e.g. «Показать ещё» and resetting the limit)", () => {
-    const f = parseFeedFilters({ q: "Анна", limit: "60" });
-    expect(feedQueryString(f, { limit: 90 })).toBe("?q=%D0%90%D0%BD%D0%BD%D0%B0&limit=90");
-    expect(feedQueryString(f, { limit: FEED_PAGE_SIZE })).toBe("?q=%D0%90%D0%BD%D0%BD%D0%B0");
+  it("applies overrides", () => {
+    const f = parseFeedFilters({ q: "Анна" });
+    expect(feedQueryString(f, { status: "played" })).toBe(
+      "?q=%D0%90%D0%BD%D0%BD%D0%B0&status=played",
+    );
+    expect(feedQueryString(f, { q: null })).toBe("");
   });
 });
 
@@ -161,14 +163,18 @@ describe("resolveDateRange", () => {
       gte: "2026-11-30T21:00:00.000Z",
       lt: "2026-12-01T21:00:00.000Z",
     });
-    expect(resolveDateRange({ period: "7d", from: null, to: null }, NOW).gte).toBe(
-      "2026-11-24T21:00:00.000Z",
-    );
-    expect(resolveDateRange({ period: "30d", from: null, to: null }, NOW).gte).toBe(
-      "2026-11-01T21:00:00.000Z",
-    );
-    expect(resolveDateRange({ period: "year", from: null, to: null }, NOW).gte).toBe(
-      "2025-12-01T21:00:00.000Z",
+    // Tue 1 Dec 2026 → the Mon 30 Nov … Sun 6 Dec week, the whole of December.
+    expect(resolveDateRange({ period: "week", from: null, to: null }, NOW)).toEqual({
+      gte: "2026-11-29T21:00:00.000Z",
+      lt: "2026-12-06T21:00:00.000Z",
+    });
+    expect(resolveDateRange({ period: "month", from: null, to: null }, NOW)).toEqual({
+      gte: "2026-11-30T21:00:00.000Z",
+      lt: "2026-12-31T21:00:00.000Z",
+    });
+    const sunday = new Date("2026-12-06T10:00:00Z");
+    expect(resolveDateRange({ period: "week", from: null, to: null }, sunday).gte).toBe(
+      "2026-11-29T21:00:00.000Z",
     );
   });
 
@@ -190,6 +196,17 @@ describe("resolveDateRange", () => {
 });
 
 describe("parseFeedRows", () => {
+  it("keeps the time-TBD flag for upcoming matches only", () => {
+    const [tbd, played, legacy] = parseFeedRows([
+      { ...BASE_ROW, status: "upcoming", sets: [], winner_side: null, time_tbd: true },
+      { ...BASE_ROW, time_tbd: true },
+      BASE_ROW,
+    ]);
+    expect(tbd.timeTbd).toBe(true);
+    expect(played.timeTbd).toBe(false);
+    expect(legacy.timeTbd).toBe(false);
+  });
+
   it("normalises a PlayTennis tournament match", () => {
     const [m] = parseFeedRows([BASE_ROW]);
     expect(m.source).toBe("playtennis");

@@ -7,20 +7,24 @@ import { EmptyState } from "@/components/help/empty-state";
 import { GuestNextStepBanner } from "@/components/landing/guest-next-step-banner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Surface } from "@/components/ui/surface";
 import { TournamentCard } from "@/components/domain/tournament-card";
-import type { ReactNode } from "react";
 import {
-  ExternalFinishedList,
-  ExternalTournamentsSection,
+  ExternalFinishedCard,
+  ExternalTournamentCard,
 } from "@/components/domain/external-tournaments-section";
+import { FilterBar } from "@/components/timeline/filter-bar";
+import {
+  TournamentTimeline,
+  type TournamentTimelineEntry,
+} from "@/components/timeline/tournament-timeline";
 import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
+import { sortPublicTournaments, todayInMinsk } from "@/lib/tournaments/public-order";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   loadPublicTournaments,
   loadVenueCities,
-  type PublicTournamentRow,
   type PublicTournamentStatusFilter,
 } from "./actions";
 import type { Surface as CourtSurface, TournamentFormat } from "@/lib/tournaments/schema";
@@ -64,6 +68,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
   const t = await getTranslations("tournamentsPublic");
   const tNav = await getTranslations("nav");
   const tCrumb = await getTranslations("breadcrumbs");
+  const tExt = await getTranslations("externalTournaments");
 
   const filter: PublicTournamentStatusFilter = (
     ["all", "registration", "upcoming", "in_progress", "finished"] as const
@@ -106,22 +111,77 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
     finished: show("finished") ? byCity(externalCatalog.finished) : [],
   };
   const hasExternal = ext.registration.length + ext.in_progress.length + ext.finished.length > 0;
-  const externalNodes = {
-    registration: ext.registration.length ? (
-      <ExternalTournamentsSection rows={ext.registration} locale={locale} variant="web" />
-    ) : null,
-    in_progress: ext.in_progress.length ? (
-      <ExternalTournamentsSection
-        rows={ext.in_progress}
-        locale={locale}
-        variant="web"
-        mode="in_progress"
-      />
-    ) : null,
-    finished: ext.finished.length ? (
-      <ExternalFinishedList rows={ext.finished} locale={locale} variant="web" />
-    ) : null,
+
+  const today = todayInMinsk();
+  const entries: TournamentTimelineEntry[] = sortPublicTournaments(
+    [
+      ...tournaments.map((tn) => ({
+        status: tn.status,
+        starts_on: tn.starts_on,
+        start_time: tn.start_time,
+        ends_on: tn.ends_on,
+        key: tn.id,
+        node: <TournamentCard tn={tn} locale={locale} />,
+      })),
+      ...ext.registration.map((row) => ({
+        status: "registration" as const,
+        starts_on: row.starts_on,
+        start_time: null,
+        ends_on: row.ends_on,
+        key: `lt-${row.id}`,
+        node: (
+          <li className="list-none">
+            <ExternalTournamentCard row={row} locale={locale} variant="web" mode="registration" />
+          </li>
+        ),
+      })),
+      ...ext.in_progress.map((row) => ({
+        status: "in_progress" as const,
+        starts_on: row.starts_on,
+        start_time: null,
+        ends_on: row.ends_on,
+        key: `lt-${row.id}`,
+        node: (
+          <li className="list-none">
+            <ExternalTournamentCard row={row} locale={locale} variant="web" mode="in_progress" />
+          </li>
+        ),
+      })),
+      ...ext.finished.map((row) => ({
+        status: "finished" as const,
+        starts_on: row.starts_on,
+        start_time: null,
+        ends_on: row.ends_on,
+        key: `lt-${row.id}`,
+        node: (
+          <li className="list-none">
+            <ExternalFinishedCard row={row} locale={locale} variant="web" />
+          </li>
+        ),
+      })),
+    ],
+    today,
+  );
+
+  const hrefWith = (
+    over: Partial<Record<"status" | "format" | "surface" | "fee" | "city", string | null>>,
+  ) => {
+    const params = new URLSearchParams();
+    const cur = { status: filter, format, surface, fee, city, ...over };
+    for (const [k, v] of Object.entries(cur)) {
+      if (v && !(k === "status" && v === "all")) params.set(k, v);
+    }
+    const qs = params.toString();
+    return `/${locale}/tournaments${qs ? `?${qs}` : ""}`;
   };
+  const chips = [
+    city ? { key: "city", label: city } : null,
+    format ? { key: "format", label: t(`format.${format}`) } : null,
+    surface ? { key: "surface", label: t(`surfaces.${surface}`) } : null,
+    fee ? { key: "fee", label: t(`filters.fee_options.${fee}`) } : null,
+  ].filter((c): c is { key: "city" | "format" | "surface" | "fee"; label: string } => c !== null);
+  const selectCls =
+    "w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2.5 text-sm focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500";
 
   return (
     <div className="page-shell space-y-6">
@@ -148,120 +208,129 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
 
       <GuestNextStepBanner isGuest={isGuest} current="tournaments" />
 
-      {/* Filter tabs — pill segmented control (spec §4.2). Horizontal scroll
-          on narrow screens so the row never wraps into overlap. */}
-      <nav
-        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [&::-webkit-scrollbar]:hidden"
-        style={{ scrollbarWidth: "none" }}
-      >
-        {(["all", "registration", "upcoming", "in_progress", "finished"] as const).map((s) => {
-          const params = new URLSearchParams();
-          params.set("status", s);
-          if (format) params.set("format", format);
-          if (surface) params.set("surface", surface);
-          if (fee) params.set("fee", fee);
-          if (city) params.set("city", city);
-          return (
-            <Link
-              key={s}
-              href={`/${locale}/tournaments?${params.toString()}`}
-              className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors duration-200 ${
-                filter === s
-                  ? "bg-pt-primary text-white shadow-glow"
-                  : "border border-[rgba(20,60,30,0.12)] bg-white text-[#3A5445] hover:border-grass-300 hover:text-grass-700"
-              }`}
-            >
-              {t(`tabs.${s}`)}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Filter row — URL-driven so SSR + shareable links work. */}
-      <Surface variant="flat">
-        <form
-          action={`/${locale}/tournaments`}
-          method="get"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <input type="hidden" name="status" value={filter} />
-
-          <label className="text-xs font-medium text-ink-700">
-            <span className="label-eyebrow mb-1 block">{t("filters.city")}</span>
-            <select
-              name="city"
-              defaultValue={city ?? ""}
-              className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500"
-            >
-              <option value="">{t("filters.any_city")}</option>
-              {cities.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
+      <FilterBar
+        activeCount={chips.length}
+        labels={{
+          open: t("filters.open"),
+          title: t("filters.title"),
+          close: t("filters.close"),
+        }}
+        leading={
+          <nav
+            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {(["all", "registration", "upcoming", "in_progress", "finished"] as const).map((s) => (
+              <Link
+                key={s}
+                href={hrefWith({ status: s })}
+                className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors duration-200 ${
+                  filter === s
+                    ? "bg-pt-primary text-white shadow-glow"
+                    : "border border-[rgba(20,60,30,0.12)] bg-white text-[#3A5445] hover:border-grass-300 hover:text-grass-700"
+                }`}
+              >
+                {t(`tabs.${s}`)}
+              </Link>
+            ))}
+          </nav>
+        }
+        chips={
+          chips.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {chips.map((c) => (
+                <Link
+                  key={c.key}
+                  href={hrefWith({ [c.key]: null })}
+                  aria-label={t("filters.remove", { label: c.label })}
+                  className="inline-flex h-8 items-center gap-1 rounded-full bg-grass-50 pl-3 pr-2 text-[12.5px] font-bold text-grass-800 ring-1 ring-grass-200 hover:bg-grass-100"
+                >
+                  {c.label}
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </Link>
               ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-ink-700">
-            <span className="label-eyebrow mb-1 block">{t("filters.format_label")}</span>
-            <select
-              name="format"
-              defaultValue={format ?? ""}
-              className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500"
+              <span className="ml-1 text-xs tabular-nums text-ink-500">
+                {t("filters.results_count", { count: tournaments.length })}
+              </span>
+              <Link
+                href={hrefWith({ city: null, format: null, surface: null, fee: null })}
+                className="ml-auto text-xs font-bold text-grass-700 hover:underline"
+              >
+                {t("filters.reset")}
+              </Link>
+            </div>
+          ) : null
+        }
+        sheet={
+          <form
+            id="tournament-filters"
+            action={`/${locale}/tournaments`}
+            method="get"
+            className="grid gap-3"
+          >
+            {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
+            <label className="text-xs font-medium text-ink-700">
+              <span className="label-eyebrow mb-1 block">{t("filters.city")}</span>
+              <select name="city" defaultValue={city ?? ""} className={selectCls}>
+                <option value="">{t("filters.any_city")}</option>
+                {cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-ink-700">
+              <span className="label-eyebrow mb-1 block">{t("filters.format_label")}</span>
+              <select name="format" defaultValue={format ?? ""} className={selectCls}>
+                <option value="">{t("filters.any_format")}</option>
+                {TOURNAMENT_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`format.${f}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-ink-700">
+              <span className="label-eyebrow mb-1 block">{t("filters.surface")}</span>
+              <select name="surface" defaultValue={surface ?? ""} className={selectCls}>
+                <option value="">{t("filters.any_surface")}</option>
+                {SURFACES.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`surfaces.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-ink-700">
+              <span className="label-eyebrow mb-1 block">{t("filters.fee")}</span>
+              <select name="fee" defaultValue={fee ?? ""} className={selectCls}>
+                <option value="">{t("filters.fee_options.any")}</option>
+                <option value="free">{t("filters.fee_options.free")}</option>
+                <option value="paid">{t("filters.fee_options.paid")}</option>
+              </select>
+            </label>
+          </form>
+        }
+        footer={
+          <div className="flex items-center gap-2">
+            <Button asChild variant="secondary" size="sm">
+              <Link href={hrefWith({ city: null, format: null, surface: null, fee: null })}>
+                {t("filters.reset")}
+              </Link>
+            </Button>
+            <Button
+              type="submit"
+              form="tournament-filters"
+              variant="primary"
+              size="sm"
+              className="flex-1"
             >
-              <option value="">{t("filters.any_format")}</option>
-              {TOURNAMENT_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {t(`format.${f}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-ink-700">
-            <span className="label-eyebrow mb-1 block">{t("filters.surface")}</span>
-            <select
-              name="surface"
-              defaultValue={surface ?? ""}
-              className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500"
-            >
-              <option value="">{t("filters.any_surface")}</option>
-              {SURFACES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`surfaces.${s}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-ink-700">
-            <span className="label-eyebrow mb-1 block">{t("filters.fee")}</span>
-            <select
-              name="fee"
-              defaultValue={fee ?? ""}
-              className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500"
-            >
-              <option value="">{t("filters.fee_options.any")}</option>
-              <option value="free">{t("filters.fee_options.free")}</option>
-              <option value="paid">{t("filters.fee_options.paid")}</option>
-            </select>
-          </label>
-
-          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4 lg:justify-end">
-            <span className="mr-auto text-xs tabular-nums text-ink-500">
-              {t("filters.results_count", { count: tournaments.length })}
-            </span>
-            <Button type="submit" variant="primary" size="sm">
               {t("filters.apply")}
             </Button>
-            {hasFilter && (
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`/${locale}/tournaments?status=${filter}`}>{t("filters.reset")}</Link>
-              </Button>
-            )}
           </div>
-        </form>
-      </Surface>
+        }
+      />
 
       {tournaments.length === 0 && !hasExternal ? (
         hasFilter ? (
@@ -269,7 +338,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
             title={t("filters.empty_filtered_title")}
             description={t("filters.empty_filtered_body")}
             ctaLabel={t("filters.reset")}
-            ctaHref={`/${locale}/tournaments?status=${filter}`}
+            ctaHref={hrefWith({ city: null, format: null, surface: null, fee: null })}
           />
         ) : (
           <EmptyState
@@ -279,109 +348,22 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
             ctaHref="/me/tournaments"
           />
         )
-      ) : filter === "all" ? (
-        <SectionedList tournaments={tournaments} locale={locale} t={t} external={externalNodes} />
       ) : (
-        <div className="space-y-8">
-          {tournaments.length > 0 ? (
-            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {tournaments.map((tn) => (
-                <TournamentCard key={tn.id} tn={tn} locale={locale} />
-              ))}
-            </ul>
-          ) : null}
-          {externalNodes.registration}
-          {externalNodes.in_progress}
-          {externalNodes.finished}
-        </div>
+        <>
+          <TournamentTimeline
+            entries={entries}
+            today={today}
+            locale={locale}
+            labels={{
+              now: t("timeline.now"),
+              toNow: t("timeline.to_now"),
+              current: t("sections.in_progress"),
+              count: (n) => String(n),
+            }}
+          />
+          {hasExternal ? <p className="text-xs text-ink-500">{tExt("disclaimer")}</p> : null}
+        </>
       )}
     </div>
-  );
-}
-
-// =============================================================================
-// Sectioned list ("All" tab) — registration first, then in progress, then finished.
-// Liga Tennisa blocks sit at the end of the matching group.
-// =============================================================================
-
-type ExternalNodes = Record<"registration" | "in_progress" | "finished", ReactNode>;
-
-function SectionedList({
-  tournaments,
-  locale,
-  t,
-  external,
-}: {
-  tournaments: PublicTournamentRow[];
-  locale: string;
-  t: Awaited<ReturnType<typeof getTranslations<"tournamentsPublic">>>;
-  external: ExternalNodes;
-}) {
-  // Rows arrive pre-sorted by `sortPublicTournaments`; drafts never reach here.
-  const registration = tournaments.filter((r) => r.status === "registration");
-  const inProgress = tournaments.filter((r) => r.status === "in_progress");
-  const finished = tournaments.filter((r) => r.status === "finished" || r.status === "cancelled");
-
-  return (
-    <div className="space-y-8">
-      <SectionedGroup
-        title={t("sections.registration")}
-        accent="grass"
-        items={registration}
-        locale={locale}
-        extra={external.registration}
-      />
-      <SectionedGroup
-        title={t("sections.in_progress")}
-        accent="ball"
-        items={inProgress}
-        locale={locale}
-        extra={external.in_progress}
-      />
-      <SectionedGroup
-        title={t("sections.finished")}
-        accent="ink"
-        items={finished}
-        locale={locale}
-        extra={external.finished}
-      />
-    </div>
-  );
-}
-
-function SectionedGroup({
-  title,
-  accent,
-  items,
-  locale,
-  extra,
-}: {
-  title: string;
-  accent: "grass" | "ball" | "ink";
-  items: PublicTournamentRow[];
-  locale: string;
-  extra?: ReactNode;
-}) {
-  if (items.length === 0 && !extra) return null;
-  const dotCls =
-    accent === "grass" ? "bg-grass-500" : accent === "ball" ? "bg-ball-500" : "bg-ink-300";
-  return (
-    <section>
-      <header className="mb-3 flex items-center gap-2">
-        <span className={`inline-block h-2 w-2 rounded-full ${dotCls}`} />
-        <h2 className="section-title text-[18px] md:text-[20px]">{title}</h2>
-        {items.length > 0 ? (
-          <span className="font-mono text-xs tabular-nums text-ink-400">·&nbsp;{items.length}</span>
-        ) : null}
-      </header>
-      {items.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {items.map((tn) => (
-            <TournamentCard key={tn.id} tn={tn} locale={locale} />
-          ))}
-        </ul>
-      ) : null}
-      {extra ? <div className={items.length > 0 ? "mt-6" : ""}>{extra}</div> : null}
-    </section>
   );
 }

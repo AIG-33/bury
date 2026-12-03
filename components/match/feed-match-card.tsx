@@ -1,4 +1,4 @@
-import type { getTranslations } from "next-intl/server";
+import type { useTranslations } from "next-intl";
 import { CalendarClock, MapPin, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
@@ -12,7 +12,7 @@ import {
   type FeedPlayer,
 } from "@/lib/matches/feed";
 
-export type MatchFeedT = Awaited<ReturnType<typeof getTranslations<"matchFeed">>>;
+export type MatchFeedT = ReturnType<typeof useTranslations<"matchFeed">>;
 
 const LT_INK = "#1C2541";
 
@@ -199,11 +199,12 @@ export function FeedMatchCard({
   const isLt = m.source === "liga_tennisa";
   const round = feedRoundLabel(m, t);
   const upcoming = m.status === "upcoming";
-  const time = m.eventAt ? timeFmt.format(new Date(m.eventAt)) : null;
+  const time = m.eventAt && !m.timeTbd ? timeFmt.format(new Date(m.eventAt)) : null;
   const hasSets = m.sets.length > 0;
 
   return (
     <li
+      data-match-id={m.id}
       className={`relative list-none rounded-[18px] border border-[rgba(20,60,30,0.08)] bg-white shadow-[0_1px_2px_rgba(20,60,30,0.05),0_10px_28px_-22px_rgba(15,27,20,0.35)] transition-shadow duration-300 hover:shadow-[0_1px_2px_rgba(20,60,30,0.05),0_16px_34px_-20px_rgba(15,27,20,0.4)] ${
         mobile ? "px-3 pb-2.5 pt-2.5" : "px-4 pb-3 pt-3"
       }`}
@@ -234,6 +235,11 @@ export function FeedMatchCard({
         {time ? (
           <span className="ml-auto shrink-0 pl-1 font-mono text-[11px] font-semibold tabular-nums text-ink-400">
             {time}
+          </span>
+        ) : m.timeTbd ? (
+          <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 pl-1 text-[11px] font-semibold text-ink-500">
+            {t("card.time_tbd")}
+            <HelpTooltip term="time_tbd" />
           </span>
         ) : null}
       </div>

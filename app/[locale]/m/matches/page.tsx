@@ -3,19 +3,20 @@ import { CalendarDays, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MContent, MEmptyState, MSegment, MStickyHeader } from "@/components/mobile/m-ui";
-import { MFilterTool, MSearchTool } from "@/components/mobile/m-header-tools";
+import {
+  MFilterChips,
+  MFilterTool,
+  MSearchTool,
+  type MFilterGroup,
+} from "@/components/mobile/m-header-tools";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadMyRatingTab, type RatingMatchRow } from "@/lib/rating/history";
 import { computeRecord, formatSetsScore } from "@/lib/mobile/format";
-import { MatchFeedList } from "@/components/match/match-feed-list";
-import {
-  FEED_PAGE_SIZE,
-  feedQueryString,
-  hasActiveFilters,
-  parseFeedFilters,
-} from "@/lib/matches/feed";
-import { loadFeedPlayer, loadMatchFeed, loadMatchFeedCities } from "@/lib/matches/feed-query";
-import { MPlayerSearchTool } from "@/components/mobile/m-player-search-tool";
+import { MatchTimeline } from "@/components/match/match-timeline";
+import { parseTimelineRequest } from "@/lib/matches/timeline";
+import { feedQueryString, hasActiveFilters, parseFeedFilters } from "@/lib/matches/feed";
+import { loadFeedPlayer, loadMatchFeedCities, loadMatchTimeline } from "@/lib/matches/feed-query";
+import { MPlayerSearchPanel, MPlayerSearchTool } from "@/components/mobile/m-player-search-tool";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
@@ -424,17 +425,50 @@ async function AllMatchesScreen({
   const t = await getTranslations("mobile");
   const tf = await getTranslations("matchFeed");
   const filters = parseFeedFilters(sp);
+  const request = parseTimelineRequest(sp);
   const now = new Date();
   const [feed, cities, selectedPlayer] = await Promise.all([
-    loadMatchFeed(filters, now),
+    loadMatchTimeline(filters, request, now),
     loadMatchFeedCities(),
     loadFeedPlayer(filters.player),
   ]);
   const withScope = (qs: string) => `/m/matches${qs}`;
-  const loadMoreHref = feed.hasMore
-    ? withScope(feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE }))
-    : null;
   const active = hasActiveFilters(filters);
+  const filterGroups: MFilterGroup[] = [
+    {
+      param: "period",
+      label: tf("filter.period_label"),
+      options: (["today", "week", "month"] as const).map((p) => ({
+        value: p,
+        label: tf(`filter.period.${p}`),
+      })),
+    },
+    {
+      param: "source",
+      label: tf("filter.source_label"),
+      options: (["playtennis", "liga_tennisa"] as const).map((s) => ({
+        value: s,
+        label: tf(`filter.source.${s}`),
+      })),
+    },
+    {
+      param: "status",
+      label: tf("filter.status_label"),
+      options: (["played", "upcoming"] as const).map((s) => ({
+        value: s,
+        label: tf(`filter.status.${s}`),
+      })),
+    },
+    ...(cities.length > 1
+      ? [
+          {
+            param: "city",
+            label: tf("filter.city_label"),
+            options: cities.map((c) => ({ value: c, label: c })),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -442,57 +476,25 @@ async function AllMatchesScreen({
         title={t("matches.title")}
         actions={
           <>
-            <MPlayerSearchTool selected={selectedPlayer} />
+            <MPlayerSearchTool />
             <MFilterTool
               title={t("common.filters")}
               applyLabel={t("common.apply")}
               resetLabel={t("common.reset")}
               anyLabel={t("common.any")}
               ariaLabel={t("common.filters")}
-              groups={[
-                {
-                  param: "period",
-                  label: tf("filter.period_label"),
-                  options: (["today", "7d", "30d", "year"] as const).map((p) => ({
-                    value: p,
-                    label: tf(`filter.period.${p}`),
-                  })),
-                },
-                {
-                  param: "source",
-                  label: tf("filter.source_label"),
-                  options: (["playtennis", "liga_tennisa"] as const).map((s) => ({
-                    value: s,
-                    label: tf(`filter.source.${s}`),
-                  })),
-                },
-                {
-                  param: "status",
-                  label: tf("filter.status_label"),
-                  options: (["played", "upcoming"] as const).map((s) => ({
-                    value: s,
-                    label: tf(`filter.status.${s}`),
-                  })),
-                },
-                ...(cities.length > 1
-                  ? [
-                      {
-                        param: "city",
-                        label: tf("filter.city_label"),
-                        options: cities.map((c) => ({ value: c, label: c })),
-                      },
-                    ]
-                  : []),
-              ]}
+              groups={filterGroups}
             />
           </>
         }
       >
+        <MPlayerSearchPanel selected={selectedPlayer} />
+        <MFilterChips groups={filterGroups} removeLabel={tf("filter.remove")} className="mt-2.5" />
         {authed ? <div className="mt-3">{scopeSegment(t, "all")}</div> : null}
       </MStickyHeader>
 
-      <MContent className="flex-1 pt-4">
-        <p className="mb-3 text-[12px] font-semibold tabular-nums text-ink-500">
+      <MContent className="flex-1 pt-3">
+        <p className="mb-2 text-[12px] font-semibold tabular-nums text-ink-500">
           {tf("filter.found", { count: feed.total })}
         </p>
         {feed.failed ? (
@@ -519,13 +521,16 @@ async function AllMatchesScreen({
             />
           )
         ) : (
-          <MatchFeedList
-            matches={feed.matches}
-            total={feed.total}
-            loadMoreHref={loadMoreHref}
+          <MatchTimeline
+            key={`${feedQueryString(filters)}|${request.kind}`}
+            initial={feed.matches}
+            hasBefore={feed.hasBefore}
+            hasAfter={feed.hasAfter}
+            basePath="/m/matches"
+            filtersQs={feedQueryString(filters).slice(1)}
+            nowIso={now.toISOString()}
             locale={locale}
-            now={now}
-            t={tf}
+            autoScroll={request.kind === "around"}
             variant="mobile"
           />
         )}

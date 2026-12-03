@@ -2,7 +2,12 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MContent, MEmptyState, MStickyHeader } from "@/components/mobile/m-ui";
-import { MFilterTool, MSearchTool } from "@/components/mobile/m-header-tools";
+import {
+  MFilterChips,
+  MFilterTool,
+  MSearchTool,
+  type MFilterGroup,
+} from "@/components/mobile/m-header-tools";
 import {
   loadPublicTournaments,
   loadVenueCities,
@@ -17,17 +22,22 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 import { TournamentCard, type CardPillTone } from "./tournament-card";
 import {
-  ExternalFinishedList,
-  ExternalTournamentsSection,
+  ExternalFinishedCard,
+  ExternalTournamentCard,
 } from "@/components/domain/external-tournaments-section";
+import {
+  TournamentTimeline,
+  type TournamentTimelineEntry,
+} from "@/components/timeline/tournament-timeline";
 import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
+import { sortPublicTournaments, todayInMinsk } from "@/lib/tournaments/public-order";
 
 // =============================================================================
 // Screen 02 — Список турниров («Tournaments List» mockup, июль 2026).
 // Sticky light header + filter chips (Все / Регистрация / Идут / Мои), the
-// catalogue grouped by status («Открыта регистрация → Идут сейчас →
-// Завершённые») with full-width immersive cards that carry each tournament's
-// own branding (banner/gradient, logo, accent). Filters live in a bottom-sheet.
+// catalogue as a chronological timeline opened at «Сейчас» (past above,
+// running and upcoming below) with full-width immersive cards that carry each
+// tournament's own branding. Filters live in a bottom-sheet.
 // =============================================================================
 
 type Props = {
@@ -103,30 +113,6 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     in_progress: tab === "all" || tab === "live" ? externalFilter(externalCatalog.in_progress) : [],
     finished: tab === "all" ? externalFilter(externalCatalog.finished) : [],
   };
-  const externalNodes = {
-    registration: ext.registration.length ? (
-      <ExternalTournamentsSection rows={ext.registration} locale={locale} variant="mobile" />
-    ) : null,
-    live: ext.in_progress.length ? (
-      <ExternalTournamentsSection
-        rows={ext.in_progress}
-        locale={locale}
-        variant="mobile"
-        mode="in_progress"
-      />
-    ) : null,
-    finished: ext.finished.length ? (
-      <ExternalFinishedList rows={ext.finished} locale={locale} variant="mobile" />
-    ) : null,
-  };
-  const hasExternal = ext.registration.length + ext.in_progress.length + ext.finished.length > 0;
-
-  // Mockup sections: «Открыта регистрация» → «Идут сейчас» → «Завершённые»
-  // (cancelled sinks into the finished group, its pill says «Отменён»).
-  // Order inside each section comes from `sortPublicTournaments` in the loader.
-  const registration = filtered.filter((r) => r.status === "registration");
-  const live = filtered.filter((r) => r.status === "in_progress");
-  const finished = filtered.filter((r) => r.status === "finished" || r.status === "cancelled");
 
   const order: Record<string, number> = {
     registration: 0,
@@ -205,33 +191,74 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     { label: t("tournaments.seg_mine"), href: buildTabHref("mine"), active: tab === "mine" },
   ];
 
-  const sections =
-    tab === "all"
-      ? [
-          {
-            key: "registration",
-            label: t("tournaments.section_registration"),
-            dotClass: "bg-grass-500",
-            rows: registration,
-          },
-          {
-            key: "live",
-            label: t("tournaments.section_live"),
-            dotClass: "bg-ball-600",
-            rows: live,
-          },
-          {
-            key: "finished",
-            label: t("tournaments.section_finished"),
-            dotClass: "bg-ink-300",
-            rows: finished,
-          },
-        ]
-          .map((s) => ({ ...s, extra: externalNodes[s.key as keyof typeof externalNodes] }))
-          .filter((s) => s.rows.length > 0 || s.extra)
-      : [];
+  const today = todayInMinsk();
+  const entries: TournamentTimelineEntry[] = sortPublicTournaments(
+    [
+      ...filtered.map((row) => ({
+        status: row.status,
+        starts_on: row.starts_on,
+        start_time: row.start_time,
+        ends_on: row.ends_on,
+        key: row.id,
+        node: (
+          <li className="list-none">
+            <TournamentCard {...cardPropsFor(row)} />
+          </li>
+        ),
+      })),
+      ...(["registration", "in_progress"] as const).flatMap((mode) =>
+        ext[mode].map((row) => ({
+          status: mode,
+          starts_on: row.starts_on,
+          start_time: null,
+          ends_on: row.ends_on,
+          key: `lt-${row.id}`,
+          node: (
+            <li className="list-none">
+              <ExternalTournamentCard row={row} locale={locale} variant="mobile" mode={mode} />
+            </li>
+          ),
+        })),
+      ),
+      ...ext.finished.map((row) => ({
+        status: "finished" as const,
+        starts_on: row.starts_on,
+        start_time: null,
+        ends_on: row.ends_on,
+        key: `lt-${row.id}`,
+        node: (
+          <li className="list-none">
+            <ExternalFinishedCard row={row} locale={locale} variant="mobile" />
+          </li>
+        ),
+      })),
+    ],
+    today,
+  );
 
-  const flatRows = tab === "reg" ? registration : tab === "live" ? live : [];
+  const filterGroups: MFilterGroup[] = [
+    {
+      param: "city",
+      label: t("tournaments.filter_city"),
+      options: cities.map((c) => ({ value: c, label: c })),
+    },
+    {
+      param: "surface",
+      label: t("tournaments.filter_surface"),
+      options: SURFACES.map((s) => ({
+        value: s,
+        label: t(`common.surface_${s}`),
+      })),
+    },
+    {
+      param: "fee",
+      label: t("tournaments.filter_fee"),
+      options: [
+        { value: "free", label: t("tournaments.fee_free") },
+        { value: "paid", label: t("tournaments.fee_paid") },
+      ],
+    },
+  ];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -249,29 +276,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
               resetLabel={t("common.reset")}
               anyLabel={t("common.any")}
               ariaLabel={t("common.filters")}
-              groups={[
-                {
-                  param: "city",
-                  label: t("tournaments.filter_city"),
-                  options: cities.map((c) => ({ value: c, label: c })),
-                },
-                {
-                  param: "surface",
-                  label: t("tournaments.filter_surface"),
-                  options: SURFACES.map((s) => ({
-                    value: s,
-                    label: t(`common.surface_${s}`),
-                  })),
-                },
-                {
-                  param: "fee",
-                  label: t("tournaments.filter_fee"),
-                  options: [
-                    { value: "free", label: t("tournaments.fee_free") },
-                    { value: "paid", label: t("tournaments.fee_paid") },
-                  ],
-                },
-              ]}
+              groups={filterGroups}
             />
           </>
         }
@@ -298,6 +303,11 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             </Link>
           ))}
         </nav>
+        <MFilterChips
+          groups={filterGroups}
+          removeLabel={t("tournaments.remove_filter")}
+          className="mt-2.5"
+        />
       </MStickyHeader>
 
       <MContent className="flex-1 pt-4">
@@ -334,49 +344,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
               ))}
             </ul>
           )
-        ) : tab === "all" ? (
-          sections.length === 0 && !hasExternal ? (
-            <MEmptyState
-              title={t("tournaments.empty_title")}
-              body={t("tournaments.empty_body")}
-              cta={t("tournaments.seg_all")}
-              href="/m/tournaments"
-            />
-          ) : (
-            <div className="space-y-5">
-              {sections.map((section) => (
-                <section key={section.key}>
-                  <div className="mb-2.5 flex items-baseline gap-2">
-                    <span
-                      className={`h-[7px] w-[7px] shrink-0 self-center rounded-full ${section.dotClass}`}
-                      aria-hidden
-                    />
-                    <h2 className="font-display text-[13.5px] font-extrabold text-grass-900">
-                      {section.label}
-                    </h2>
-                    {section.rows.length > 0 ? (
-                      <span className="text-[12px] font-bold tabular-nums text-ink-400">
-                        · {section.rows.length}
-                      </span>
-                    ) : null}
-                  </div>
-                  {section.rows.length > 0 ? (
-                    <ul className="space-y-[12px]">
-                      {section.rows.map((row) => (
-                        <li key={row.id}>
-                          <TournamentCard {...cardPropsFor(row)} />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {section.extra ? (
-                    <div className={section.rows.length > 0 ? "mt-4" : ""}>{section.extra}</div>
-                  ) : null}
-                </section>
-              ))}
-            </div>
-          )
-        ) : flatRows.length === 0 && !hasExternal ? (
+        ) : entries.length === 0 ? (
           <MEmptyState
             title={t("tournaments.empty_title")}
             body={t("tournaments.empty_body")}
@@ -384,18 +352,18 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             href="/m/tournaments"
           />
         ) : (
-          <div className="space-y-5">
-            {flatRows.length > 0 ? (
-              <ul className="space-y-[12px]">
-                {flatRows.map((row) => (
-                  <li key={row.id}>
-                    <TournamentCard {...cardPropsFor(row)} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {tab === "reg" ? externalNodes.registration : externalNodes.live}
-          </div>
+          <TournamentTimeline
+            entries={entries}
+            today={today}
+            locale={locale}
+            variant="mobile"
+            labels={{
+              now: t("tournaments.timeline_now"),
+              toNow: t("tournaments.timeline_to_now"),
+              current: t("tournaments.section_live"),
+              count: (n) => String(n),
+            }}
+          />
         )}
       </MContent>
 
