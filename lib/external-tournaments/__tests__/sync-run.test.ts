@@ -40,6 +40,19 @@ describe("buildSyncStats", () => {
     expect(buildSyncStats(tournaments, { ...results, synced: 0, failed: 9 }, []).ok).toBe(false);
   });
 
+  it("journals the Elo replay summary; a replay failure is only a warning", () => {
+    const ratings = {
+      skipped: false,
+      players_changed: 3,
+      lt_rated: 4630,
+      run_id: "00000000-0000-4000-8000-000000000001",
+    };
+    expect(buildSyncStats(tournaments, results, [], ratings).stats.ratings).toEqual(ratings);
+    const failed = buildSyncStats(tournaments, results, ["ratings: timeout"], null);
+    expect(failed.ok).toBe(true);
+    expect(failed.stats.ratings).toBeNull();
+  });
+
   it("caps the error list", () => {
     const many = Array.from({ length: 50 }, (_, i) => `${i}: ${"x".repeat(900)}`);
     const { stats } = buildSyncStats(tournaments, { ...results, errors: many }, []);

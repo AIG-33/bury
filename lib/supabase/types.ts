@@ -181,6 +181,9 @@ export type Database = {
           k_factor: number;
           multiplier: number;
           reason: string;
+          discipline: "singles" | "doubles";
+          source: "playtennis" | "liga_tennisa";
+          external_match_id: string | null;
           created_at: string;
         };
         Insert: AnyRow;

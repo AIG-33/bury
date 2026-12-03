@@ -131,6 +131,16 @@ export const ExternalSyncStats = z.object({
       players: count,
     })
     .nullable(),
+  /** Unified Elo replay after the sync (recalc_ratings_full); absent on older runs. */
+  ratings: z
+    .object({
+      skipped: z.boolean(),
+      players_changed: count,
+      lt_rated: count,
+      run_id: z.string().uuid(),
+    })
+    .nullable()
+    .optional(),
   errors: z.array(z.string().max(500)).max(20),
 });
 export type ExternalSyncStats = z.infer<typeof ExternalSyncStats>;

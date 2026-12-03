@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { runFullRatingRecalc } from "@/lib/rating/full-recalc";
+import { RatingRecalcStats } from "@/lib/validators/rating-recalc";
 import {
   AlgorithmConfigSchema,
   DEFAULT_ALGORITHM_CONFIG,
@@ -293,4 +296,88 @@ export async function simulateMatch(input: unknown): Promise<
     multiplier: u.multiplier,
     p1Expected: u.p1Expected,
   };
+}
+
+// =============================================================================
+// Full Elo replay (PlayTennis + Liga Tennisa). The work runs in Postgres
+// (recalc_ratings_full); these actions only gate it behind the admin check.
+// =============================================================================
+
+export type RecalcRunListItem = {
+  id: string;
+  trigger: string;
+  skipped: boolean;
+  dry_run: boolean;
+  created_at: string;
+  duration_ms: number;
+  players_changed: number;
+  events: number;
+  lt_rated: number;
+};
+
+export type RecalcSummary = {
+  players_changed: number;
+  events: number;
+  lt_rated: number;
+  linked_players: number;
+};
+
+export async function loadRecalcRuns(): Promise<
+  { ok: true; runs: RecalcRunListItem[] } | { ok: false; error: string }
+> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const { data } = (await auth.supabase
+    .from("rating_recalc_runs")
+    .select("id, trigger, skipped, dry_run, created_at, duration_ms, stats")
+    .order("created_at", { ascending: false })
+    .limit(10)) as {
+    data: Array<Omit<RecalcRunListItem, "players_changed" | "events" | "lt_rated"> & {
+      stats: unknown;
+    }> | null;
+  };
+  const runs = (data ?? []).map(({ stats, ...run }) => {
+    const parsed = RatingRecalcStats.safeParse(stats);
+    return {
+      ...run,
+      players_changed: parsed.success ? parsed.data.players_changed : 0,
+      events: parsed.success ? parsed.data.events : 0,
+      lt_rated: parsed.success ? parsed.data.lt_rated : 0,
+    };
+  });
+  return { ok: true, runs };
+}
+
+async function runAdminRecalc(
+  dryRun: boolean,
+): Promise<{ ok: true; summary: RecalcSummary } | { ok: false; error: string }> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const res = await runFullRatingRecalc(createSupabaseServiceClient(), "admin", {
+    force: true,
+    dryRun,
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  if (!dryRun) {
+    revalidatePath("/admin/rating");
+    revalidatePath("/me/rating");
+  }
+  return {
+    ok: true,
+    summary: {
+      players_changed: res.result.players_changed,
+      events: res.result.events,
+      lt_rated: res.result.lt_rated,
+      linked_players: res.result.linked_players,
+    },
+  };
+}
+
+/** Dry run: how many players a full replay would change right now. */
+export async function previewFullRecalc() {
+  return runAdminRecalc(true);
+}
+
+export async function applyFullRecalc() {
+  return runAdminRecalc(false);
 }

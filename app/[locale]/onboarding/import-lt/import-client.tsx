@@ -23,6 +23,7 @@ import {
   type PreviewResult,
   type ImportResult,
 } from "./actions";
+import { HelpTooltip } from "@/components/help/help-tooltip";
 import type { LtPreview } from "@/lib/rating/external/actions-impl";
 import type { LtSearchCandidate } from "@/lib/rating/external/liga-tennisa";
 
@@ -59,6 +60,8 @@ export type ImportLtCopy = {
     seed_hint: string;
     seed_clamped_hint: string;
     seed_fallback_hint: string;
+    /** LT matches of the linked account feed our Elo too. */
+    lt_matches_hint: string;
     copy_label: string;
     copy_hint: string;
     confirm: string;
@@ -495,6 +498,10 @@ function PreviewCard({
       <div className="mx-5 rounded-lg border border-grass-200 bg-grass-50/60 p-4">
         <p className="text-sm font-semibold text-grass-900">
           {seedHint.replace("{elo}", String(preview.proposed_local_elo))}
+        </p>
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-grass-800">
+          <span>{copy.lt_matches_hint}</span>
+          <HelpTooltip term="lt_matches_in_rating" />
         </p>
       </div>
 

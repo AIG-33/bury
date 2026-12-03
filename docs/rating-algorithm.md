@@ -213,3 +213,31 @@ In `lib/rating/__tests__/start-elo.test.ts` and `elo.test.ts`:
 `/admin/algorithm` page — single form with sections matching the JSON shape, each with `<HelpTooltip>` explaining the field. "Save" creates a new `rating_algorithm_config` row with `version = max+1` and `is_active=true`; previous becomes inactive (single active invariant).
 
 `/admin/onboarding-quiz` — list of questions sortable by drag, each question editable in modal; "Publish" creates new `quiz_versions` row + copies/edits questions to it (versions are immutable after publish).
+
+## 8. Unified replay: PlayTennis + Liga Tennisa
+
+Engine: Postgres `recalc_ratings_full(p_trigger, p_force, p_dry_run)` (migration `20261203160000_unified_rating_replay.sql`). TypeScript reference with Vitest: `lib/rating/replay.ts`; the SQL output was reconciled row-by-row against it on production data.
+
+**Who is rated.** A player who linked their Liga Tennisa (LT) account (`external_ratings.external_id` = `external_players.external_id`) has ONE rating: every rated LT match of that identity is applied to their profile. LT players without an account get a hidden shadow rating (`external_player_ratings`, admin-only, never shown) so LT opponents have a real strength.
+
+**Which matches count.**
+
+| Source | Rated | Skipped |
+|---|---|---|
+| PlayTennis | `completed`, `retired_*`, `dsq_*` with a winner and both sides (doubles: all 4 distinct) | walkovers, auto-byes, pending/cancelled |
+| Liga Tennisa | winner known, ≥1 real set, every player known | no result, W/O, no score, One Point Slam "1-0" formats, missing player, player on both sides |
+
+Doubles feed the doubles ladder (team = average), singles the singles ladder. LT `final` round uses the `tournament_final` multiplier, everything else `tournament`.
+
+**Duplicates.** An LT match whose players are ALL linked and that matches one of our rated matches (same players, any side order, ±1 Europe/Minsk calendar day) is skipped — ours wins.
+
+**Order.** `ts` (ours: `played_at`; LT: `played_at`, else tournament start 12:00 Minsk), then tie key (round/stage + bracket slot/position), then id — byte order. Deterministic and idempotent.
+
+**Seeds.**
+- Profile: `current_elo − Σ recorded match deltas` and `rated_matches_count − #match rows` — quiz / LT-import seeds, manual adjustments and pre-history match counts survive. A never-touched ladder (1000, no history) of a linked player starts at the LT level seed instead.
+- Shadow: level of the player's first levelled LT event — Rookies 1000, Satellite 1150, Futures 1350, Challenger 1600, Masters 1700, Supreme 1850; 1250 when only seen in unlevelled events (team cups). Calibrated on LT ratings of linked players; on production data it predicts LT results better than a flat 1000 (accuracy 60.1% vs 54.1%, log-loss 0.656 vs 0.711).
+- History rows of deleted PlayTennis matches keep their delta at their original time.
+
+**When it runs.** After every LT cron sync (`stats.ratings` in `external_sync_runs`), on LT link/unlink, and from `/admin/rating` («Полный пересчёт», dry-run preview first). It skips itself when the input fingerprint (config + seeds + ordered events) equals the last applied run. The incremental per-match recalc stays for instant feedback on confirm; the next replay re-places back-dated matches exactly. Every call is journaled in `rating_recalc_runs`. ~0.8 s on ~4.7k rated events.
+
+**Output.** `rating_history` rows with `source = 'liga_tennisa'` + `external_match_id` for LT matches (minimal diff, unchanged rows keep their ids), updated `profiles` Elo/count/status, rebuilt shadow table. No notifications (our matches don't send rating notifications either).

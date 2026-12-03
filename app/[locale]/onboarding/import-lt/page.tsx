@@ -57,7 +57,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
               variant="inline"
               why={t("help.why")}
               what={[t("help.what.1"), t("help.what.2"), t("help.what.3")]}
-              result={[t("help.result.1"), t("help.result.2")]}
+              result={[t("help.result.1"), t("help.result.2"), t("help.result.3")]}
             />
           }
         />
@@ -98,6 +98,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
             seed_hint: t("preview.seed_hint"),
             seed_clamped_hint: t("preview.seed_clamped_hint"),
             seed_fallback_hint: t("preview.seed_fallback_hint"),
+            lt_matches_hint: t("preview.lt_matches_hint"),
             copy_label: t("preview.copy_label"),
             copy_hint: t("preview.copy_hint"),
             confirm: t("preview.confirm"),

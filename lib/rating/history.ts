@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { dropLateSeedRows } from "./timeline";
 
 // =============================================================================
 // Read-only helpers for the player's "Rating" tab.
@@ -6,6 +7,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 // The tab is discipline-aware: singles and doubles are two fully separate
 // ladders, so every query (profile columns, history rows, match list) is
 // filtered by the requested discipline.
+//
+// Liga Tennisa matches of a linked player feed the same Elo (see
+// lib/rating/replay.ts); their history rows carry source = 'liga_tennisa'
+// and are listed next to our matches as `ltMatches`.
 // =============================================================================
 
 export type RatingDiscipline = "singles" | "doubles";
@@ -18,8 +23,9 @@ export type EloPoint = {
   delta: number;
   k_factor: number;
   multiplier: number;
-  reason: "match" | "manual_adjustment" | "onboarding" | "seasonal_decay";
+  reason: "match" | "manual_adjustment" | "onboarding" | "seasonal_decay" | "external_import";
   match_id: string | null;
+  source: "playtennis" | "liga_tennisa";
 };
 
 export type EloHero = {
@@ -62,11 +68,29 @@ export type RatingMatchRow = {
   new_elo: number | null;
 };
 
+/** A rated Liga Tennisa match of the viewer (their LT account is linked). */
+export type RatingLtMatchRow = {
+  id: string;
+  played_at: string;
+  is_p1: boolean;
+  is_doubles: boolean;
+  i_am_winner: boolean;
+  sets: RatingMatchSet[];
+  /** Opponent captain; `profile_id` when they also have a PlayTennis account. */
+  opponent: { name: string; profile_id: string | null; profile_url: string | null };
+  opponent_partner_name: string | null;
+  my_partner_name: string | null;
+  tournament: { external_id: string; name: string };
+  delta: number;
+  new_elo: number;
+};
+
 export type RatingTabPayload = {
   discipline: RatingDiscipline;
   hero: EloHero;
   history: EloPoint[];
   recentMatches: RatingMatchRow[];
+  ltMatches: RatingLtMatchRow[];
   // True when the player still needs to take the onboarding quiz to get a
   // real starting Elo. The rating page uses this to surface a prominent CTA.
   needs_onboarding_quiz: boolean;
@@ -98,7 +122,9 @@ export async function loadMyRatingTab(
       .single(),
     supabase
       .from("rating_history")
-      .select("id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id")
+      .select(
+        "id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id, source",
+      )
       .eq("player_id", user.id)
       .eq("discipline", discipline)
       .order("created_at", { ascending: false })
@@ -150,10 +176,8 @@ export async function loadMyRatingTab(
         rated_matches_count: rawProfile.rated_matches_count,
       };
 
-  const history = ((historyRes.data ?? []) as EloPoint[])
-    // chart consumes oldest → newest
-    .slice()
-    .reverse();
+  // chart consumes oldest → newest
+  const history = dropLateSeedRows(((historyRes.data ?? []) as EloPoint[]).slice().reverse());
 
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const recent = history.filter((p) => Date.parse(p.created_at) >= thirtyDaysAgo);
@@ -297,11 +321,137 @@ export async function loadMyRatingTab(
     ];
   });
 
+  const ltMatches = await loadLtMatchRows(supabase, user.id, discipline);
+
   return {
     discipline,
     hero,
     history,
     recentMatches,
+    ltMatches,
     needs_onboarding_quiz: !rawProfile.onboarding_completed_at,
   };
+}
+
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+async function loadLtMatchRows(
+  supabase: ServerClient,
+  userId: string,
+  discipline: RatingDiscipline,
+): Promise<RatingLtMatchRow[]> {
+  const { data: hist } = (await supabase
+    .from("rating_history")
+    .select("external_match_id, delta, new_elo")
+    .eq("player_id", userId)
+    .eq("source", "liga_tennisa")
+    .eq("discipline", discipline)
+    .order("created_at", { ascending: false })
+    .limit(MATCHES_LIMIT)) as {
+    data: Array<{ external_match_id: string | null; delta: number; new_elo: number }> | null;
+  };
+  const rows = (hist ?? []).filter((h): h is typeof h & { external_match_id: string } =>
+    Boolean(h.external_match_id),
+  );
+  if (rows.length === 0) return [];
+
+  const { data: link } = (await supabase
+    .from("external_ratings")
+    .select("external_id")
+    .eq("player_id", userId)
+    .eq("source", "liga_tennisa")
+    .maybeSingle()) as { data: { external_id: string } | null };
+  if (!link) return [];
+
+  const { data: matches } = (await supabase
+    .from("external_matches")
+    .select(
+      "id, played_at, score, winner_side, side1_player1_id, side1_player2_id, " +
+        "side2_player1_id, side2_player2_id, " +
+        "external_tournaments(external_id, name, starts_on)",
+    )
+    .in(
+      "id",
+      rows.map((r) => r.external_match_id),
+    )) as {
+    data: Array<{
+      id: string;
+      played_at: string | null;
+      score: { sets?: Array<{ p1: number; p2: number }> } | null;
+      winner_side: 1 | 2 | null;
+      side1_player1_id: string | null;
+      side1_player2_id: string | null;
+      side2_player1_id: string | null;
+      side2_player2_id: string | null;
+      external_tournaments: { external_id: string; name: string; starts_on: string } | null;
+    }> | null;
+  };
+  const matchById = new Map((matches ?? []).map((m) => [m.id, m] as const));
+
+  const playerIds = Array.from(
+    new Set(
+      (matches ?? [])
+        .flatMap((m) => [
+          m.side1_player1_id,
+          m.side1_player2_id,
+          m.side2_player1_id,
+          m.side2_player2_id,
+        ])
+        .filter((x): x is string => x != null),
+    ),
+  );
+  const { data: players } = (await supabase
+    .from("external_players")
+    .select("id, external_id, display_name, profile_url")
+    .in("id", playerIds)) as {
+    data: Array<{ id: string; external_id: string; display_name: string; profile_url: string }> | null;
+  };
+  const playerById = new Map((players ?? []).map((p) => [p.id, p] as const));
+  const me = (players ?? []).find((p) => p.external_id === link.external_id);
+  if (!me) return [];
+
+  const { data: linked } = (await supabase
+    .from("external_ratings")
+    .select("player_id, external_id")
+    .eq("source", "liga_tennisa")
+    .in(
+      "external_id",
+      (players ?? []).map((p) => p.external_id),
+    )) as { data: Array<{ player_id: string; external_id: string }> | null };
+  const profileByExternalId = new Map((linked ?? []).map((l) => [l.external_id, l.player_id]));
+
+  return rows.flatMap((r) => {
+    const m = matchById.get(r.external_match_id);
+    if (!m || !m.external_tournaments || m.winner_side == null) return [];
+    const side1 = [m.side1_player1_id, m.side1_player2_id];
+    const isP1 = side1.includes(me.id);
+    const mine = isP1 ? side1 : [m.side2_player1_id, m.side2_player2_id];
+    const theirs = isP1 ? [m.side2_player1_id, m.side2_player2_id] : side1;
+    const opp = theirs[0] ? playerById.get(theirs[0]) : undefined;
+    if (!opp) return [];
+    const partnerId = mine.find((x) => x != null && x !== me.id) ?? null;
+    return [
+      {
+        id: m.id,
+        played_at: m.played_at ?? m.external_tournaments.starts_on,
+        is_p1: isP1,
+        is_doubles: m.side1_player2_id != null,
+        i_am_winner: (m.winner_side === 1) === isP1,
+        sets: (m.score?.sets ?? []).map((s) => ({ p1_games: s.p1, p2_games: s.p2 })),
+        opponent: {
+          name: opp.display_name,
+          profile_id: profileByExternalId.get(opp.external_id) ?? null,
+          profile_url: opp.profile_url,
+        },
+        opponent_partner_name: theirs[1] ? (playerById.get(theirs[1])?.display_name ?? null) : null,
+        my_partner_name: partnerId ? (playerById.get(partnerId)?.display_name ?? null) : null,
+        tournament: {
+          external_id: m.external_tournaments.external_id,
+          name: m.external_tournaments.name,
+        },
+        delta: r.delta,
+        new_elo: r.new_elo,
+      },
+    ];
+  });
 }

@@ -4,7 +4,8 @@
 // Why this file exists separately from `lib/rating/external/liga-tennisa.ts`:
 //   * `liga-tennisa.ts` is pure logic + thin upstream IO (testable, no DB).
 //   * This file does the PlayTennis.by side: writes to `external_ratings`,
-//     updates `profiles`, appends to `rating_history`. It must NEVER be
+//     updates `profiles`, appends to `rating_history`, and re-runs the
+//     unified Elo replay on link/unlink. It must NEVER be
 //     called directly from the browser — it is wrapped by per-page
 //     `"use server"` modules (see
 //     `app/[locale]/onboarding/import-lt/actions.ts` and
@@ -37,6 +38,7 @@ import {
 } from "@/lib/rating/external/liga-tennisa";
 import { sanitiseLtPayload } from "@/lib/validators/external-ratings";
 import { syncLigaTennisaClubMembership } from "@/lib/clubs/liga-tennisa";
+import { runFullRatingRecalc } from "@/lib/rating/full-recalc";
 
 // ---------------------------------------------------------------------------
 // Types returned to the UI.
@@ -548,6 +550,11 @@ export async function confirmImportFromLt(
     }
   }
 
+  // The linked LT identity now shares this profile's rating: its LT matches
+  // join the Elo timeline. Runs after the seed patch above; non-fatal (the
+  // 3-hourly LT cron replays again).
+  await runFullRatingRecalc(service, "lt_link");
+
   // Connecting an LT rating makes the player a member of the Liga Tennisa
   // club (when it exists) and mirrors their LT points into that club's
   // internal rating. Failures are logged inside and never break the import.
@@ -789,6 +796,9 @@ export async function disconnectExternalRating(): Promise<DisconnectResult> {
 
   const { error } = await service.from("external_ratings").delete().eq("id", existing.id);
   if (error) return { ok: false, error: "db_error", message: error.message };
+
+  // LT matches stop counting in this profile's Elo.
+  await runFullRatingRecalc(service, "lt_unlink");
 
   return { ok: true };
 }

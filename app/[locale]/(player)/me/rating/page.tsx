@@ -13,10 +13,12 @@ import {
   Users,
 } from "lucide-react";
 import { HelpPanel } from "@/components/help/help-panel";
+import { HelpTooltip } from "@/components/help/help-tooltip";
 import { EmptyState } from "@/components/help/empty-state";
 import {
   loadMyRatingTab,
   type RatingDiscipline,
+  type RatingLtMatchRow,
   type RatingMatchRow,
 } from "@/lib/rating/history";
 import { loadMyExternalRating } from "@/lib/rating/external/actions-impl";
@@ -50,7 +52,11 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
   const externalRating = await loadMyExternalRating();
   const externalTimeline = await loadMyExternalRatingTimeline();
 
-  const { hero, history, recentMatches, needs_onboarding_quiz } = data;
+  const { hero, history, recentMatches, ltMatches, needs_onboarding_quiz } = data;
+  const matchList = [
+    ...recentMatches.map((m) => ({ kind: "own" as const, played_at: m.played_at, m })),
+    ...ltMatches.map((m) => ({ kind: "lt" as const, played_at: m.played_at, m })),
+  ].sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at));
   const deltaPositive = hero.delta_30d >= 0;
   const extDelta30d = externalTimeline?.delta_30d ?? 0;
   const extDeltaPositive = extDelta30d >= 0;
@@ -260,7 +266,10 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="surface-card">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="section-title">{t("history.title")}</h2>
+            <h2 className="section-title inline-flex items-center gap-1.5">
+              {t("history.title")}
+              <HelpTooltip term="lt_matches_in_rating" />
+            </h2>
             <span className="text-xs text-ink-500">
               {t("history.last_n", { n: history.length })}
             </span>
@@ -276,6 +285,8 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
               reason_onboarding: t("history.reasons.onboarding"),
               reason_manual: t("history.reasons.manual_adjustment"),
               reason_decay: t("history.reasons.seasonal_decay"),
+              reason_import: t("history.reasons.external_import"),
+              source_lt: t("history.source_lt"),
             }}
           />
         </section>
@@ -335,33 +346,49 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">{t("matches.title")}</h2>
           <p className="text-xs text-ink-500">
-            {t("matches.subtitle", { n: recentMatches.length })}
+            {t("matches.subtitle", { n: matchList.length })}
           </p>
         </div>
 
-        {recentMatches.length === 0 ? (
+        {matchList.length === 0 ? (
           <EmptyState
             title={t("matches.empty_title")}
             description={t("matches.empty_description")}
           />
         ) : (
           <ul className="space-y-2">
-            {recentMatches.map((m) => (
-              <MatchListRow
-                key={m.id}
-                m={m}
-                copy={{
-                  won: t("matches.won"),
-                  lost: t("matches.lost"),
-                  cancelled: t("matches.cancelled"),
-                  no_change: t("matches.no_change"),
-                  new_elo_label: t("matches.new_elo_label"),
-                  tournament_generic: t("matches.tournament_generic"),
-                  with_partner: t("matches.with_partner"),
-                }}
-                dateFmt={dateFmt}
-              />
-            ))}
+            {matchList.map((row) =>
+              row.kind === "lt" ? (
+                <LtMatchListRow
+                  key={`lt-${row.m.id}`}
+                  m={row.m}
+                  copy={{
+                    won: t("matches.won"),
+                    lost: t("matches.lost"),
+                    no_change: t("matches.no_change"),
+                    new_elo_label: t("matches.new_elo_label"),
+                    with_partner: t("matches.with_partner"),
+                    lt_badge: t("matches.lt_badge"),
+                  }}
+                  dateFmt={dateFmt}
+                />
+              ) : (
+                <MatchListRow
+                  key={row.m.id}
+                  m={row.m}
+                  copy={{
+                    won: t("matches.won"),
+                    lost: t("matches.lost"),
+                    cancelled: t("matches.cancelled"),
+                    no_change: t("matches.no_change"),
+                    new_elo_label: t("matches.new_elo_label"),
+                    tournament_generic: t("matches.tournament_generic"),
+                    with_partner: t("matches.with_partner"),
+                  }}
+                  dateFmt={dateFmt}
+                />
+              ),
+            )}
           </ul>
         )}
       </section>
@@ -530,6 +557,129 @@ function MatchListRow({
         </div>
 
         {/* Elo change block */}
+        <EloChange
+          delta={m.delta}
+          newElo={m.new_elo}
+          noChangeLabel={copy.no_change}
+          newEloLabel={copy.new_elo_label}
+        />
+      </div>
+    </li>
+  );
+}
+
+/** A rated Liga Tennisa match — same layout as our rows, tagged with its source. */
+function LtMatchListRow({
+  m,
+  copy,
+  dateFmt,
+}: {
+  m: RatingLtMatchRow;
+  copy: {
+    won: string;
+    lost: string;
+    no_change: string;
+    new_elo_label: string;
+    with_partner: string;
+    lt_badge: string;
+  };
+  dateFmt: Intl.DateTimeFormat;
+}) {
+  const setStrings = m.sets.map((s) => {
+    const my = m.is_p1 ? s.p1_games : s.p2_games;
+    const their = m.is_p1 ? s.p2_games : s.p1_games;
+    return { my, their, wonSet: my > their };
+  });
+  const opponentName = (
+    <>
+      {m.opponent.name}
+      {m.is_doubles && m.opponent_partner_name && (
+        <span className="text-ink-600"> / {m.opponent_partner_name}</span>
+      )}
+    </>
+  );
+
+  return (
+    <li className="surface-row lift-on-hover relative overflow-hidden">
+      <div className="flex flex-wrap items-center gap-3">
+        <Avatar url={null} name={m.opponent.name} />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-display text-base font-semibold text-ink-900">
+              {m.opponent.profile_id ? (
+                <Link
+                  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                  href={`/players/${m.opponent.profile_id}` as any}
+                  className="transition-colors hover:text-grass-800"
+                >
+                  {opponentName}
+                </Link>
+              ) : m.opponent.profile_url ? (
+                <a
+                  href={m.opponent.profile_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:text-grass-800"
+                >
+                  {opponentName}
+                </a>
+              ) : (
+                opponentName
+              )}
+            </p>
+
+            {m.i_am_winner ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-grass-100 px-2 py-0.5 text-[11px] font-semibold text-grass-800">
+                <Trophy className="h-3 w-3" />
+                {copy.won}
+              </span>
+            ) : (
+              <span className="rounded-full bg-clay-50 px-2 py-0.5 text-[11px] font-semibold text-clay-700">
+                {copy.lost}
+              </span>
+            )}
+
+            <Link
+              /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+              href={`/tournaments/lt/${m.tournament.external_id}` as any}
+              className="inline-flex items-center gap-1 rounded-full bg-ball-50 px-2 py-0.5 text-[11px] font-medium text-ball-800 ring-1 ring-ball-200 transition hover:bg-ball-100"
+            >
+              <Trophy className="h-3 w-3" />
+              {copy.lt_badge} · {m.tournament.name}
+            </Link>
+          </div>
+
+          {m.is_doubles && m.my_partner_name && (
+            <p className="mt-0.5 text-xs text-ink-600">
+              {copy.with_partner.replace("{partner}", m.my_partner_name)}
+            </p>
+          )}
+          <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-ink-500">
+            <Clock className="h-3 w-3" />
+            {dateFmt.format(new Date(m.played_at))}
+          </p>
+
+          {setStrings.length > 0 && (
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 font-mono text-sm tabular-nums text-ink-800">
+              {setStrings.map((s, i) => (
+                <span
+                  key={i}
+                  className={
+                    s.wonSet
+                      ? m.i_am_winner
+                        ? "font-semibold text-grass-700"
+                        : "font-semibold text-ink-800"
+                      : "text-ink-500"
+                  }
+                >
+                  {s.my}–{s.their}
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+
         <EloChange
           delta={m.delta}
           newElo={m.new_elo}

@@ -3,7 +3,9 @@
  * `external_tournaments`, then refreshes draws, schedule and scores
  * (`external_matches`): every in-progress tournament and every tournament
  * finished within the last 7 days on each run, older ones only until first
- * synced. Each run is journaled in `external_sync_runs`.
+ * synced. Then replays Elo over PlayTennis + LT matches (recalc_ratings_full,
+ * skipped when nothing rated changed). Each run is journaled in
+ * `external_sync_runs` (`stats.ratings`) and `rating_recalc_runs`.
  *
  * Triggered by Vercel Cron (vercel.json, `15 *\/3 * * *`) every 3 hours.
  * Pages read the feed dynamically (no ISR), so new rows show up at once.

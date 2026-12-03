@@ -32,15 +32,9 @@ import { loadActiveRatingConfig } from "./config";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySupabase = SupabaseClient<any, any, any>;
 
-const FINISHED_OUTCOMES = new Set([
-  "completed",
-  "walkover_p1",
-  "walkover_p2",
-  "retired_p1",
-  "retired_p2",
-  "dsq_p1",
-  "dsq_p2",
-]);
+// Walkovers are not played, so they never move Elo — the same rule as the
+// full replay (recalc_ratings_full), which would otherwise undo them.
+const FINISHED_OUTCOMES = new Set(["completed", "retired_p1", "retired_p2", "dsq_p1", "dsq_p2"]);
 
 export type RecalcResult =
   | {

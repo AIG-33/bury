@@ -7,6 +7,10 @@
     "collapsed_hint": "Help is hidden. Click the header to open it."
   },
   "glossary": {
+    "lt_matches_in_rating": {
+      "title": "Why league matches affect the rating",
+      "body": "When a player links their Liga Tennisa account, their league matches are real matches too, so they count towards our Elo on one timeline with PlayTennis matches. Opponents without a PlayTennis account get a hidden rating used only for the calculation. Walkovers, unplayed matches and one-point exhibition formats are ignored; a match recorded both here and in the league counts once."
+    },
     "k_factor": {
       "title": "K-factor",
       "body": "Rating sensitivity coefficient. Higher means a single match changes Elo more. Newcomers start at K=60 and K decreases with experience."

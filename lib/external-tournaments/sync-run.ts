@@ -1,14 +1,16 @@
 // =============================================================================
-// One partner-league sync run: tournament feed → results/matches, each step
-// isolated so an outage of one LT endpoint does not skip the other. Every run
-// is journaled in `external_sync_runs` (counters + errors) so it is visible
-// from psql/admin whether the 3-hourly cron is alive.
+// One partner-league sync run: tournament feed → results/matches → Elo
+// replay, each step isolated so an outage of one LT endpoint does not skip
+// the other. Every run is journaled in `external_sync_runs` (counters +
+// errors) so it is visible from psql/admin whether the 3-hourly cron is alive.
+// The replay (recalc_ratings_full) skips itself when no rated input changed.
 // =============================================================================
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LT_SOURCE, syncLigaTennisaTournaments } from "@/lib/external-tournaments/liga-tennisa";
 import { syncLigaTennisaResults } from "@/lib/external-tournaments/liga-tennisa-results";
 import { ExternalSyncStats } from "@/lib/validators/external-tournaments";
+import { runFullRatingRecalc } from "@/lib/rating/full-recalc";
 
 const RUN_RETENTION_DAYS = 90;
 const MAX_ERRORS = 20;
@@ -33,6 +35,7 @@ export function buildSyncStats(
   tournaments: ExternalSyncStats["tournaments"],
   results: (NonNullable<ExternalSyncStats["results"]> & { errors?: string[] }) | null,
   stepErrors: string[],
+  ratings: ExternalSyncStats["ratings"] = null,
 ): { ok: boolean; stats: ExternalSyncStats } {
   const { errors: resultErrors = [], ...resultCounters } = results ?? { errors: [] };
   const errors = [...stepErrors, ...resultErrors]
@@ -41,6 +44,7 @@ export function buildSyncStats(
   const stats = ExternalSyncStats.parse({
     tournaments,
     results: results ? resultCounters : null,
+    ratings,
     errors,
   });
   const allFailed =
@@ -75,7 +79,24 @@ export async function runLigaTennisaSync(service: SupabaseClient): Promise<Exter
     stepErrors.push(errorText("results", err));
   }
 
-  const { ok, stats } = buildSyncStats(tournaments, results, stepErrors);
+  let ratings: ExternalSyncStats["ratings"] = null;
+  try {
+    const recalc = await runFullRatingRecalc(service, "lt_sync");
+    if (recalc.ok) {
+      ratings = {
+        skipped: recalc.result.skipped,
+        players_changed: recalc.result.players_changed,
+        lt_rated: recalc.result.lt_rated,
+        run_id: recalc.result.run_id,
+      };
+    } else {
+      stepErrors.push(errorText("ratings", new Error(recalc.error)));
+    }
+  } catch (err) {
+    stepErrors.push(errorText("ratings", err));
+  }
+
+  const { ok, stats } = buildSyncStats(tournaments, results, stepErrors, ratings);
   const durationMs = Date.now() - startedAt;
   if (!ok) console.error("[external-tournaments] sync run failed", { errors: stats.errors });
 

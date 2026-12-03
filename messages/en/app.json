@@ -781,11 +781,37 @@
         "1": "Each row is one snapshot of the rating engine. Only one is active and feeds the live system.",
         "2": "Click “New draft” to clone the active version. Open the draft to change K-factors, multipliers, starting Elo, and seasonal scoring.",
         "3": "Use the built-in simulator on the editor page to type in two players + a result and see exactly what Elo deltas this draft would produce — no need to play a real match.",
-        "4": "When you are happy, press “Activate”. From that moment on, every new match score and every onboarding quiz uses the new values; the old version stays in history."
+        "4": "When you are happy, press “Activate”. From that moment on, every new match score and every onboarding quiz uses the new values; the old version stays in history.",
+        "5": "Run “Full recalculation” to replay the whole PlayTennis + Liga Tennisa match history with the active version — you first see how many players would change."
       },
       "result": {
         "1": "You can fine-tune rating dynamics gradually — e.g. make tournament finals weigh more without breaking friendly matches.",
-        "2": "If a change feels wrong, just clone the previous version, activate it, and you are back to the old behaviour in one click."
+        "2": "If a change feels wrong, just clone the previous version, activate it, and you are back to the old behaviour in one click.",
+        "3": "After a full recalculation players see their updated Elo and history (league matches tagged “Liga Tennisa”); starting ratings and manual adjustments are kept."
+      }
+    },
+    "recalc": {
+      "title": "Full rating recalculation",
+      "body": "Replays every PlayTennis match and every Liga Tennisa match of linked players in chronological order with the active engine version. It runs by itself after the 3-hourly league sync and on account link/unlink — run it manually after switching versions or editing old matches.",
+      "button": "Full recalculation",
+      "confirm_title": "Recalculate every player's rating?",
+      "confirm_body": "{events} matches will be replayed ({lt} of them from Liga Tennisa, linked players: {linked}). Elo will change for {players, plural, =0 {no players} one {# player} other {# players}}; their Elo history will be rebuilt. Starting ratings, manual adjustments and the league's own history are not touched. No notifications are sent.",
+      "confirm_apply": "Yes, recalculate",
+      "cancel": "Cancel",
+      "done": "Done: Elo changed for {players, plural, =0 {no players} one {# player} other {# players}}.",
+      "error": "Recalculation failed: {error}",
+      "runs_title": "Recent recalculations",
+      "runs_empty_title": "No recalculations yet",
+      "runs_empty_body": "The first one runs after the next Liga Tennisa sync — or start it yourself.",
+      "run_skipped": "nothing changed — skipped",
+      "run_summary": "players changed: {players} · league matches: {lt} · {ms} ms",
+      "dry_run": "preview",
+      "triggers": {
+        "lt_sync": "league sync",
+        "lt_link": "LT link",
+        "lt_unlink": "LT unlink",
+        "admin": "admin",
+        "manual": "manual"
       }
     },
     "editor": {
@@ -1309,7 +1335,8 @@
       },
       "result": {
         "1": "Starting Elo = your Liga Tennisa Elo (clamped to 800–2200 if outside).",
-        "2": "Your card gets a badge with the tier and a link back to your Liga Tennisa profile."
+        "2": "Your card gets a badge with the tier and a link back to your Liga Tennisa profile.",
+        "3": "Your Liga Tennisa matches (since 2025) count towards your PlayTennis rating together with our matches and show up in your Elo history tagged “Liga Tennisa”."
       }
     },
     "search": {
@@ -1342,6 +1369,7 @@
       "seed_hint": "Your starting PlayTennis.by Elo will be {elo} — exactly your Liga Tennisa value.",
       "seed_clamped_hint": "Your starting PlayTennis.by Elo will be {elo} (our scale is capped to 800–2200, so the value was nudged into range).",
       "seed_fallback_hint": "We couldn't find a numeric Elo on the profile — we'll use our default starting value {elo} and let matches refine it.",
+      "lt_matches_hint": "Once linked, your Liga Tennisa matches count towards our Elo — the rating is recalculated over the whole history.",
       "copy_label": "Fill in my empty profile fields",
       "copy_hint": "Name, avatar, date of birth, city, dominant hand, backhand and Instagram will be copied from Liga Tennisa. Fields you've already filled stay as-is.",
       "confirm": "Import and continue",
@@ -1372,11 +1400,11 @@
     "source_label": "Liga Tennisa",
     "card": {
       "title": "Liga Tennisa rating",
-      "subtitle": "Secondary rating from ligatennisa.com — shown on your card as a 'second opinion'. Doesn't influence our Elo; only refreshes when you press 'Refresh'."
+      "subtitle": "Rating from ligatennisa.com — shown on your card as a 'second opinion' and refreshed when you press 'Refresh'. The matches you play in the league count towards our Elo together with your PlayTennis matches."
     },
     "not_connected": {
       "title": "Not linked",
-      "body": "If you have a profile on ligatennisa.com, link it and show your tier + Elo next to your name.",
+      "body": "If you have a profile on ligatennisa.com, link it: your tier and Elo appear next to your name, and your league matches count towards our rating.",
       "cta": "Link profile"
     },
     "refresh": "Refresh",
@@ -1385,7 +1413,7 @@
     "refreshed_ago": "{min} min ago",
     "disconnect": "Unlink",
     "disconnecting": "Unlinking…",
-    "confirm_disconnect": "Unlink your Liga Tennisa profile? The badge will disappear from your card. Our Elo and match history won't change.",
+    "confirm_disconnect": "Unlink your Liga Tennisa profile? The badge will disappear from your card and league matches will stop counting: our Elo and its history will be recalculated from PlayTennis matches only.",
     "imported_at_label": "Linked",
     "last_refreshed_label": "Refreshed",
     "last_refresh_error_label": "Refresh error",
@@ -1629,8 +1657,10 @@
         "match": "Match",
         "onboarding": "Start (quiz)",
         "manual_adjustment": "Coach correction",
-        "seasonal_decay": "Seasonal decay"
-      }
+        "seasonal_decay": "Seasonal decay",
+        "external_import": "Start (Liga Tennisa)"
+      },
+      "source_lt": "Liga Tennisa"
     },
     "ext_history": {
       "title": "LT rating history",
@@ -1662,7 +1692,8 @@
       "no_change": "no Elo",
       "new_elo_label": "Elo",
       "tournament_generic": "Tournament",
-      "with_partner": "Partnered with {partner}"
+      "with_partner": "Partnered with {partner}",
+      "lt_badge": "Liga Tennisa"
     },
     "quiz_cta": {
       "eyebrow": "Action required",

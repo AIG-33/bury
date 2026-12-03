@@ -23,6 +23,9 @@ type Props = {
     reason_onboarding: string;
     reason_manual: string;
     reason_decay: string;
+    reason_import: string;
+    /** Tag of Elo changes produced by Liga Tennisa matches. */
+    source_lt: string;
   };
 };
 
@@ -40,6 +43,7 @@ export function EloChart({ history, locale, copy }: Props) {
     elo: p.new_elo,
     delta: p.delta,
     reason: p.reason,
+    source: p.source,
     label: new Date(p.created_at).toLocaleDateString(locale, {
       day: "2-digit",
       month: "short",
@@ -60,6 +64,7 @@ export function EloChart({ history, locale, copy }: Props) {
       onboarding: copy.reason_onboarding,
       manual_adjustment: copy.reason_manual,
       seasonal_decay: copy.reason_decay,
+      external_import: copy.reason_import,
     })[r];
 
   return (
@@ -104,6 +109,11 @@ export function EloChart({ history, locale, copy }: Props) {
                   </div>
                   <div className="mt-0.5 text-ink-500">
                     {reasonLabel(p.reason as EloPoint["reason"])}
+                    {p.source === "liga_tennisa" && (
+                      <span className="ml-1.5 rounded-full bg-ball-50 px-1.5 py-0.5 text-[10px] font-semibold text-ball-800 ring-1 ring-ball-200">
+                        {copy.source_lt}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
