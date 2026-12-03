@@ -34,6 +34,8 @@ export function GuestProposeLink({
           surface,
         });
       }}
+      // One login URL per player card is pure crawl noise (robots-blocked).
+      rel="nofollow"
       className={className}
     >
       <LogIn className="h-4 w-4" />
