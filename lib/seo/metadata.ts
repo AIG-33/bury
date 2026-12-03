@@ -37,7 +37,9 @@ export function buildLocaleAlternates(
   path: string,
   locale: string = DEFAULT_LOCALE,
 ): NonNullable<Metadata["alternates"]> {
-  const normalized = path.startsWith("/") ? path : `/${path}`;
+  // The locale root is `/ru`, not `/ru/` — the trailing-slash form 308s.
+  const withSlash = path.startsWith("/") ? path : `/${path}`;
+  const normalized = withSlash === "/" ? "" : withSlash;
   const canonicalLocale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const languages: Record<string, string> = {};
   for (const loc of LOCALES) {

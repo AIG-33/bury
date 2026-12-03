@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { isPlayerProfileIndexable } from "@/lib/seo/indexability";
 import { SITE_URL } from "@/lib/seo/site";
 import { loadPlayerClubs, loadPublicPlayerProfile } from "../actions";
 import { TIME_SLOTS, WEEKDAYS } from "@/lib/profile/schema";
@@ -94,6 +95,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/players/${id}`,
     title: name,
     description,
+    index: isPlayerProfileIndexable({
+      ...profile,
+      hasExternalRating: profile.external_rating != null,
+    }),
   });
 }
 

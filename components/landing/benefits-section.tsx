@@ -2,9 +2,8 @@
 
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { motion, useInView } from "framer-motion";
-import type { Route } from "next";
 import { ArrowUpRight, type LucideIcon, Search, Sparkles, Star, Trophy } from "lucide-react";
 
 // Display order — tournaments lead because tournament organisation is the
@@ -69,7 +68,7 @@ export function BenefitsSection(props: BenefitsSectionProps) {
                 transition={{ duration: 0.4, delay: 0.05 + i * 0.05, ease: "easeOut" }}
               >
                 <Link
-                  href={hrefById[id] as Route}
+                  href={hrefById[id]}
                   className="lift-on-hover group flex h-full flex-col gap-4 rounded-xl2 border border-[rgba(20,60,30,0.07)] bg-white p-5 shadow-card md:p-6"
                 >
                   <div className="flex items-start justify-between gap-3">

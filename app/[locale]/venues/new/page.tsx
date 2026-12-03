@@ -18,6 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: "/venues/new",
     title: t("create_title"),
     description: t("create_subtitle"),
+    index: false,
   });
 }
 

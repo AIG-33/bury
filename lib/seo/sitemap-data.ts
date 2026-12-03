@@ -1,4 +1,5 @@
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
+import { isPlayerProfileIndexable } from "./indexability";
 import { LOCALES, SITE_URL } from "./site";
 
 export type SitemapEntry = {
@@ -54,8 +55,15 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
   try {
     const supabase = createSupabaseAnonClient();
 
-    const [tournamentsRes, venuesRes, clubsRes, coachesRes, openMatchesRes, playersRes] =
-      await Promise.all([
+    const [
+      tournamentsRes,
+      venuesRes,
+      clubsRes,
+      coachesRes,
+      openMatchesRes,
+      playersRes,
+      externalRatingsRes,
+    ] = await Promise.all([
         supabase
           .from("tournaments")
           .select("id, updated_at")
@@ -69,12 +77,18 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
           .from("open_matches")
           .select("id, updated_at")
           .in("status", ["open", "filled"])
+          .gte("starts_at", now.toISOString())
           .limit(500),
         supabase
           .from("public_player_directory")
-          .select("id, last_match_at")
+          .select("id, last_match_at, rated_matches_count, rated_matches_count_doubles")
           .order("current_elo", { ascending: false })
           .limit(1000),
+        supabase
+          .from("external_ratings")
+          .select("player_id")
+          .eq("source", "liga_tennisa")
+          .limit(5000),
       ]);
 
     type DatedPath = { path: string; lastModified: Date };
@@ -96,7 +110,12 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
 
     type IdRow = { id: string; updated_at?: string | null };
     type SlugRow = { slug: string; updated_at?: string | null };
-    type PlayerRow = { id: string; last_match_at: string | null };
+    type PlayerRow = {
+      id: string;
+      last_match_at: string | null;
+      rated_matches_count: number | null;
+      rated_matches_count_doubles: number | null;
+    };
 
     const tournamentPaths = ((tournamentsRes.data ?? []) as IdRow[]).map((r) => ({
       path: `/tournaments/${r.id}`,
@@ -123,7 +142,14 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
       path: `/open-matches/${r.id}`,
       lastModified: toDate(r.updated_at),
     }));
-    const playerPaths = ((playersRes.data ?? []) as PlayerRow[]).map((r) => ({
+    const ratedExternally = new Set(
+      ((externalRatingsRes.data ?? []) as Array<{ player_id: string }>).map((r) => r.player_id),
+    );
+    const playerPaths = ((playersRes.data ?? []) as PlayerRow[])
+      .filter((r) =>
+        isPlayerProfileIndexable({ ...r, hasExternalRating: ratedExternally.has(r.id) }),
+      )
+      .map((r) => ({
       path: `/players/${r.id}`,
       lastModified: toDate(r.last_match_at),
     }));

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildLocaleAlternates } from "@/lib/seo/metadata";
 import Link from "next/link";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft } from "lucide-react";
@@ -28,13 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("title"),
     description: t("subtitle"),
-    alternates: {
-      canonical: `/${locale}/help/guide`,
-      languages: {
-        ru: "/ru/help/guide",
-        en: "/en/help/guide",
-      },
-    },
+    alternates: buildLocaleAlternates("/help/guide", locale),
   };
 }
 

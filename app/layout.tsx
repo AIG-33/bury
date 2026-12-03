@@ -84,14 +84,6 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  alternates: {
-    canonical: "/ru",
-    languages: {
-      ru: "/ru",
-      en: "/en",
-      "x-default": "/ru",
-    },
-  },
   verification: {
     ...(googleVerification ? { google: googleVerification } : {}),
     ...(yandexVerification ? { yandex: yandexVerification } : {}),

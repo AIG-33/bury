@@ -68,7 +68,7 @@ export async function TopNav() {
   // burger menu is the only place these destinations remain reachable.
   const botUrl = telegramBotUrl();
   const footerItems: MobileMenuItem[] = [
-    { group: "public", href: "/leaderboard", label: tFooter("links.leaderboard") },
+    { group: "public", href: "/players", label: tFooter("links.leaderboard") },
     { group: "public", href: "/support", label: tFooter("links.support") },
     { group: "public", href: "/privacy", label: tFooter("links.privacy") },
     ...(botUrl

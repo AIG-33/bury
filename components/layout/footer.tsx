@@ -82,7 +82,7 @@ export async function Footer({ authed }: Props) {
           <FooterColumn title={t("groups.browse")}>
             <FooterLink href="/venues">{t("links.venues")}</FooterLink>
             <FooterLink href="/players">{t("links.players")}</FooterLink>
-            <FooterLink href="/leaderboard">{t("links.leaderboard")}</FooterLink>
+            <FooterLink href="/players">{t("links.leaderboard")}</FooterLink>
           </FooterColumn>
 
           <FooterColumn title={t("groups.account")}>

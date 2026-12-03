@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { buildLocaleAlternates } from "@/lib/seo/metadata";
 import { Link } from "@/i18n/routing";
 import { ArrowLeft, Building2, CalendarClock, MapPin, Search, Trophy, Users } from "lucide-react";
 import { LevelBadge } from "@/components/rating/level-badge";
@@ -20,13 +21,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${t("title")} · ${detail.match.creator_name ?? "—"}`,
     description: t("subtitle"),
-    alternates: {
-      canonical: `/${locale}/open-matches/${id}`,
-      languages: {
-        ru: `/ru/open-matches/${id}`,
-        en: `/en/open-matches/${id}`,
-      },
-    },
+    alternates: buildLocaleAlternates(`/open-matches/${id}`, locale),
+    // A proposal whose start time has passed is a dead end for searchers.
+    ...(new Date(detail.match.starts_at).getTime() < Date.now()
+      ? { robots: { index: false, follow: true } }
+      : {}),
   };
 }
 

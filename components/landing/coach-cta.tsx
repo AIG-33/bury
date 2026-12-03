@@ -1,8 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
-import type { Route } from "next";
+import { Link } from "@/i18n/routing";
 import { ArrowRight, Users2 } from "lucide-react";
 
 type Props = {
@@ -34,10 +33,7 @@ export function CoachCta({ ctaHref }: Props) {
             </div>
 
             <div className="col-span-12 md:col-span-4 md:flex md:justify-end">
-              <Link
-                href={ctaHref as Route}
-                className="btn btn-lg btn-accent group w-full sm:w-auto"
-              >
+              <Link href={ctaHref} className="btn btn-lg btn-accent group w-full sm:w-auto">
                 <Users2 className="h-4 w-4" />
                 <span>{t("cta")}</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />

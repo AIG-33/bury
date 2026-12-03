@@ -101,40 +101,39 @@ export default async function LocaleLayout({ children, params }: Props) {
           client-side after ~3s once the page is interactive. */}
       {isNativeShellUA && <LaunchSplash slogan={tMobile("splash.slogan")} />}
       <Suspense fallback={null}>
-        <PostHogProvider>
-          <div className="flex min-h-screen flex-col">
-            <HideOnMobileApp>
-              <TopNav />
-            </HideOnMobileApp>
-            <main className="flex-1">{children}</main>
-            {!isNativeShellUA && (
-              <HideOnMobileApp>
-                <HideInNativeApp>
-                  <Footer authed={!!user} />
-                </HideInNativeApp>
-              </HideOnMobileApp>
-            )}
-            {/* Web bottom tab bar — browsers only. Inside the store shell it's
+        <PostHogProvider />
+      </Suspense>
+      <div className="flex min-h-screen flex-col">
+        <HideOnMobileApp>
+          <TopNav />
+        </HideOnMobileApp>
+        <main className="flex-1">{children}</main>
+        {!isNativeShellUA && (
+          <HideOnMobileApp>
+            <HideInNativeApp>
+              <Footer authed={!!user} />
+            </HideInNativeApp>
+          </HideOnMobileApp>
+        )}
+        {/* Web bottom tab bar — browsers only. Inside the store shell it's
                   replaced by the unified app bar (NativeTabBar below); same
                   UA-token + bridge detection combo as the footer. */}
-            {!isNativeShellUA && (
-              <HideOnMobileApp>
-                <HideInNativeApp>
-                  <BottomTabBar items={bottomTabs} />
-                </HideInNativeApp>
-              </HideOnMobileApp>
-            )}
-            <NativeTabBar
-              labels={getMobileTabLabels(tMobile)}
-              playLabels={getMobilePlayLabels(tMobile)}
-              authed={!!user}
-            />
-          </div>
+        {!isNativeShellUA && (
           <HideOnMobileApp>
-            <InstallAppPrompt labels={installPromptLabels} />
+            <HideInNativeApp>
+              <BottomTabBar items={bottomTabs} />
+            </HideInNativeApp>
           </HideOnMobileApp>
-        </PostHogProvider>
-      </Suspense>
+        )}
+        <NativeTabBar
+          labels={getMobileTabLabels(tMobile)}
+          playLabels={getMobilePlayLabels(tMobile)}
+          authed={!!user}
+        />
+      </div>
+      <HideOnMobileApp>
+        <InstallAppPrompt labels={installPromptLabels} />
+      </HideOnMobileApp>
     </NextIntlClientProvider>
   );
 }

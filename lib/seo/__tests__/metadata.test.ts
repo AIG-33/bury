@@ -10,6 +10,13 @@ describe("buildLocaleAlternates", () => {
     expect(alt.canonical).toBe("/ru/coaches");
   });
 
+  it("uses /ru (no trailing slash) for the locale root", () => {
+    const alt = buildLocaleAlternates("/", "ru");
+    expect(alt.canonical).toBe("/ru");
+    expect(alt.languages?.en).toBe("/en");
+    expect(alt.languages?.["x-default"]).toBe("/ru");
+  });
+
   it("canonical follows the active locale", () => {
     const alt = buildLocaleAlternates("/coaches", "en");
     expect(alt.canonical).toBe("/en/coaches");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildLocaleAlternates } from "@/lib/seo/metadata";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { PageHeader } from "@/components/layout/page-header";
@@ -18,10 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("meta_title"),
     description: t("meta_description"),
-    alternates: {
-      canonical: `/${locale}/privacy`,
-      languages: { ru: "/ru/privacy", en: "/en/privacy" },
-    },
+    alternates: buildLocaleAlternates("/privacy", locale),
   };
 }
 

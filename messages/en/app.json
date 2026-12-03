@@ -3354,6 +3354,8 @@
   },
   "coachesMap": {
     "title": "Coach map",
+    "meta_title": "Tennis coach map",
+    "meta_description": "Tennis coaches on a map: pick a coach near your home or court, check reviews and lesson prices on PlayTennis.",
     "subtitle": "{count, plural, =0 {No coaches on the map yet} one {# coach pinned} other {# coaches pinned}} — click a marker to see details.",
     "switch_to_list": "List view",
     "view_profile": "Open profile",

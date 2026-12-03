@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { Link } from "@/i18n/routing";
 import { Map as MapIcon, List } from "lucide-react";
 import { HelpPanel } from "@/components/help/help-panel";
@@ -10,6 +12,17 @@ import { loadCoachMapPins } from "../actions";
 import { CoachMap } from "@/components/map/coach-map";
 
 type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "coachesMap" });
+  return buildPageMetadata({
+    locale,
+    path: "/coaches/map",
+    title: t("meta_title"),
+    description: t("meta_description"),
+  });
+}
 
 export default async function CoachesMapPage({ params }: Props) {
   const { locale } = await params;
