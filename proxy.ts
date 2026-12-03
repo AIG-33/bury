@@ -44,10 +44,7 @@ function nativeAppRedirect(request: NextRequest): NextResponse | null {
  * bare-root case to 308 so Search Console consolidates ranking signals on
  * the canonical locale URL (and stops flagging www root as a soft redirect).
  */
-function upgradeRootLocaleRedirect(
-  request: NextRequest,
-  response: NextResponse,
-): NextResponse {
+function upgradeRootLocaleRedirect(request: NextRequest, response: NextResponse): NextResponse {
   if (response.status !== 307 && response.status !== 302) return response;
   if (request.nextUrl.pathname !== "/") return response;
   const location = response.headers.get("location");
@@ -58,6 +55,58 @@ function upgradeRootLocaleRedirect(
     upgraded.cookies.set(cookie.name, cookie.value);
   });
   return upgraded;
+}
+
+const TOURNAMENT_PATH = /^\/(ru|en)\/(m\/)?tournaments\/(lt\/)?([^/]+)\/?$/u;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const LT_ID = /^\d{1,10}$/u;
+
+/**
+ * Tournament pages (ours and Liga Tennisa, web and /m) decide 404 vs login
+ * here, before rendering: /m pages stream behind loading.tsx, so notFound()
+ * or redirect() thrown in the page would arrive with HTTP 200 already sent.
+ * RLS hides non-public tournaments from guests, hence the service-role probe.
+ *   - malformed id or no such tournament → render the 404 route (status 404)
+ *   - exists but not public, guest       → 307 to login, `next` keeps locale
+ *   - anything else (or probe failed)     → the page handles it
+ */
+async function tournamentGate(request: NextRequest, authed: boolean): Promise<NextResponse | null> {
+  const match = request.nextUrl.pathname.match(TOURNAMENT_PATH);
+  if (!match) return null;
+  const [, locale, , lt, id] = match;
+  if (!lt && id === "lt") return null;
+  const notFound = () =>
+    NextResponse.rewrite(new URL(`/${locale}/tournaments/not-found`, request.url));
+  if (!(lt ? LT_ID : UUID).test(id)) return notFound();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  const query = lt
+    ? `external_tournaments?select=id&source=eq.liga_tennisa&external_id=eq.${id}`
+    : `tournaments?select=privacy&id=eq.${id}`;
+  try {
+    const res = await fetch(`${url}/rest/v1/${query}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    if (!Array.isArray(rows)) return null;
+    if (rows.length === 0) return notFound();
+    const privacy = (rows[0] as { privacy?: unknown }).privacy;
+    if (!lt && privacy !== "public" && !authed) {
+      const login = new URL(`/${locale}/login`, request.url);
+      login.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+      return NextResponse.redirect(login);
+    }
+  } catch (error) {
+    console.warn("[proxy] tournament gate skipped", {
+      id,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return null;
 }
 
 export default async function proxy(request: NextRequest) {
@@ -84,7 +133,15 @@ export default async function proxy(request: NextRequest) {
   // IMPORTANT: do not remove. `getUser()` triggers the refresh-token flow
   // when the access token is close to expiry; the rotated cookies are then
   // flushed onto `response` via `setAll` above.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const gated = await tournamentGate(request, Boolean(user));
+  if (gated) {
+    response.cookies.getAll().forEach((cookie) => gated.cookies.set(cookie));
+    return gated;
+  }
 
   return response;
 }

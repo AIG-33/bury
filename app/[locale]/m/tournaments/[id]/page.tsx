@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import {
   ArrowLeft,
@@ -61,7 +61,14 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
     loadPublicTournamentDetail(id),
     loadTournamentViewerState(id),
   ]);
-  if (!detail) notFound();
+  if (!detail) {
+    // Missing ids are answered with a real 404 by proxy.ts (this page streams
+    // behind loading.tsx); a guest here is looking at a closed tournament.
+    if (!viewer.authenticated) {
+      redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/m/tournaments/${id}`)}`);
+    }
+    notFound();
+  }
 
   const { tournament, participants, matches, groups } = detail;
   const hasGroups = groups.length > 0;
@@ -703,7 +710,11 @@ function DrawList({
       }
     }
     if (orphans.length > 0) {
-      sections.push({ key: "g-x", title: t("tournament.round_label", { round: 1 }), list: orphans });
+      sections.push({
+        key: "g-x",
+        title: t("tournament.round_label", { round: 1 }),
+        list: orphans,
+      });
     }
     pushRoundSections(
       matches.filter((m) => m.stage === "playoff"),

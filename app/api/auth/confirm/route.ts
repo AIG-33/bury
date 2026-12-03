@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { routing } from "@/i18n/routing";
+import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
 
 // Email confirmation endpoint that accepts the OTP `token_hash` Supabase
 // sends in transactional emails (signup, magic link, recovery, email
@@ -26,9 +27,7 @@ export async function GET(request: NextRequest) {
     : routing.defaultLocale;
 
   if (!tokenHash || !type) {
-    return NextResponse.redirect(
-      `${origin}/${fallbackLocale}/login?error=missing_token`,
-    );
+    return NextResponse.redirect(`${origin}/${fallbackLocale}/login?error=missing_token`);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -65,9 +64,8 @@ export async function GET(request: NextRequest) {
   // Recovery flow always goes to /auth/update-password (or whatever
   // explicit `next` was passed). The user must set a new password while
   // the recovery session is fresh.
-  if (next && next !== "/") {
-    const target = next.startsWith("/") ? next : `/${next}`;
-    return NextResponse.redirect(`${origin}/${locale}${target}`);
+  if (next && stripNextLocale(next) !== "/") {
+    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
   }
 
   if (!profile?.onboarding_completed_at) {

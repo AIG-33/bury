@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { routing } from "@/i18n/routing";
+import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
 
 // PKCE / OAuth callback. Email-based flows (signup confirm, magic link,
 // password recovery) should use `/api/auth/confirm` (token_hash) so the
@@ -57,7 +58,7 @@ async function resolvePostAuthDestination(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(`${origin}/${fallbackLocale}${next === "/" ? "" : next}`);
+    return NextResponse.redirect(`${origin}${localizeNextPath(next, fallbackLocale)}`);
   }
 
   const { data: profile } = (await supabase
@@ -76,9 +77,8 @@ async function resolvePostAuthDestination(
 
   // Explicit "next" target wins. Common cases: `/auth/update-password`
   // for the recovery flow, `/invite/<token>` for the coach invitation.
-  if (next && next !== "/") {
-    const target = next.startsWith("/") ? next : `/${next}`;
-    return NextResponse.redirect(`${origin}/${locale}${target}`);
+  if (next && stripNextLocale(next) !== "/") {
+    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
   }
 
   if (!profile?.onboarding_completed_at) {

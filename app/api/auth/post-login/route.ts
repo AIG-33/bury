@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { routing } from "@/i18n/routing";
+import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
 
 // Post-login redirector — resolves where to send the user after a successful
 // sign-in (password or fresh session). Mirrors the logic in
@@ -47,8 +48,8 @@ export async function GET(request: NextRequest) {
   // Coach-invite links must survive the first-login onboarding gate: the
   // invite page auto-accepts for authenticated users and then forwards
   // not-yet-onboarded players to /onboarding itself.
-  if (next?.startsWith("/invite/")) {
-    return NextResponse.redirect(`${origin}/${locale}${next}`);
+  if (next && stripNextLocale(next).startsWith("/invite/")) {
+    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
   }
 
   // First login: force the onboarding chooser regardless of `next`. The
@@ -58,9 +59,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/${locale}/onboarding`);
   }
 
-  if (next && next !== "/") {
-    const target = next.startsWith("/") ? next : `/${next}`;
-    return NextResponse.redirect(`${origin}/${locale}${target}`);
+  if (next && stripNextLocale(next) !== "/") {
+    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
   }
 
   if (profile.is_coach) {

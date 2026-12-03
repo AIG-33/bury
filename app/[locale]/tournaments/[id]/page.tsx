@@ -76,11 +76,10 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
     loadTournamentViewerState(id),
   ]);
   if (!detail) {
-    // RLS hides non-public tournaments from anonymous visitors, so a shared
-    // registration link used to dead-end in a 404. Send guests through login
-    // and bounce them back here (post-login honours the locale-less `next`).
+    // RLS hides non-public tournaments from guests; proxy.ts already turned
+    // missing ids into a 404, so a guest here is looking at a closed one.
     if (!viewer.authenticated) {
-      redirect(`/${locale}/login?next=${encodeURIComponent(`/tournaments/${id}`)}`);
+      redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/tournaments/${id}`)}`);
     }
     notFound();
   }
@@ -882,9 +881,7 @@ function buildGoogleCalendarUrl(tournament: PublicTournamentRow, locale: string)
 // other formats by round.
 // =============================================================================
 
-type PublicMatches = NonNullable<
-  Awaited<ReturnType<typeof loadPublicTournamentDetail>>
->["matches"];
+type PublicMatches = NonNullable<Awaited<ReturnType<typeof loadPublicTournamentDetail>>>["matches"];
 
 type MatchSection = { key: string; marker: string; title: string; matches: PublicMatches };
 
