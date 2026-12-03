@@ -23,8 +23,10 @@ import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 // Sticky header «Матчи» + search + filter, group-by segment (По дате /
 // Турниры / Клубы), dark summary card (сыграно · баланс · винрейт · форма),
 // grouped match rows with W/L badges, score and ±ELO.
-// Scope «Все матчи» (?scope=all, default for guests) shows the public feed of
-// PlayTennis + Liga Tennisa matches instead (lib/matches/feed.ts).
+// Scope «Все матчи» is the default for everyone (no ?scope, so the bottom
+// tab's prefetched /m/matches is the same cache entry) and shows the public
+// feed of PlayTennis + Liga Tennisa matches (lib/matches/feed.ts). The
+// personal history above is reachable only via an explicit ?scope=mine.
 // =============================================================================
 
 type Props = {
@@ -40,7 +42,7 @@ function scopeSegment(t: (key: string) => string, scope: Scope) {
       items={[
         {
           label: t("matches.scope_all"),
-          href: "/m/matches?scope=all",
+          href: "/m/matches",
           active: scope === "all",
         },
         {
@@ -64,8 +66,7 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
     data: { user },
   } = await supabase.auth.getUser();
 
-  const scope: Scope =
-    rawSp.scope === "all" ? "all" : rawSp.scope === "mine" ? "mine" : user ? "mine" : "all";
+  const scope: Scope = rawSp.scope === "mine" ? "mine" : "all";
   if (scope === "all") {
     return <AllMatchesScreen locale={locale} sp={rawSp} authed={!!user} />;
   }
@@ -429,7 +430,7 @@ async function AllMatchesScreen({
     loadMatchFeedCities(),
     loadFeedPlayer(filters.player),
   ]);
-  const withScope = (qs: string) => `/m/matches?scope=all${qs ? `&${qs.slice(1)}` : ""}`;
+  const withScope = (qs: string) => `/m/matches${qs}`;
   const loadMoreHref = feed.hasMore
     ? withScope(feedQueryString(filters, { limit: filters.limit + FEED_PAGE_SIZE }))
     : null;
@@ -507,7 +508,7 @@ async function AllMatchesScreen({
               title={tf("empty.filtered_title")}
               body={tf("empty.filtered_body")}
               cta={tf("empty.filtered_cta")}
-              href="/m/matches?scope=all"
+              href="/m/matches"
             />
           ) : (
             <MEmptyState

@@ -131,7 +131,7 @@ export function RecordScore({ me, labels }: Props) {
         </p>
         <button
           type="button"
-          onClick={() => router.push("/m/matches" as never)}
+          onClick={() => router.push("/m/matches?scope=mine" as never)}
           className="mt-6 flex h-12 items-center justify-center rounded-[15px] bg-pt-primary px-8 font-display text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_rgba(28,122,70,0.32)] transition-opacity active:opacity-85"
         >
           {labels.to_matches}

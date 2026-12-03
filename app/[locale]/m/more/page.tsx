@@ -144,7 +144,7 @@ export default async function MobileMorePage({ params }: Props) {
   const profileGroup: MoreItem[] = user
     ? [
         { href: "/m/profile", label: t("more.my_profile"), icon: UserRound },
-        { href: "/m/matches", label: t("more.my_stats"), icon: TrendingUp },
+        { href: "/m/matches?scope=mine", label: t("more.my_stats"), icon: TrendingUp },
         { href: "/me/rating", label: t("more.my_rating"), icon: Activity },
       ]
     : [];
@@ -162,7 +162,7 @@ export default async function MobileMorePage({ params }: Props) {
           { href: "/m/game", label: t("more.open_matches"), icon: Swords },
         ]
       : []),
-    { href: "/m/matches?scope=all", label: t("more.all_matches"), icon: ListChecks },
+    { href: "/m/matches", label: t("more.all_matches"), icon: ListChecks },
   ];
 
   const competitionGroup: MoreItem[] = [

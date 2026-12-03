@@ -66,7 +66,7 @@ export function toMobilePath(path: string): string {
   if (/^\/tournaments\/[^/]+$/.test(path)) return `/m${path}`;
   if (path === "/tournaments") return "/m/tournaments";
   if (/^\/clubs\/[^/]+$/.test(path)) return `/m${path}`;
-  if (path === "/me/matches") return "/m/matches";
+  if (path === "/me/matches") return "/m/matches?scope=mine";
   if (path === "/me/rating") return "/m/rating";
   return path;
 }
