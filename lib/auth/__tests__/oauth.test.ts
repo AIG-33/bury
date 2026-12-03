@@ -29,9 +29,7 @@ describe("extractIdToken", () => {
 
 describe("classifyOAuthError", () => {
   it("detects user cancellation across platforms", () => {
-    expect(classifyOAuthError(new Error("The user canceled the sign-in flow."))).toBe(
-      "cancelled",
-    );
+    expect(classifyOAuthError(new Error("The user canceled the sign-in flow."))).toBe("cancelled");
     expect(classifyOAuthError("USER_CANCELLED")).toBe("cancelled");
     expect(classifyOAuthError({ code: "1001" })).toBe("cancelled");
     expect(classifyOAuthError({ message: "Sign in dismissed" })).toBe("cancelled");
@@ -42,9 +40,9 @@ describe("classifyOAuthError", () => {
       "unavailable",
     );
     expect(classifyOAuthError("Google is not available on this device")).toBe("unavailable");
-    expect(
-      classifyOAuthError(new Error("[28444] Developer console is not set up correctly")),
-    ).toBe("unavailable");
+    expect(classifyOAuthError(new Error("[28444] Developer console is not set up correctly"))).toBe(
+      "unavailable",
+    );
   });
 
   it("falls back to sign_in_failed for unknown/empty errors", () => {
