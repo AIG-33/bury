@@ -185,6 +185,8 @@ export async function fetchLtTournaments(): Promise<LtTournamentFeedItem[]> {
 export type LtTournamentSyncResult = {
   fetched: number;
   upserted: number;
+  /** Tournaments seen for the first time. */
+  added: number;
   open: number;
   closed_missing: number;
 };
@@ -198,6 +200,21 @@ export async function syncLigaTennisaTournaments(
     .map(mapLtTournament)
     .filter((r): r is ExternalTournamentUpsert => r !== null)
     .map((r) => ({ ...r, synced_at: syncedAt }));
+
+  let added = 0;
+  if (rows.length > 0) {
+    const { data: existing, error: readError } = (await service
+      .from("external_tournaments")
+      .select("external_id")
+      .eq("source", LT_SOURCE)
+      .in(
+        "external_id",
+        rows.map((r) => r.external_id),
+      )) as { data: Array<{ external_id: string }> | null; error: { message: string } | null };
+    if (readError) throw new Error(`external_tournaments read failed: ${readError.message}`);
+    const known = new Set((existing ?? []).map((r) => r.external_id));
+    added = rows.filter((r) => !known.has(r.external_id)).length;
+  }
 
   if (rows.length > 0) {
     const { error } = await service
@@ -227,6 +244,7 @@ export async function syncLigaTennisaTournaments(
   return {
     fetched: items.length,
     upserted: rows.length,
+    added,
     open: rows.filter((r) => r.registration_status === "open").length,
     closed_missing: closed?.length ?? 0,
   };

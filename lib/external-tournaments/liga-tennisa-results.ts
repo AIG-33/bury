@@ -45,6 +45,10 @@ import {
 /** First season mirrored with full results. */
 export const LT_RESULTS_SINCE = "2026-01-01";
 export const LT_API_PLAYED = `${LT_BASE_URL}/api/tournaments/playedTournaments`;
+/** Finished tournaments re-read for late score fixes during this many days… */
+export const LT_RECENT_DAYS = 7;
+/** …on every 3-hourly cron run (anything below the cron interval). */
+export const LT_REFRESH_AFTER_HOURS = 2;
 
 const LT_TYPE_DOUBLES = 201;
 const UNKNOWN_PLAYER_PREFIX = "LT #";
@@ -70,6 +74,8 @@ export type LtTournamentPage = {
   props: LtTournamentPageProps;
   matches: LtMatch[];
   players: LtRegisteredPlayer[];
+  /** Every upstream match passed validation — only then may missing ids be deleted. */
+  complete: boolean;
 };
 
 /** Validate `{ pageProps }` of the tournament data route; null for a 404-style payload. */
@@ -87,7 +93,12 @@ export function parseLtTournamentPage(json: unknown): LtTournamentPage | null {
     const p = LtRegisteredPlayer.safeParse(raw);
     if (p.success) players.push(p.data);
   }
-  return { props: parsed.data, matches, players };
+  return {
+    props: parsed.data,
+    matches,
+    players,
+    complete: matches.length === parsed.data.tournamentMatches.length,
+  };
 }
 
 export type LtRoundContext = {
@@ -216,6 +227,8 @@ export type LtTournamentResults = {
   tournament: ExternalTournamentResultsUpsert;
   players: ExternalPlayerUpsert[];
   matches: ExternalMatchDraft[];
+  /** Upstream page parsed without dropping rows — required before deleting stored matches. */
+  complete: boolean;
 };
 
 /**
@@ -315,7 +328,93 @@ export function mapLtTournamentResults(
     },
     players,
     matches,
+    complete: page.complete,
   };
+}
+
+export type ExternalMatchRowUpsert = {
+  source: typeof LT_SOURCE;
+  external_id: string;
+  external_tournament_id: string;
+  round: string;
+  stage_index: number | null;
+  position: number | null;
+  played_at: string | null;
+  side1_player1_id: string | null;
+  side1_player2_id: string | null;
+  side2_player1_id: string | null;
+  side2_player2_id: string | null;
+  score_text: string | null;
+  score: ExternalMatchScoreT | null;
+  winner_side: 1 | 2 | null;
+};
+
+export type StoredExternalMatch = Omit<ExternalMatchRowUpsert, "source" | "external_tournament_id">;
+
+export type ExternalMatchDiff = {
+  added: ExternalMatchRowUpsert[];
+  updated: ExternalMatchRowUpsert[];
+  unchanged: number;
+  /** external_id of stored matches to delete. */
+  removed: string[];
+};
+
+function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(",")}]`;
+  if (v && typeof v === "object") {
+    const entries = Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    return `{${entries.map(([k, val]) => `${JSON.stringify(k)}:${canonicalJson(val)}`).join(",")}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+function sameInstant(a: string | null, b: string | null): boolean {
+  if (a == null || b == null) return a === b;
+  return Date.parse(a) === Date.parse(b);
+}
+
+function sameMatch(stored: StoredExternalMatch, next: ExternalMatchRowUpsert): boolean {
+  return (
+    stored.round === next.round &&
+    stored.stage_index === next.stage_index &&
+    stored.position === next.position &&
+    sameInstant(stored.played_at, next.played_at) &&
+    stored.side1_player1_id === next.side1_player1_id &&
+    stored.side1_player2_id === next.side1_player2_id &&
+    stored.side2_player1_id === next.side2_player1_id &&
+    stored.side2_player2_id === next.side2_player2_id &&
+    stored.score_text === next.score_text &&
+    stored.winner_side === next.winner_side &&
+    canonicalJson(stored.score) === canonicalJson(next.score)
+  );
+}
+
+/**
+ * Stored vs freshly mapped matches of one tournament, keyed by the upstream
+ * match id. Removals are only reported when `allowRemoval` (the page parsed
+ * completely) and never wipe a tournament from an empty page — an upstream
+ * glitch must not erase a draw we already mirror.
+ */
+export function diffExternalMatches(
+  stored: StoredExternalMatch[],
+  next: ExternalMatchRowUpsert[],
+  opts: { allowRemoval: boolean },
+): ExternalMatchDiff {
+  const byId = new Map(stored.map((m) => [m.external_id, m] as const));
+  const nextIds = new Set(next.map((m) => m.external_id));
+  const diff: ExternalMatchDiff = { added: [], updated: [], unchanged: 0, removed: [] };
+  for (const row of next) {
+    const prev = byId.get(row.external_id);
+    if (!prev) diff.added.push(row);
+    else if (sameMatch(prev, row)) diff.unchanged += 1;
+    else diff.updated.push(row);
+  }
+  if (opts.allowRemoval && next.length > 0) {
+    diff.removed = stored.map((m) => m.external_id).filter((id) => !nextIds.has(id));
+  }
+  return diff;
 }
 
 // ---------------------------------------------------------------------------
@@ -379,11 +478,22 @@ export async function fetchLtTournamentPage(
 
 type DbError = { message: string } | null;
 
+const STORED_MATCH_COLUMNS =
+  "external_id, round, stage_index, position, played_at, side1_player1_id, side1_player2_id, side2_player1_id, side2_player2_id, score_text, score, winner_side";
+
+export type LtTournamentUpsertStats = {
+  matches: number;
+  added: number;
+  updated: number;
+  removed: number;
+  players: number;
+};
+
 /** Idempotent upsert of one tournament with its players and matches. */
 export async function upsertLtTournamentResults(
   service: SupabaseClient,
   results: LtTournamentResults,
-): Promise<{ matches: number; players: number }> {
+): Promise<LtTournamentUpsertStats> {
   const now = new Date().toISOString();
   const { data: tRow, error: tErr } = (await service
     .from("external_tournaments")
@@ -416,7 +526,7 @@ export async function upsertLtTournamentResults(
     const ext = ids[i];
     return ext ? (playerIds.get(ext) ?? null) : null;
   };
-  const rows = results.matches.map((m) => ({
+  const rows: ExternalMatchRowUpsert[] = results.matches.map((m) => ({
     source: LT_SOURCE,
     external_id: m.external_id,
     external_tournament_id: tRow.id,
@@ -432,22 +542,41 @@ export async function upsertLtTournamentResults(
     score: m.score,
     winner_side: m.winner_side,
   }));
-  if (rows.length > 0) {
+  const { data: stored, error: readErr } = (await service
+    .from("external_matches")
+    .select(STORED_MATCH_COLUMNS)
+    .eq("external_tournament_id", tRow.id)) as {
+    data: StoredExternalMatch[] | null;
+    error: DbError;
+  };
+  if (readErr) throw new Error(`external_matches read failed: ${readErr.message}`);
+
+  const diff = diffExternalMatches(stored ?? [], rows, { allowRemoval: results.complete });
+  const changed = [...diff.added, ...diff.updated];
+  if (changed.length > 0) {
     const { error } = (await service
       .from("external_matches")
-      .upsert(rows as never, { onConflict: "source,external_id" })) as { error: DbError };
+      .upsert(changed as never, { onConflict: "source,external_id" })) as { error: DbError };
     if (error) throw new Error(`external_matches upsert failed: ${error.message}`);
   }
 
   // Redraws on the league side drop match ids — mirror that.
-  let stale = service.from("external_matches").delete().eq("external_tournament_id", tRow.id);
-  if (rows.length > 0) {
-    stale = stale.not("external_id", "in", `(${rows.map((r) => `"${r.external_id}"`).join(",")})`);
+  if (diff.removed.length > 0) {
+    const { error: staleErr } = (await service
+      .from("external_matches")
+      .delete()
+      .eq("external_tournament_id", tRow.id)
+      .in("external_id", diff.removed)) as { error: DbError };
+    if (staleErr) throw new Error(`external_matches cleanup failed: ${staleErr.message}`);
   }
-  const { error: staleErr } = (await stale) as { error: DbError };
-  if (staleErr) throw new Error(`external_matches cleanup failed: ${staleErr.message}`);
 
-  return { matches: rows.length, players: results.players.length };
+  return {
+    matches: rows.length,
+    added: diff.added.length,
+    updated: diff.updated.length,
+    removed: diff.removed.length,
+    players: results.players.length,
+  };
 }
 
 export type LtResultsSyncOptions = {
@@ -469,7 +598,12 @@ export type LtResultsSyncResult = {
   synced: number;
   failed: number;
   matches: number;
+  matches_added: number;
+  matches_updated: number;
+  matches_removed: number;
   players: number;
+  /** Non-fatal problems (archive unavailable, per-tournament failures). */
+  errors: string[];
 };
 
 type KnownRow = {
@@ -525,13 +659,22 @@ export async function syncLigaTennisaResults(
   const since = options.since ?? LT_RESULTS_SINCE;
   const maxPages = options.maxPages ?? 2;
   const maxDetails = options.maxDetails ?? 40;
-  const concurrency = options.concurrency ?? 4;
+  const concurrency = options.concurrency ?? 3;
 
+  // Without the archive the in-progress tournaments can still be refreshed.
   const archive: LtPlayedTournament[] = [];
-  for (let page = 1; page <= maxPages; page += 1) {
-    const rows = await fetchLtPlayedPage(page);
-    if (rows.length === 0) break;
-    archive.push(...rows);
+  let archiveError: string | null = null;
+  try {
+    for (let page = 1; page <= maxPages; page += 1) {
+      const rows = await fetchLtPlayedPage(page);
+      if (rows.length === 0) break;
+      archive.push(...rows);
+    }
+  } catch (err) {
+    archiveError = `archive: ${err instanceof Error ? err.message : "unknown_error"}`;
+    console.error("[external-tournaments] liga_tennisa archive fetch failed", {
+      message: archiveError,
+    });
   }
   const winnerById = new Map(archive.map((r) => [String(r.id), r.winnerName] as const));
 
@@ -546,8 +689,8 @@ export async function syncLigaTennisaResults(
     since,
     today: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Minsk" }).format(new Date()),
     now: Date.now(),
-    recentDays: options.recentDays ?? 14,
-    refreshAfterHours: options.refreshAfterHours ?? 20,
+    recentDays: options.recentDays ?? LT_RECENT_DAYS,
+    refreshAfterHours: options.refreshAfterHours ?? LT_REFRESH_AFTER_HOURS,
   }).slice(0, maxDetails);
 
   const result: LtResultsSyncResult = {
@@ -556,7 +699,11 @@ export async function syncLigaTennisaResults(
     synced: 0,
     failed: 0,
     matches: 0,
+    matches_added: 0,
+    matches_updated: 0,
+    matches_removed: 0,
     players: 0,
+    errors: archiveError ? [archiveError] : [],
   };
   if (candidates.length === 0) return result;
 
@@ -581,17 +728,23 @@ export async function syncLigaTennisaResults(
           : null;
         if (!mapped) {
           result.failed += 1;
+          result.errors.push(`${id}: page_unavailable`);
           continue;
         }
         const stats = await upsertLtTournamentResults(service, mapped);
         result.synced += 1;
         result.matches += stats.matches;
+        result.matches_added += stats.added;
+        result.matches_updated += stats.updated;
+        result.matches_removed += stats.removed;
         result.players += stats.players;
       } catch (err) {
+        const message = err instanceof Error ? err.message : "unknown_error";
         result.failed += 1;
+        result.errors.push(`${id}: ${message}`);
         console.error("[external-tournaments] liga_tennisa results sync failed", {
           external_id: id,
-          message: err instanceof Error ? err.message : "unknown_error",
+          message,
         });
       }
     }

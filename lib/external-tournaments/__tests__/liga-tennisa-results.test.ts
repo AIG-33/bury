@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import pages from "./fixtures/liga-tennisa-tournament-pages.json";
 import played from "./fixtures/liga-tennisa-played.json";
 import {
+  LT_RECENT_DAYS,
+  LT_REFRESH_AFTER_HOURS,
+  diffExternalMatches,
   ltRoundOf,
   ltWinnerSide,
   mapLtTournamentResults,
@@ -9,7 +12,9 @@ import {
   parseLtScore,
   parseLtTournamentPage,
   pickLtResultCandidates,
+  type ExternalMatchRowUpsert,
   type LtTournamentPage,
+  type StoredExternalMatch,
 } from "../liga-tennisa-results";
 
 const page = (id: keyof typeof pages): LtTournamentPage => {
@@ -39,7 +44,111 @@ describe("parseLtTournamentPage", () => {
   it("skips malformed matches but keeps the rest", () => {
     const raw = structuredClone(pages["1831"]);
     raw.pageProps.tournamentMatches.push({ id: "x" } as never);
-    expect(parseLtTournamentPage(raw)?.matches).toHaveLength(23);
+    const parsed = parseLtTournamentPage(raw);
+    expect(parsed?.matches).toHaveLength(23);
+    expect(parsed?.complete).toBe(false);
+    expect(page("1831").complete).toBe(true);
+  });
+});
+
+describe("mapLtTournamentResults — scheduled matches", () => {
+  it("keeps an unplayed match with both players, its slot time and no score", () => {
+    const raw = structuredClone(pages["1831"]);
+    const target = raw.pageProps.tournamentMatches.find(
+      (m: { player1_id: unknown; player2_id: unknown }) => m.player1_id && m.player2_id,
+    ) as { id: number; score: unknown; winner_id: unknown; time: unknown };
+    target.score = null;
+    target.winner_id = null;
+    target.time = "2026-12-03T18:00:00.000Z";
+    const parsed = parseLtTournamentPage(raw);
+    const mapped = parsed ? mapLtTournamentResults(parsed) : null;
+    const m = mapped?.matches.find((x) => x.external_id === String(target.id));
+    expect(m).toMatchObject({
+      played_at: "2026-12-03T18:00:00.000Z",
+      score_text: null,
+      score: null,
+      winner_side: null,
+    });
+    expect(mapped?.complete).toBe(true);
+  });
+});
+
+describe("diffExternalMatches", () => {
+  const row = (
+    id: string,
+    patch: Partial<ExternalMatchRowUpsert> = {},
+  ): ExternalMatchRowUpsert => ({
+    source: "liga_tennisa",
+    external_id: id,
+    external_tournament_id: "00000000-0000-4000-8000-000000000001",
+    round: "semifinal",
+    stage_index: 3,
+    position: 0,
+    played_at: "2026-12-03T18:00:00.000Z",
+    side1_player1_id: "00000000-0000-4000-8000-0000000000a1",
+    side1_player2_id: null,
+    side2_player1_id: "00000000-0000-4000-8000-0000000000b1",
+    side2_player2_id: null,
+    score_text: null,
+    score: null,
+    winner_side: null,
+    ...patch,
+  });
+  const stored = (r: ExternalMatchRowUpsert): StoredExternalMatch => {
+    const copy: Partial<ExternalMatchRowUpsert> = { ...r };
+    delete copy.source;
+    delete copy.external_tournament_id;
+    return copy as StoredExternalMatch;
+  };
+
+  it("is a no-op for an identical draw (DB timestamp format and jsonb key order ignored)", () => {
+    const next = [
+      row("1", { score: { sets: [{ p1: 6, p2: 4 }], walkover: false, retired: false } }),
+    ];
+    const prev = [
+      {
+        ...stored(next[0]!),
+        played_at: "2026-12-03 18:00:00+00",
+        score: { retired: false, walkover: false, sets: [{ p2: 4, p1: 6 }] },
+      },
+    ];
+    expect(diffExternalMatches(prev, next, { allowRemoval: true })).toEqual({
+      added: [],
+      updated: [],
+      unchanged: 1,
+      removed: [],
+    });
+  });
+
+  it("adds new matches, updates rescheduled / scored ones, removes dropped ids", () => {
+    const prev = [stored(row("1")), stored(row("2")), stored(row("3"))];
+    const next = [
+      row("1", { played_at: "2026-12-04T09:00:00.000Z" }),
+      row("2", {
+        score_text: "6-4 6-3",
+        score: {
+          sets: [
+            { p1: 6, p2: 4 },
+            { p1: 6, p2: 3 },
+          ],
+          walkover: false,
+          retired: false,
+        },
+        winner_side: 1,
+      }),
+      row("4"),
+    ];
+    const diff = diffExternalMatches(prev, next, { allowRemoval: true });
+    expect(diff.added.map((r) => r.external_id)).toEqual(["4"]);
+    expect(diff.updated.map((r) => r.external_id)).toEqual(["1", "2"]);
+    expect(diff.removed).toEqual(["3"]);
+    expect(diff.unchanged).toBe(0);
+  });
+
+  it("never removes on a partial page or an empty draw", () => {
+    const prev = [stored(row("1")), stored(row("2"))];
+    expect(diffExternalMatches(prev, [row("1")], { allowRemoval: false }).removed).toEqual([]);
+    expect(diffExternalMatches(prev, [], { allowRemoval: true }).removed).toEqual([]);
   });
 });
 
@@ -263,5 +372,34 @@ describe("pickLtResultCandidates", () => {
       opts,
     );
     expect(old).not.toContain("2161");
+  });
+
+  it("with the cron defaults re-reads every tournament finished within 7 days on each run", () => {
+    const cron = { ...opts, recentDays: LT_RECENT_DAYS, refreshAfterHours: LT_REFRESH_AFTER_HOURS };
+    const lastRun = "2026-12-01T07:00:00Z";
+    const row = (endsOn: string) => ({
+      external_id: "2161",
+      status: "finished",
+      ends_on: endsOn,
+      results_synced_at: lastRun,
+    });
+    expect(pickLtResultCandidates(archive, [row("2026-11-26")], cron)).toContain("2161");
+    expect(pickLtResultCandidates(archive, [row("2026-11-20")], cron)).not.toContain("2161");
+  });
+
+  it("re-reads a tournament that left the live feed until it is stored as finished", () => {
+    const ids = pickLtResultCandidates(
+      archive,
+      [
+        {
+          external_id: "2161",
+          status: "in_progress",
+          ends_on: "2026-01-10",
+          results_synced_at: "2026-12-01T09:00:00Z",
+        },
+      ],
+      opts,
+    );
+    expect(ids).toEqual(expect.arrayContaining(["2161"]));
   });
 });

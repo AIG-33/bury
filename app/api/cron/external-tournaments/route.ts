@@ -1,10 +1,12 @@
 /**
  * Cron worker — mirrors partner-league tournaments (Liga Tennisa) into
- * `external_tournaments`, then refreshes draws and scores
- * (`external_matches`): every in-progress tournament on each run, recently
- * finished ones at most once a day, older ones only until first synced.
+ * `external_tournaments`, then refreshes draws, schedule and scores
+ * (`external_matches`): every in-progress tournament and every tournament
+ * finished within the last 7 days on each run, older ones only until first
+ * synced. Each run is journaled in `external_sync_runs`.
  *
- * Triggered by Vercel Cron (vercel.json) every 3 hours.
+ * Triggered by Vercel Cron (vercel.json, `15 *\/3 * * *`) every 3 hours.
+ * Pages read the feed dynamically (no ISR), so new rows show up at once.
  *
  * Auth: Vercel sends `Authorization: Bearer ${CRON_SECRET}`.
  *       For manual triggering, pass `?secret=<CRON_SECRET>`.
@@ -12,12 +14,11 @@
 
 import { NextResponse } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import { syncLigaTennisaTournaments } from "@/lib/external-tournaments/liga-tennisa";
-import { syncLigaTennisaResults } from "@/lib/external-tournaments/liga-tennisa-results";
+import { runLigaTennisaSync } from "@/lib/external-tournaments/sync-run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 function isAuthorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -37,9 +38,11 @@ export async function GET(req: Request) {
 
   const service = createSupabaseServiceClient();
   try {
-    const result = await syncLigaTennisaTournaments(service);
-    const results = await syncLigaTennisaResults(service);
-    return NextResponse.json({ ok: true, liga_tennisa: result, liga_tennisa_results: results });
+    const run = await runLigaTennisaSync(service);
+    return NextResponse.json(
+      { ok: run.ok, liga_tennisa: run.stats, duration_ms: run.duration_ms },
+      { status: run.ok ? 200 : 502 },
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "unknown_error";
     console.error("[cron/external-tournaments] liga_tennisa sync failed", { message });

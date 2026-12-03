@@ -111,6 +111,30 @@ export const ExternalMatchScore = z.object({
 });
 export type ExternalMatchScore = z.infer<typeof ExternalMatchScore>;
 
+const count = z.number().int().min(0);
+
+/** `external_sync_runs.stats` jsonb — counters of one cron run. */
+export const ExternalSyncStats = z.object({
+  tournaments: z
+    .object({ fetched: count, upserted: count, added: count, open: count, closed_missing: count })
+    .nullable(),
+  results: z
+    .object({
+      archive_rows: count,
+      candidates: count,
+      synced: count,
+      failed: count,
+      matches: count,
+      matches_added: count,
+      matches_updated: count,
+      matches_removed: count,
+      players: count,
+    })
+    .nullable(),
+  errors: z.array(z.string().max(500)).max(20),
+});
+export type ExternalSyncStats = z.infer<typeof ExternalSyncStats>;
+
 export const ExternalTournamentStatus = z.enum(["registration", "in_progress", "finished"]);
 export type ExternalTournamentStatus = z.infer<typeof ExternalTournamentStatus>;
 
