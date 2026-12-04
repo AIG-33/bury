@@ -293,6 +293,8 @@ export type FeedPlayer = {
   avatarUrl: string | null;
   /** Public ligatennisa.com profile. */
   externalUrl: string | null;
+  /** Our Elo change in this match (PlayTennis matches only), see lib/matches/elo-delta.ts. */
+  eloDelta: number | null;
 };
 
 export type FeedMatch = {
@@ -325,7 +327,7 @@ function player(
 ): FeedPlayer | null {
   if (!id && !name) return null;
   const externalUrl = url && /^https:\/\//u.test(url) ? url : null;
-  return { name, ourId: id, avatarUrl: avatar, externalUrl };
+  return { name, ourId: id, avatarUrl: avatar, externalUrl, eloDelta: null };
 }
 
 export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
@@ -454,6 +456,7 @@ const FeedPlayerSchema = z.object({
   ourId: z.string().nullable(),
   avatarUrl: z.string().nullable(),
   externalUrl: z.string().nullable(),
+  eloDelta: z.number().int().nullable(),
 });
 
 /** Wire shape of FeedMatch (client-side validation of /api/matches/feed). */

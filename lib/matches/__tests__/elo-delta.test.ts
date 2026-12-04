@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  eloDeltaMap,
+  eloDeltaMatchIds,
+  formatEloDelta,
+  lookupEloDelta,
+  ratedOutcomeMatchIds,
+  withEloDeltas,
+} from "@/lib/matches/elo-delta";
+import type { FeedMatch, FeedPlayer } from "@/lib/matches/feed";
+
+const p = (ourId: string | null, name = "X"): FeedPlayer => ({
+  name,
+  ourId,
+  avatarUrl: null,
+  externalUrl: null,
+  eloDelta: null,
+});
+
+const match = (over: Partial<FeedMatch>): FeedMatch => ({
+  id: "m1",
+  source: "playtennis",
+  status: "played",
+  eventAt: null,
+  sortAt: null,
+  timeTbd: false,
+  isDoubles: false,
+  sets: [],
+  scoreNote: null,
+  winnerSide: 1,
+  walkover: false,
+  retired: false,
+  dsq: false,
+  sides: [[p("a")], [p("b")]],
+  tournament: null,
+  roundCode: null,
+  city: null,
+  ...over,
+});
+
+describe("formatEloDelta", () => {
+  it("signs with a real minus and wraps in brackets", () => {
+    expect(formatEloDelta(12)).toEqual({ text: "(+12)", tone: "up", signed: "+12" });
+    expect(formatEloDelta(-7)).toEqual({ text: "(\u22127)", tone: "down", signed: "\u22127" });
+    expect(formatEloDelta(3.6)?.signed).toBe("+4");
+  });
+
+  it("shows nothing for zero, null or garbage", () => {
+    expect(formatEloDelta(0)).toBeNull();
+    expect(formatEloDelta(-0.4)).toBeNull();
+    expect(formatEloDelta(null)).toBeNull();
+    expect(formatEloDelta(undefined)).toBeNull();
+    expect(formatEloDelta(Number.NaN)).toBeNull();
+  });
+});
+
+describe("eloDeltaMap / lookupEloDelta", () => {
+  it("keys by match and player, skipping empty rows", () => {
+    const map = eloDeltaMap([
+      { match_id: "m1", player_id: "a", delta: 14 },
+      { match_id: "m1", player_id: "b", delta: -14 },
+      { match_id: "m2", player_id: "a", delta: 0 },
+      { match_id: null, player_id: "a", delta: 9 },
+      { match_id: "m3", player_id: "a", delta: null },
+    ]);
+    expect(map.size).toBe(2);
+    expect(lookupEloDelta(map, "m1", "b")).toBe(-14);
+    expect(lookupEloDelta(map, "m2", "a")).toBeNull();
+    expect(lookupEloDelta(map, "m1", null)).toBeNull();
+  });
+});
+
+describe("feed matches", () => {
+  const map = eloDeltaMap([
+    { match_id: "m1", player_id: "a", delta: 10 },
+    { match_id: "m1", player_id: "b", delta: -10 },
+    { match_id: "wo", player_id: "a", delta: 5 },
+    { match_id: "lt", player_id: "a", delta: 5 },
+  ]);
+
+  it("only played PlayTennis matches without walkover are eligible", () => {
+    const list = [
+      match({}),
+      match({ id: "wo", walkover: true }),
+      match({ id: "up", status: "upcoming" }),
+      match({ id: "lt", source: "liga_tennisa" }),
+    ];
+    expect(eloDeltaMatchIds(list)).toEqual(["m1"]);
+    const out = withEloDeltas(list, map);
+    expect(out[0].sides.map((s) => s[0].eloDelta)).toEqual([10, -10]);
+    expect(out[1].sides[0][0].eloDelta).toBeNull();
+    expect(out[3].sides[0][0].eloDelta).toBeNull();
+  });
+
+  it("fills each doubles partner separately", () => {
+    const doubles = match({
+      isDoubles: true,
+      sides: [
+        [p("a"), p("c")],
+        [p("b"), p(null)],
+      ],
+    });
+    const out = withEloDeltas([doubles], map)[0];
+    expect(out.sides[0].map((x) => x.eloDelta)).toEqual([10, null]);
+    expect(out.sides[1].map((x) => x.eloDelta)).toEqual([-10, null]);
+  });
+});
+
+describe("ratedOutcomeMatchIds", () => {
+  it("keeps completed and retired matches only", () => {
+    expect(
+      ratedOutcomeMatchIds([
+        { id: "a", outcome: "completed" },
+        { id: "b", outcome: "retired_p1" },
+        { id: "c", outcome: "walkover_p2" },
+        { id: "d", outcome: "scheduled" },
+        { id: "e", outcome: null },
+      ]),
+    ).toEqual(["a", "b"]);
+  });
+});

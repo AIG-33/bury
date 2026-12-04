@@ -5736,7 +5736,9 @@
       "lt_profile": "{name} — профиль на ligatennisa.com",
       "our_profile": "{name} — профиль на PlayTennis",
       "tbd": "Соперник уточняется",
-      "time_tbd": "Время уточняется"
+      "time_tbd": "Время уточняется",
+      "elo_delta_aria": "Эло {delta}",
+      "elo_delta_hint": "Изменение рейтинга PlayTennis за этот матч"
     },
     "load_more": "Показать ещё",
     "shown": "Показано {shown, number} из {total, number}",

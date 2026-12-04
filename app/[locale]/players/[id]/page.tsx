@@ -4,6 +4,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { ArrowLeft, Award, CalendarClock, Clock, Hand, MapPin, Trophy, Users } from "lucide-react";
 import { HelpPanel } from "@/components/help/help-panel";
+import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 import { EmptyState } from "@/components/help/empty-state";
 import { LevelBadge } from "@/components/rating/level-badge";
 import { RatingDisplay } from "@/components/rating/rating-display";
@@ -107,6 +108,11 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
   setRequestLocale(locale);
 
   const t = await getTranslations("playersPublic");
+  const tFeed = await getTranslations("matchFeed");
+  const eloDeltaLabels = {
+    aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
+    hint: tFeed("card.elo_delta_hint"),
+  };
   const [profile, playerClubs, supabase] = await Promise.all([
     loadPublicPlayerProfile(id),
     loadPlayerClubs(id),
@@ -444,7 +450,8 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                         </Link>
                       ) : (
                         <span className="font-semibold">{m.opponent.name ?? "—"}</span>
-                      )}
+                      )}{" "}
+                      <EloDeltaBadge delta={m.opponent.elo_delta} {...eloDeltaLabels} />
                     </p>
                     {(m.venue_name || m.venue_city) && (
                       <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-500">
@@ -476,7 +483,8 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                         ? t("detail.recent.result_win")
                         : m.won === false
                           ? t("detail.recent.result_loss")
-                          : t("detail.recent.result_unknown")}
+                          : t("detail.recent.result_unknown")}{" "}
+                      <EloDeltaBadge delta={m.elo_delta} {...eloDeltaLabels} />
                     </p>
                   </div>
                 </div>

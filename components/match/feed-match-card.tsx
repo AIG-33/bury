@@ -3,6 +3,7 @@ import { CalendarClock, MapPin, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 import { TennisBall } from "@/components/icons/tennis-ball";
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
 import {
@@ -155,12 +156,18 @@ function SideRow({
         className={`flex min-w-0 flex-1 ${players.length > 1 ? "flex-col leading-tight" : "items-center"}`}
       >
         {players.map((p, i) => (
-          <PlayerName
-            key={`${p.name}-${i}`}
-            p={p}
-            t={t}
-            className={`block truncate ${mobile ? "text-[13.5px]" : "text-[14.5px]"} ${nameTone}`}
-          />
+          <span key={`${p.name}-${i}`} className="flex min-w-0 items-baseline gap-1">
+            <PlayerName
+              p={p}
+              t={t}
+              className={`block min-w-0 truncate ${mobile ? "text-[13.5px]" : "text-[14.5px]"} ${nameTone}`}
+            />
+            <EloDeltaBadge
+              delta={p.eloDelta}
+              aria={(delta) => t("card.elo_delta_aria", { delta })}
+              hint={t("card.elo_delta_hint")}
+            />
+          </span>
         ))}
       </span>
       {winner ? (

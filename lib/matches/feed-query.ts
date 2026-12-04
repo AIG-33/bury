@@ -16,6 +16,8 @@ import {
   rankSuggestions,
   type PlayerSuggestion,
 } from "@/lib/matches/player-search";
+import { eloDeltaMatchIds, withEloDeltas } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { feedTextOrFilter } from "@/lib/matches/text-search";
 import { cursorOrFilter, mergeTimeline, type TimelineRequest } from "@/lib/matches/timeline";
 import {
@@ -134,7 +136,8 @@ export async function loadMatchTimeline(
   if (!before || !after) {
     return { matches: [], total: 0, hasBefore: false, hasAfter: false, failed: true };
   }
-  const matches = mergeTimeline(before.rows, after.rows);
+  const merged = mergeTimeline(before.rows, after.rows);
+  const matches = withEloDeltas(merged, await loadEloDeltas(eloDeltaMatchIds(merged)));
   return {
     matches,
     total: typeof total.count === "number" ? total.count : matches.length,

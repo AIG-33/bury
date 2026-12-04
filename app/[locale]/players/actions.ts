@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { lookupEloDelta } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TIME_SLOTS, WEEKDAYS } from "@/lib/profile/schema";
 import type { DayPart, Weekday } from "@/lib/matching/find-player";
@@ -30,10 +32,13 @@ export type PublicPlayerProfile = PublicPlayerCard & {
     }> | null;
     /** Score formatted from THIS player's perspective. */
     score_for_player: string;
+    /** Our Elo change of this player / the opponent in the match (null → not rated). */
+    elo_delta: number | null;
     opponent: {
       id: string | null;
       name: string | null;
       avatar_url: string | null;
+      elo_delta: number | null;
     };
     venue_name: string | null;
     venue_city: string | null;
@@ -308,11 +313,16 @@ export async function loadPublicPlayerProfile(
         }> | null;
       };
 
+      const eloDeltas = await loadEloDeltas((data ?? []).map((m) => m.id));
       return (data ?? []).map((m) => {
         const isP1 = m.p1_id === row.id;
-        const opponent = isP1
+        const opponentBase = isP1
           ? { id: m.p2_id, name: m.p2_name, avatar_url: m.p2_avatar }
           : { id: m.p1_id, name: m.p1_name, avatar_url: m.p1_avatar };
+        const opponent = {
+          ...opponentBase,
+          elo_delta: lookupEloDelta(eloDeltas, m.id, opponentBase.id),
+        };
         const won =
           m.winner_side == null
             ? null
@@ -336,6 +346,7 @@ export async function loadPublicPlayerProfile(
           won,
           sets: m.sets,
           score_for_player,
+          elo_delta: lookupEloDelta(eloDeltas, m.id, row.id),
           opponent,
           venue_name: m.venue_name,
           venue_city: m.venue_city,

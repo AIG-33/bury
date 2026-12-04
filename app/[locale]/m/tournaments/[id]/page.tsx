@@ -32,6 +32,15 @@ import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
 import { playoffStageTitle } from "@/lib/tournaments/round-names";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
+import type { EloDeltaLabels } from "@/components/match/match-scorecard";
+import {
+  eloDeltaMap,
+  lookupEloDelta,
+  ratedOutcomeMatchIds,
+  type EloDeltaMap,
+} from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { TournamentPodium, type PodiumPerson } from "@/components/domain/tournament-podium";
 import { computePodium } from "@/lib/tournaments/podium";
 import { shortNameOf } from "@/lib/mobile/format";
@@ -73,6 +82,13 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   const { tournament, participants, matches, groups } = detail;
   const hasGroups = groups.length > 0;
   const tab = sp.tab === "draw" ? "draw" : sp.tab === "info" ? "info" : "players";
+  const tFeed = await getTranslations("matchFeed");
+  const eloDeltas =
+    tab === "draw" ? await loadEloDeltas(ratedOutcomeMatchIds(matches)) : eloDeltaMap([]);
+  const eloDeltaLabels: EloDeltaLabels = {
+    aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
+    hint: tFeed("card.elo_delta_hint"),
+  };
 
   // Elimination tree for the visual bracket: hybrid playoff (+ 3rd-place
   // match) or a legacy single-elimination tournament (stage is null there).
@@ -454,6 +470,8 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           ) : tab === "draw" ? (
             <DrawList
               matches={matches}
+              eloDeltas={eloDeltas}
+              eloDeltaLabels={eloDeltaLabels}
               groups={groups.map((g) => ({ id: g.id, name: g.name }))}
               format={tournament.format}
               t={t}
@@ -630,12 +648,16 @@ function GroupCard({
  */
 function DrawList({
   matches,
+  eloDeltas,
+  eloDeltaLabels,
   groups,
   format,
   t,
   locale,
 }: {
   matches: PublicTournamentDetail["matches"];
+  eloDeltas: EloDeltaMap;
+  eloDeltaLabels: EloDeltaLabels;
   groups: Array<{ id: string; name: string }>;
   format: string;
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
@@ -744,16 +766,26 @@ function DrawList({
                   className="flex items-stretch gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
                 >
                   <div className="min-w-0 flex-1">
-                    <DrawPlayerName
-                      id={m.p1_id}
-                      name={m.p1_name}
-                      isWinner={m.winner_id != null && m.winner_id === m.p1_id}
-                    />
-                    <div className="mt-0.5">
+                    <div className="flex min-w-0 items-baseline gap-1">
+                      <DrawPlayerName
+                        id={m.p1_id}
+                        name={m.p1_name}
+                        isWinner={m.winner_id != null && m.winner_id === m.p1_id}
+                      />
+                      <EloDeltaBadge
+                        delta={lookupEloDelta(eloDeltas, m.id, m.p1_id)}
+                        {...eloDeltaLabels}
+                      />
+                    </div>
+                    <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
                       <DrawPlayerName
                         id={m.p2_id}
                         name={m.p2_name}
                         isWinner={m.winner_id != null && m.winner_id === m.p2_id}
+                      />
+                      <EloDeltaBadge
+                        delta={lookupEloDelta(eloDeltas, m.id, m.p2_id)}
+                        {...eloDeltaLabels}
                       />
                     </div>
                   </div>

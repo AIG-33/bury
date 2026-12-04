@@ -2,6 +2,7 @@ import * as React from "react";
 import { Trophy } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MatchScoreTiles, type DisplaySet } from "@/components/domain/match-score";
+import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 
 /**
  * Compact scorecard for one match, shared between the public matches feed
@@ -37,7 +38,11 @@ export type ScorecardPlayer = {
   /** For doubles, displayed under the main name as `+ Partner Name`. */
   partnerName?: string | null;
   isWinner: boolean;
+  /** Our Elo change in this match; shown as «(+12)» / «(−12)» after the name. */
+  eloDelta?: number | null;
 };
+
+export type EloDeltaLabels = { aria: (signed: string) => string; hint: string };
 
 export type MatchScorecardProps = {
   /** Anything that should appear above the player rows: chips, date, badges. */
@@ -52,6 +57,8 @@ export type MatchScorecardProps = {
   noScoreLabel?: string;
   /** SR-only label for the trophy icon next to the winner's name. */
   winnerLabel?: string;
+  /** Required for the Elo deltas to render. */
+  eloDeltaLabels?: EloDeltaLabels;
   /** Extra classes for the outer `<li>` wrapper. */
   className?: string;
 };
@@ -64,6 +71,7 @@ export function MatchScorecard({
   accent = "tournament",
   noScoreLabel,
   winnerLabel,
+  eloDeltaLabels,
   className,
 }: MatchScorecardProps) {
   const showNoScore = sets.length === 0 && noScoreLabel;
@@ -96,8 +104,18 @@ export function MatchScorecard({
         <div className="rounded-lg border border-ink-100/70 bg-white">
           <div className="flex items-stretch gap-2 pr-2">
             <div className="min-w-0 flex-1">
-              <PlayerRow position="top" player={p1} winnerLabel={winnerLabel} />
-              <PlayerRow position="bottom" player={p2} winnerLabel={winnerLabel} />
+              <PlayerRow
+                position="top"
+                player={p1}
+                winnerLabel={winnerLabel}
+                eloDeltaLabels={eloDeltaLabels}
+              />
+              <PlayerRow
+                position="bottom"
+                player={p2}
+                winnerLabel={winnerLabel}
+                eloDeltaLabels={eloDeltaLabels}
+              />
             </div>
             {sets.length > 0 && <MatchScoreTiles sets={sets} size="md" className="self-center" />}
           </div>
@@ -116,10 +134,12 @@ function PlayerRow({
   position,
   player,
   winnerLabel,
+  eloDeltaLabels,
 }: {
   position: "top" | "bottom";
   player: ScorecardPlayer;
   winnerLabel?: string;
+  eloDeltaLabels?: EloDeltaLabels;
 }) {
   const display = player.name ?? "—";
   const initial = display.slice(0, 1).toUpperCase();
@@ -166,6 +186,13 @@ function PlayerRow({
         >
           {display}
         </span>
+        {eloDeltaLabels ? (
+          <EloDeltaBadge
+            delta={player.eloDelta}
+            aria={eloDeltaLabels.aria}
+            hint={eloDeltaLabels.hint}
+          />
+        ) : null}
         {player.isWinner && (
           <Trophy
             className="h-3 w-3 shrink-0 text-grass-600"

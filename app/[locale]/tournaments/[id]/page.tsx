@@ -23,7 +23,9 @@ import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { buildRoomTheme } from "@/lib/tournaments/branding";
 import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { RatingDisplay } from "@/components/rating/rating-display";
-import { MatchScorecard } from "@/components/match/match-scorecard";
+import { MatchScorecard, type EloDeltaLabels } from "@/components/match/match-scorecard";
+import { lookupEloDelta, ratedOutcomeMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
 import { playoffStageTitle, type PlayoffStageLabels } from "@/lib/tournaments/round-names";
 import { TournamentPodium, type PodiumPerson } from "@/components/domain/tournament-podium";
@@ -85,6 +87,12 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   }
 
   const { tournament, participants, matches, groups } = detail;
+  const tFeed = await getTranslations("matchFeed");
+  const eloDeltas = await loadEloDeltas(ratedOutcomeMatchIds(matches));
+  const eloDeltaLabels = {
+    aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
+    hint: tFeed("card.elo_delta_hint"),
+  };
   const hasGroups = groups.length > 0;
 
   // Elimination tree for the visual bracket: hybrid playoff (+ 3rd-place
@@ -636,6 +644,8 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
               ) : (
                 <TournamentMatchesByRound
                   matches={matches}
+                  eloDeltas={eloDeltas}
+                  eloDeltaLabels={eloDeltaLabels}
                   groups={groups.map((g) => ({ id: g.id, name: g.name }))}
                   format={tournament.format}
                   locale={locale}
@@ -887,12 +897,16 @@ type MatchSection = { key: string; marker: string; title: string; matches: Publi
 
 function TournamentMatchesByRound({
   matches,
+  eloDeltas,
+  eloDeltaLabels,
   groups,
   format,
   locale,
   labels,
 }: {
   matches: PublicMatches;
+  eloDeltas: EloDeltaMap;
+  eloDeltaLabels: EloDeltaLabels;
   groups: Array<{ id: string; name: string }>;
   format: string;
   locale: string;
@@ -1022,6 +1036,7 @@ function TournamentMatchesByRound({
                     key={m.id}
                     accent="tournament"
                     winnerLabel={labels.winner}
+                    eloDeltaLabels={eloDeltaLabels}
                     noScoreLabel={m.outcome === "scheduled" ? labels.scheduled : "—"}
                     meta={
                       <>
@@ -1046,6 +1061,7 @@ function TournamentMatchesByRound({
                       avatarUrl: m.p1_avatar,
                       isCoach: m.p1_is_coach,
                       isWinner: m.winner_id != null && m.winner_id === m.p1_id,
+                      eloDelta: lookupEloDelta(eloDeltas, m.id, m.p1_id),
                     }}
                     p2={{
                       id: m.p2_id,
@@ -1053,6 +1069,7 @@ function TournamentMatchesByRound({
                       avatarUrl: m.p2_avatar,
                       isCoach: m.p2_is_coach,
                       isWinner: m.winner_id != null && m.winner_id === m.p2_id,
+                      eloDelta: lookupEloDelta(eloDeltas, m.id, m.p2_id),
                     }}
                   />
                 );

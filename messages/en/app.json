@@ -5730,7 +5730,9 @@
       "lt_profile": "{name} — profile on ligatennisa.com",
       "our_profile": "{name} — PlayTennis profile",
       "tbd": "Opponent to be decided",
-      "time_tbd": "Time TBD"
+      "time_tbd": "Time TBD",
+      "elo_delta_aria": "Elo {delta}",
+      "elo_delta_hint": "PlayTennis rating change in this match"
     },
     "load_more": "Show more",
     "shown": "Showing {shown, number} of {total, number}",
