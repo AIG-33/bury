@@ -3,7 +3,7 @@ import { CalendarClock, MapPin, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
-import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
+import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
 import { TennisBall } from "@/components/icons/tennis-ball";
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
 import {
@@ -100,11 +100,13 @@ function PlayerName({ p, t, className }: { p: FeedPlayer; t: MatchFeedT; classNa
       </a>
     );
   }
+  const ltCard = !p.ourId && p.ltId != null;
   return (
     <Link
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       href={link.href as any}
-      title={t("card.our_profile", { name })}
+      title={ltCard ? t("card.lt_card", { name }) : t("card.our_profile", { name })}
+      rel={ltCard ? "nofollow" : undefined}
       className={`${className} underline-offset-2 hover:text-grass-700 hover:underline`}
     >
       {name}
@@ -112,17 +114,34 @@ function PlayerName({ p, t, className }: { p: FeedPlayer; t: MatchFeedT; classNa
   );
 }
 
+function deltaLabels(t: MatchFeedT, isLt: boolean): PlayerEloDeltaLabels {
+  return {
+    pt: {
+      aria: (delta) =>
+        isLt ? t("card.pt_elo_delta_aria", { delta }) : t("card.elo_delta_aria", { delta }),
+      hint: t("card.elo_delta_hint"),
+    },
+    lt: {
+      aria: (delta) => t("card.lt_elo_delta_aria", { delta }),
+      hint: t("card.lt_elo_delta_hint"),
+    },
+    ptShort: t("card.pt_short"),
+  };
+}
+
 function SideRow({
   players,
   winner,
   loser,
   mobile,
+  isLt,
   t,
 }: {
   players: FeedPlayer[];
   winner: boolean;
   loser: boolean;
   mobile: boolean;
+  isLt: boolean;
   t: MatchFeedT;
 }) {
   const avatarSize = mobile ? 30 : 34;
@@ -162,10 +181,11 @@ function SideRow({
               t={t}
               className={`block min-w-0 truncate ${mobile ? "text-[13.5px]" : "text-[14.5px]"} ${nameTone}`}
             />
-            <EloDeltaBadge
-              delta={p.eloDelta}
-              aria={(delta) => t("card.elo_delta_aria", { delta })}
-              hint={t("card.elo_delta_hint")}
+            <PlayerEloDeltas
+              league={p.ltEloDelta}
+              ours={p.eloDelta}
+              isLt={isLt}
+              labels={deltaLabels(t, isLt)}
             />
           </span>
         ))}
@@ -258,6 +278,7 @@ export function FeedMatchCard({
             winner={m.winnerSide === 1}
             loser={m.winnerSide === 2}
             mobile={mobile}
+            isLt={isLt}
             t={t}
           />
           <SideRow
@@ -265,6 +286,7 @@ export function FeedMatchCard({
             winner={m.winnerSide === 2}
             loser={m.winnerSide === 1}
             mobile={mobile}
+            isLt={isLt}
             t={t}
           />
         </div>

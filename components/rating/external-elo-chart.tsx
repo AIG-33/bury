@@ -11,7 +11,12 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import type { ExternalEloPoint } from "@/lib/rating/external/history";
+import type { ExternalEloPoint as StoredEloPoint } from "@/lib/rating/external/history";
+
+/** Linked-account refreshes (external_rating_history) or league snapshots of any LT player. */
+export type ExternalEloPoint = Omit<StoredEloPoint, "reason"> & {
+  reason: StoredEloPoint["reason"] | "lt_match" | "lt_snapshot";
+};
 
 type Props = {
   singles: ExternalEloPoint[];
@@ -28,6 +33,8 @@ type Props = {
     reason_initial: string;
     reason_refresh: string;
     reason_admin: string;
+    reason_lt_match?: string;
+    reason_lt_snapshot?: string;
   };
 };
 
@@ -97,6 +104,8 @@ export function ExternalEloChart({
       initial_import: copy.reason_initial,
       manual_refresh: copy.reason_refresh,
       admin_set: copy.reason_admin,
+      lt_match: copy.reason_lt_match ?? "",
+      lt_snapshot: copy.reason_lt_snapshot ?? "",
     })[r];
 
   return (

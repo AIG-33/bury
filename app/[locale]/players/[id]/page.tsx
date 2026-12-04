@@ -20,6 +20,13 @@ import { SITE_URL } from "@/lib/seo/site";
 import { loadPlayerClubs, loadPublicPlayerProfile } from "../actions";
 import { TIME_SLOTS, WEEKDAYS } from "@/lib/profile/schema";
 import { getCountryName } from "@/lib/geo/countries";
+import { HelpTooltip } from "@/components/help/help-tooltip";
+import { LtCardMatchRow, LtEloChartBlock } from "@/components/domain/lt-player-card";
+import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
+import { ratedExternalMatchIds, lookupEloDelta } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
+import { loadPublicEloHistory } from "@/lib/rating/public-elo-history";
+import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
 
 type Props = { params: Promise<{ locale: string; id: string }> };
 
@@ -113,12 +120,33 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
     aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
     hint: tFeed("card.elo_delta_hint"),
   };
-  const [profile, playerClubs, supabase] = await Promise.all([
+  const [profile, playerClubs, supabase, ltCard] = await Promise.all([
     loadPublicPlayerProfile(id),
     loadPlayerClubs(id),
     createSupabaseServerClient(),
+    loadLtCardForProfile(id),
   ]);
   if (!profile) notFound();
+  const tLt = await getTranslations("ltPlayer");
+  const tRating = await getTranslations("rating");
+  const ltRecent = (ltCard?.matches ?? [])
+    .filter((m) => m.winnerSide != null || m.sets.length > 0)
+    .slice(0, 6);
+  const [ptHistory, ltPtDeltas] = ltCard
+    ? await Promise.all([
+        loadPublicEloHistory(id),
+        loadEloDeltas(
+          [],
+          ratedExternalMatchIds(
+            ltRecent.map((m) => ({
+              id: m.id,
+              winner_side: m.winnerSide,
+              score: { walkover: m.walkover, sets: m.sets },
+            })),
+          ),
+        ),
+      ])
+    : [[], null];
 
   const {
     data: { user },
@@ -304,6 +332,60 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
         );
       })()}
 
+      {ltCard && (
+        <Surface variant="card" as="section">
+          <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-grass-900">
+            {tLt("profile_title")}
+            <HelpTooltip term="lt_elo" />
+          </h2>
+          <div className="mt-3 grid gap-5 md:grid-cols-2">
+            <div>
+              <p className="mb-2 font-mono text-[10.5px] uppercase tracking-wider text-ink-500">
+                {tLt("pt_chart_title")}
+              </p>
+              <EloChart
+                history={ptHistory}
+                locale={locale as "ru" | "en"}
+                copy={{
+                  empty: tRating("history.empty"),
+                  elo_axis: tRating("history.axis"),
+                  delta: tRating("history.delta_label"),
+                  reason_match: tRating("history.reasons.match"),
+                  reason_onboarding: tRating("history.reasons.onboarding"),
+                  reason_manual: tRating("history.reasons.manual_adjustment"),
+                  reason_decay: tRating("history.reasons.seasonal_decay"),
+                  reason_import: tRating("history.reasons.external_import"),
+                  source_lt: tRating("history.source_lt"),
+                }}
+              />
+            </div>
+            <div>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink-500">
+                  {tLt("lt_chart_title")}
+                </p>
+                <p className="font-mono text-[11px] tabular-nums text-ink-600">
+                  {tLt("singles")} <b className="text-ink-900">{ltCard.player.lt_elo ?? "—"}</b>
+                  {ltCard.player.lt_rank ? ` · ${tLt("rank", { n: ltCard.player.lt_rank })}` : ""}
+                  {" · "}
+                  {tLt("doubles")}{" "}
+                  <b className="text-ink-900">{ltCard.player.lt_doubles_elo ?? "—"}</b>
+                </p>
+              </div>
+              <LtEloChartBlock card={ltCard} locale={locale} />
+              <a
+                href={ltCard.player.profile_url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="mt-2 inline-flex text-xs font-semibold text-[#3B5BDB] hover:underline"
+              >
+                {tLt("open_on_lt")}
+              </a>
+            </div>
+          </div>
+        </Surface>
+      )}
+
       {/* Clubs + per-club internal ratings */}
       {playerClubs.length > 0 && (
         <Surface variant="card" as="section">
@@ -419,10 +501,12 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
           {t("detail.recent.title")}
         </h2>
         {profile.recent_matches.length === 0 ? (
+          ltRecent.length > 0 ? null : (
           <EmptyState
             title={t("detail.recent.empty_title")}
             description={t("detail.recent.empty_body")}
           />
+          )
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {profile.recent_matches.map((m) => (
@@ -497,6 +581,25 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {ltRecent.length > 0 && (
+          <>
+            <h3 className="pt-2 font-display text-sm font-bold text-grass-900">
+              {tLt("profile_lt_matches")}
+            </h3>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {ltRecent.map((m) => (
+                <LtCardMatchRow
+                  key={m.id}
+                  m={m}
+                  t={tLt}
+                  dateFmt={fmtDate}
+                  mobile={false}
+                  ptDelta={ltPtDeltas ? lookupEloDelta(ltPtDeltas, m.id, id) : null}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

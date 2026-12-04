@@ -616,14 +616,13 @@ function LtMatchListRow({
                   {opponentName}
                 </Link>
               ) : m.opponent.profile_url ? (
-                <a
-                  href={m.opponent.profile_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                  href={`/players/lt/${m.opponent.profile_url.split("/").pop()}` as any}
                   className="transition-colors hover:text-grass-800"
                 >
                   {opponentName}
-                </a>
+                </Link>
               ) : (
                 opponentName
               )}

@@ -9,6 +9,9 @@ import type { FeedMatch } from "@/lib/matches/feed";
 // singles and doubles). The league publishes no per-match change of its own
 // rating, so LT cards show our delta, and only next to linked players;
 // unlinked players' shadow ratings never leave the database.
+//
+// LT cards additionally carry the league's own change (`ltEloDelta`, any LT
+// player) observed from its player pages — see lib/external-tournaments/lt-elo.ts.
 // =============================================================================
 
 export type EloDeltaRow = {
@@ -83,6 +86,37 @@ export function withEloDeltas(matches: FeedMatch[], map: EloDeltaMap): FeedMatch
           ...m,
           sides: m.sides.map((side) =>
             side.map((p) => ({ ...p, eloDelta: lookupEloDelta(map, m.id, p.ourId) })),
+          ) as FeedMatch["sides"],
+        }
+      : m,
+  );
+}
+
+export type LtEloDeltaRow = {
+  external_match_id: string;
+  player_lt_id: string;
+  delta: number | null;
+};
+
+/** match × LT player id → league Elo change (`external_match_lt_elo`). */
+export function ltEloDeltaMap(rows: readonly LtEloDeltaRow[] | null | undefined): EloDeltaMap {
+  const map = new Map<string, number>();
+  for (const r of rows ?? []) {
+    if (r.delta == null || !Number.isFinite(r.delta) || r.delta === 0) continue;
+    map.set(key(r.external_match_id, r.player_lt_id), Math.round(r.delta));
+  }
+  return map;
+}
+
+/** Copies the league's deltas onto the LT players of played Liga Tennisa matches. */
+export function withLtEloDeltas(matches: FeedMatch[], map: EloDeltaMap): FeedMatch[] {
+  if (map.size === 0) return matches;
+  return matches.map((m) =>
+    m.source === "liga_tennisa" && ratedFeedMatch(m)
+      ? {
+          ...m,
+          sides: m.sides.map((side) =>
+            side.map((p) => ({ ...p, ltEloDelta: lookupEloDelta(map, m.id, p.ltId) })),
           ) as FeedMatch["sides"],
         }
       : m,

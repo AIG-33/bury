@@ -347,9 +347,34 @@ export type ExternalMatchRowUpsert = {
   score_text: string | null;
   score: ExternalMatchScoreT | null;
   winner_side: 1 | 2 | null;
+  /** First time a result was stored (see lt-elo.ts); kept across updates. */
+  result_seen_at?: string | null;
 };
 
 export type StoredExternalMatch = Omit<ExternalMatchRowUpsert, "source" | "external_tournament_id">;
+
+export function hasLtResult(m: Pick<ExternalMatchRowUpsert, "winner_side" | "score">): boolean {
+  return m.winner_side != null || Boolean(m.score?.walkover) || (m.score?.sets.length ?? 0) > 0;
+}
+
+/**
+ * Carries `result_seen_at` over from the stored row; stamps `now` when a
+ * result shows up for the first time (new match with a score, or a score
+ * appearing on a scheduled one).
+ */
+export function stampResultSeen(
+  rows: readonly ExternalMatchRowUpsert[],
+  stored: readonly StoredExternalMatch[],
+  now: string,
+): ExternalMatchRowUpsert[] {
+  const byId = new Map(stored.map((m) => [m.external_id, m] as const));
+  return rows.map((row) => {
+    const prev = byId.get(row.external_id);
+    const seen =
+      prev?.result_seen_at ?? (hasLtResult(row) && !(prev && hasLtResult(prev)) ? now : null);
+    return { ...row, result_seen_at: seen };
+  });
+}
 
 export type ExternalMatchDiff = {
   added: ExternalMatchRowUpsert[];
@@ -479,7 +504,7 @@ export async function fetchLtTournamentPage(
 type DbError = { message: string } | null;
 
 const STORED_MATCH_COLUMNS =
-  "external_id, round, stage_index, position, played_at, side1_player1_id, side1_player2_id, side2_player1_id, side2_player2_id, score_text, score, winner_side";
+  "external_id, round, stage_index, position, played_at, side1_player1_id, side1_player2_id, side2_player1_id, side2_player2_id, score_text, score, winner_side, result_seen_at";
 
 export type LtTournamentUpsertStats = {
   matches: number;
@@ -552,7 +577,7 @@ export async function upsertLtTournamentResults(
   if (readErr) throw new Error(`external_matches read failed: ${readErr.message}`);
 
   const diff = diffExternalMatches(stored ?? [], rows, { allowRemoval: results.complete });
-  const changed = [...diff.added, ...diff.updated];
+  const changed = stampResultSeen([...diff.added, ...diff.updated], stored ?? [], now);
   if (changed.length > 0) {
     const { error } = (await service
       .from("external_matches")

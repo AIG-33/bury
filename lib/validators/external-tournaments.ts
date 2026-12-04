@@ -141,6 +141,19 @@ export const ExternalSyncStats = z.object({
     })
     .nullable()
     .optional(),
+  /** League Elo snapshots of players (lt-elo-sync.ts); absent on older runs. */
+  elo: z
+    .object({
+      queued: count,
+      checked: count,
+      failed: count,
+      baselines: count,
+      changed: count,
+      attributed: count,
+      pending: count,
+    })
+    .nullable()
+    .optional(),
   errors: z.array(z.string().max(500)).max(20),
 });
 export type ExternalSyncStats = z.infer<typeof ExternalSyncStats>;

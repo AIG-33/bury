@@ -11,10 +11,9 @@ import {
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
-import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
-import type { EloDeltaLabels } from "@/components/match/match-scorecard";
+import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
 import { lookupEloDelta, ratedExternalMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
-import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
+import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 import { BracketBoard } from "@/components/domain/bracket-board";
 import { getBracketBoardLabels } from "@/components/domain/bracket-board-labels";
 import { groupExternalMatchesByRound, roundOfSize } from "@/lib/external-tournaments/rounds";
@@ -38,8 +37,18 @@ const LT_HOME = "https://www.ligatennisa.com";
 type Variant = "web" | "mobile";
 type T = Awaited<ReturnType<typeof getTranslations<"externalTournaments">>>;
 
-/** Our Elo change of linked players in one LT match (unlinked → nothing). */
-type MatchDeltas = { matchId: string; map: EloDeltaMap; labels: EloDeltaLabels };
+/** The league's Elo change (any player) and ours (linked players) in one LT match. */
+type MatchDeltas = {
+  matchId: string;
+  league: EloDeltaMap;
+  ours: EloDeltaMap;
+  labels: PlayerEloDeltaLabels;
+};
+
+/** Linked players open their PlayTennis profile, the rest our mirror card of the LT player. */
+export function ltPlayerHref(p: Pick<ExternalTournamentPlayer, "external_id" | "our_player_id">) {
+  return p.our_player_id ? `/players/${p.our_player_id}` : `/players/lt/${p.external_id}`;
+}
 
 function PlayerLinks({
   ids,
@@ -63,19 +72,20 @@ function PlayerLinks({
       {list.map((p, i) => (
         <span key={p.id} className="inline-flex min-w-0 items-center gap-1">
           {i > 0 ? <span className="text-ink-300">/</span> : null}
-          <a
-            href={p.profile_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={t("detail.player_lt_profile", { name: p.display_name })}
+          <Link
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            href={ltPlayerHref(p) as any}
+            title={t("detail.player_card", { name: p.display_name })}
             className="truncate underline-offset-2 hover:text-[#3B5BDB] hover:underline"
           >
             {p.display_name}
-          </a>
+          </Link>
           {deltas ? (
-            <EloDeltaBadge
-              delta={lookupEloDelta(deltas.map, deltas.matchId, p.our_player_id)}
-              {...deltas.labels}
+            <PlayerEloDeltas
+              league={lookupEloDelta(deltas.league, deltas.matchId, p.external_id)}
+              ours={lookupEloDelta(deltas.ours, deltas.matchId, p.our_player_id)}
+              isLt
+              labels={deltas.labels}
             />
           ) : null}
           {p.our_player_id ? (
@@ -102,17 +112,15 @@ function MatchCard({
   timeFmt,
   mobile,
   eloDeltas,
-  eloDeltaLabels,
 }: {
   match: ExternalMatchRow;
   players: Record<string, ExternalTournamentPlayer>;
   t: T;
   timeFmt: Intl.DateTimeFormat;
   mobile: boolean;
-  eloDeltas: EloDeltaMap;
-  eloDeltaLabels: EloDeltaLabels;
+  eloDeltas: Omit<MatchDeltas, "matchId">;
 }) {
-  const deltas: MatchDeltas = { matchId: match.id, map: eloDeltas, labels: eloDeltaLabels };
+  const deltas: MatchDeltas = { matchId: match.id, ...eloDeltas };
   const sides = [
     { n: 1 as const, ids: [match.side1_player1_id, match.side1_player2_id] },
     { n: 2 as const, ids: [match.side2_player1_id, match.side2_player2_id] },
@@ -186,8 +194,8 @@ function toBoardEntrants(
     .filter((p): p is ExternalTournamentPlayer => Boolean(p))
     .map((p) => ({
       name: p.display_name,
-      href: p.profile_url,
-      external: true,
+      href: ltPlayerHref(p),
+      external: false,
       badgeHref: p.our_player_id ? `/players/${p.our_player_id}` : null,
     }));
 }
@@ -218,9 +226,9 @@ function toBoardMatch(
 
 /**
  * Results page of a Liga Tennisa tournament (/tournaments/lt/[externalId]
- * and the /m twin). Tournament title and every player name link to
- * ligatennisa.com; a small badge links to the PlayTennis profile when the
- * player connected their LT account (external_ratings).
+ * and the /m twin). The tournament title links to ligatennisa.com; player
+ * names open our LT player card (/players/lt/[id]) or, for players who
+ * connected their LT account (external_ratings), their PlayTennis profile.
  */
 export async function ExternalTournamentDetailView({
   detail,
@@ -235,10 +243,25 @@ export async function ExternalTournamentDetailView({
   const tFeed = await getTranslations("matchFeed");
   const mobile = variant === "mobile";
   const { tournament: row, matches, players } = detail;
-  const eloDeltas = await loadEloDeltas([], ratedExternalMatchIds(matches));
-  const eloDeltaLabels: EloDeltaLabels = {
-    aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
-    hint: tFeed("card.elo_delta_hint"),
+  const ratedIds = ratedExternalMatchIds(matches);
+  const [ours, league] = await Promise.all([
+    loadEloDeltas([], ratedIds),
+    loadLtEloDeltas(ratedIds),
+  ]);
+  const eloDeltas: Omit<MatchDeltas, "matchId"> = {
+    ours,
+    league,
+    labels: {
+      pt: {
+        aria: (delta) => tFeed("card.pt_elo_delta_aria", { delta }),
+        hint: tFeed("card.elo_delta_hint"),
+      },
+      lt: {
+        aria: (delta) => tFeed("card.lt_elo_delta_aria", { delta }),
+        hint: tFeed("card.lt_elo_delta_hint"),
+      },
+      ptShort: tFeed("card.pt_short"),
+    },
   };
   const lt = row.registration_url;
 
@@ -355,7 +378,6 @@ export async function ExternalTournamentDetailView({
                 timeFmt={timeFmt}
                 mobile={mobile}
                 eloDeltas={eloDeltas}
-                eloDeltaLabels={eloDeltaLabels}
               />
             ))}
           </ul>
@@ -567,7 +589,6 @@ export async function ExternalTournamentDetailView({
                       timeFmt={timeFmt}
                       mobile={mobile}
                       eloDeltas={eloDeltas}
-                      eloDeltaLabels={eloDeltaLabels}
                     />
                   ))}
                 </ul>

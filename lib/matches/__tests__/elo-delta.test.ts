@@ -6,16 +6,20 @@ import {
   lookupEloDelta,
   ratedExternalMatchIds,
   ratedOutcomeMatchIds,
+  ltEloDeltaMap,
   withEloDeltas,
+  withLtEloDeltas,
 } from "@/lib/matches/elo-delta";
 import type { FeedMatch, FeedPlayer } from "@/lib/matches/feed";
 
-const p = (ourId: string | null, name = "X"): FeedPlayer => ({
+const p = (ourId: string | null, name = "X", ltId: string | null = null): FeedPlayer => ({
   name,
   ourId,
   avatarUrl: null,
   externalUrl: null,
+  ltId,
   eloDelta: null,
+  ltEloDelta: null,
 });
 
 const match = (over: Partial<FeedMatch>): FeedMatch => ({
@@ -142,5 +146,33 @@ describe("ratedOutcomeMatchIds", () => {
         { id: "e", outcome: null },
       ]),
     ).toEqual(["a", "b"]);
+  });
+});
+
+describe("league Elo deltas on LT cards", () => {
+  const lt = match({
+    id: "e1",
+    source: "liga_tennisa",
+    sides: [[p("our-1", "Linked", "10")], [p(null, "Unlinked", "20")]],
+  });
+
+  it("keys by match × LT player id; every LT player can carry one, linked or not", () => {
+    const map = ltEloDeltaMap([
+      { external_match_id: "e1", player_lt_id: "10", delta: 7 },
+      { external_match_id: "e1", player_lt_id: "20", delta: -5 },
+      { external_match_id: "e1", player_lt_id: "30", delta: 0 },
+    ]);
+    const [out] = withLtEloDeltas([lt], map);
+    expect(out.sides[0][0].ltEloDelta).toBe(7);
+    expect(out.sides[1][0].ltEloDelta).toBe(-5);
+    expect(map.size).toBe(2);
+  });
+
+  it("leaves PlayTennis matches and walkovers alone", () => {
+    const map = ltEloDeltaMap([{ external_match_id: "e1", player_lt_id: "10", delta: 7 }]);
+    const [wo] = withLtEloDeltas([{ ...lt, walkover: true }], map);
+    expect(wo.sides[0][0].ltEloDelta).toBeNull();
+    const [ours] = withLtEloDeltas([{ ...lt, source: "playtennis" }], map);
+    expect(ours.sides[0][0].ltEloDelta).toBeNull();
   });
 });

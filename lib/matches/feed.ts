@@ -274,6 +274,11 @@ export const MatchFeedRow = z.object({
   tournament_name: nullableText,
   round_code: nullableText,
   city: nullableText,
+  /** Liga Tennisa player ids (upstream), null for our own players. */
+  s1_p1_lt: nullableText.optional().transform((v) => v ?? null),
+  s1_p2_lt: nullableText.optional().transform((v) => v ?? null),
+  s2_p1_lt: nullableText.optional().transform((v) => v ?? null),
+  s2_p2_lt: nullableText.optional().transform((v) => v ?? null),
   /** Timeline key (public_match_feed_search): `event_at`, or the end of its Minsk day when time_tbd. */
   sort_at: nullableText,
   /** Upcoming match without a court slot yet; `event_at` is a placeholder (noon, Minsk). */
@@ -293,8 +298,12 @@ export type FeedPlayer = {
   avatarUrl: string | null;
   /** Public ligatennisa.com profile. */
   externalUrl: string | null;
-  /** Our Elo change in this match (PlayTennis matches only), see lib/matches/elo-delta.ts. */
+  /** Liga Tennisa player id — our mirror card lives at /players/lt/{ltId}. */
+  ltId: string | null;
+  /** Our (PlayTennis) Elo change in this match, see lib/matches/elo-delta.ts. */
   eloDelta: number | null;
+  /** The league's own Elo change in this match (LT matches), see lib/external-tournaments/lt-elo.ts. */
+  ltEloDelta: number | null;
 };
 
 export type FeedMatch = {
@@ -324,10 +333,20 @@ function player(
   name: string | null,
   avatar: string | null,
   url: string | null,
+  lt: string | null,
 ): FeedPlayer | null {
   if (!id && !name) return null;
   const externalUrl = url && /^https:\/\//u.test(url) ? url : null;
-  return { name, ourId: id, avatarUrl: avatar, externalUrl, eloDelta: null };
+  const ltId = lt && /^\d{1,10}$/u.test(lt) ? lt : null;
+  return {
+    name,
+    ourId: id,
+    avatarUrl: avatar,
+    externalUrl,
+    ltId,
+    eloDelta: null,
+    ltEloDelta: null,
+  };
 }
 
 export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
@@ -363,12 +382,12 @@ export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
     dsq: r.dsq,
     sides: [
       side([
-        player(r.s1_p1_id, r.s1_p1_name, r.s1_p1_avatar, r.s1_p1_url),
-        player(r.s1_p2_id, r.s1_p2_name, r.s1_p2_avatar, r.s1_p2_url),
+        player(r.s1_p1_id, r.s1_p1_name, r.s1_p1_avatar, r.s1_p1_url, r.s1_p1_lt),
+        player(r.s1_p2_id, r.s1_p2_name, r.s1_p2_avatar, r.s1_p2_url, r.s1_p2_lt),
       ]),
       side([
-        player(r.s2_p1_id, r.s2_p1_name, r.s2_p1_avatar, r.s2_p1_url),
-        player(r.s2_p2_id, r.s2_p2_name, r.s2_p2_avatar, r.s2_p2_url),
+        player(r.s2_p1_id, r.s2_p1_name, r.s2_p1_avatar, r.s2_p1_url, r.s2_p1_lt),
+        player(r.s2_p2_id, r.s2_p2_name, r.s2_p2_avatar, r.s2_p2_url, r.s2_p2_lt),
       ]),
     ],
     tournament,
@@ -389,12 +408,14 @@ export function parseFeedRows(data: unknown[] | null | undefined): FeedMatch[] {
 
 /**
  * Where a player name links: our profile wins (own players and LT players who
- * linked their account), else the ligatennisa.com profile, else plain text.
+ * linked their account), then our mirror card of an LT player (it links out to
+ * ligatennisa.com itself), else the external profile, else plain text.
  */
 export function feedPlayerHref(
-  p: FeedPlayer,
+  p: Pick<FeedPlayer, "ourId" | "ltId" | "externalUrl">,
 ): { href: string; external: false } | { href: string; external: true } | null {
   if (p.ourId) return { href: `/players/${p.ourId}`, external: false };
+  if (p.ltId) return { href: `/players/lt/${p.ltId}`, external: false };
   if (p.externalUrl) return { href: p.externalUrl, external: true };
   return null;
 }
@@ -456,7 +477,9 @@ const FeedPlayerSchema = z.object({
   ourId: z.string().nullable(),
   avatarUrl: z.string().nullable(),
   externalUrl: z.string().nullable(),
+  ltId: z.string().nullable(),
   eloDelta: z.number().int().nullable(),
+  ltEloDelta: z.number().int().nullable(),
 });
 
 /** Wire shape of FeedMatch (client-side validation of /api/matches/feed). */

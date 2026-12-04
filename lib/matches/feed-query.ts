@@ -16,8 +16,8 @@ import {
   rankSuggestions,
   type PlayerSuggestion,
 } from "@/lib/matches/player-search";
-import { eloDeltaMatchIds, withEloDeltas } from "@/lib/matches/elo-delta";
-import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
+import { eloDeltaMatchIds, withEloDeltas, withLtEloDeltas } from "@/lib/matches/elo-delta";
+import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 import { feedTextOrFilter } from "@/lib/matches/text-search";
 import { cursorOrFilter, mergeTimeline, type TimelineRequest } from "@/lib/matches/timeline";
 import {
@@ -138,7 +138,11 @@ export async function loadMatchTimeline(
   }
   const merged = mergeTimeline(before.rows, after.rows);
   const deltaIds = eloDeltaMatchIds(merged);
-  const matches = withEloDeltas(merged, await loadEloDeltas(deltaIds.ours, deltaIds.lt));
+  const [ours, league] = await Promise.all([
+    loadEloDeltas(deltaIds.ours, deltaIds.lt),
+    loadLtEloDeltas(deltaIds.lt),
+  ]);
+  const matches = withLtEloDeltas(withEloDeltas(merged, ours), league);
   return {
     matches,
     total: typeof total.count === "number" ? total.count : matches.length,

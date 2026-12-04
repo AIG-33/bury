@@ -109,6 +109,54 @@ async function tournamentGate(request: NextRequest, authed: boolean): Promise<Ne
   return null;
 }
 
+const LT_PLAYER_PATH = /^\/(ru|en)\/(m\/)?players\/lt\/([^/]+)\/?$/u;
+
+/**
+ * Our mirror cards of Liga Tennisa players (web and /m), same reasoning as
+ * tournamentGate: unknown id → real 404; a player who linked a PlayTennis
+ * account → 307 to that profile (the card would duplicate it).
+ */
+async function ltPlayerGate(request: NextRequest): Promise<NextResponse | null> {
+  const match = request.nextUrl.pathname.match(LT_PLAYER_PATH);
+  if (!match) return null;
+  const [, locale, , id] = match;
+  const notFound = () =>
+    NextResponse.rewrite(new URL(`/${locale}/players/lt/not-found`, request.url));
+  if (id === "not-found") return null;
+  if (!LT_ID.test(id)) return notFound();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  const get = async (query: string): Promise<unknown[] | null> => {
+    const res = await fetch(`${url}/rest/v1/${query}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    return Array.isArray(rows) ? rows : null;
+  };
+  try {
+    const [player, link] = await Promise.all([
+      get(`external_players?select=id&source=eq.liga_tennisa&external_id=eq.${id}`),
+      get(`external_ratings?select=player_id&source=eq.liga_tennisa&external_id=eq.${id}`),
+    ]);
+    if (!player) return null;
+    if (player.length === 0) return notFound();
+    const ours = (link?.[0] as { player_id?: unknown } | undefined)?.player_id;
+    if (typeof ours === "string" && UUID.test(ours)) {
+      return NextResponse.redirect(new URL(`/${locale}/players/${ours}`, request.url));
+    }
+  } catch (error) {
+    console.warn("[proxy] lt player gate skipped", {
+      id,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return null;
+}
+
 export default async function proxy(request: NextRequest) {
   const response = upgradeRootLocaleRedirect(
     request,
@@ -137,7 +185,7 @@ export default async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const gated = await tournamentGate(request, Boolean(user));
+  const gated = (await tournamentGate(request, Boolean(user))) ?? (await ltPlayerGate(request));
   if (gated) {
     response.cookies.getAll().forEach((cookie) => gated.cookies.set(cookie));
     return gated;

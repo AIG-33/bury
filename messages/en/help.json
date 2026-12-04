@@ -47,6 +47,10 @@
       "title": "Liga Tennisa",
       "body": "Amateur tennis league at https://www.ligatennisa.com/ — 2700+ ranked players. We can import your rating from there as a starting point and display it as a secondary badge on your card."
     },
+    "lt_elo": {
+      "title": "Liga Tennisa Elo",
+      "body": "The rating Liga Tennisa (ligatennisa.com) computes from its own matches, separately for singles and doubles. We don't recompute it — we only record what the league's player page shows after each new result. The PlayTennis rating is our own Elo over PlayTennis and League matches with its own scale, so the numbers differ."
+    },
     "lt_tier": {
       "title": "Liga Tennisa tier",
       "body": "Skill bracket on Liga Tennisa: Rookies → Satellite → Futures → Legger → Challenger → Masters → Supreme → Pro. Derived from the Elo bands used on ligatennisa.com."

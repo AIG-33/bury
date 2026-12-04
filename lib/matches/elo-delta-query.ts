@@ -1,5 +1,11 @@
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
-import { eloDeltaMap, type EloDeltaMap, type EloDeltaRow } from "@/lib/matches/elo-delta";
+import {
+  eloDeltaMap,
+  ltEloDeltaMap,
+  type EloDeltaMap,
+  type EloDeltaRow,
+  type LtEloDeltaRow,
+} from "@/lib/matches/elo-delta";
 
 const BATCH = 150;
 
@@ -45,4 +51,33 @@ export async function loadEloDeltas(
     rows.push(...(r.data ?? []));
   }
   return eloDeltaMap(rows);
+}
+
+/** The league's own Elo change per (LT match, LT player id), see external_match_lt_elo. */
+export async function loadLtEloDeltas(externalMatchIds: readonly string[]): Promise<EloDeltaMap> {
+  const ids = [...new Set(externalMatchIds)];
+  if (ids.length === 0) return ltEloDeltaMap([]);
+  const supabase = createSupabaseAnonClient();
+  const results = await Promise.all(
+    Array.from(
+      { length: Math.ceil(ids.length / BATCH) },
+      (_, i) =>
+        supabase
+          .from("external_match_lt_elo")
+          .select("external_match_id, player_lt_id, delta")
+          .in("external_match_id", ids.slice(i * BATCH, (i + 1) * BATCH)) as unknown as Promise<{
+          data: LtEloDeltaRow[] | null;
+          error: { message: string } | null;
+        }>,
+    ),
+  );
+  const rows: LtEloDeltaRow[] = [];
+  for (const r of results) {
+    if (r.error) {
+      console.warn("[elo-delta] external_match_lt_elo load failed", { message: r.error.message });
+      continue;
+    }
+    rows.push(...(r.data ?? []));
+  }
+  return ltEloDeltaMap(rows);
 }
