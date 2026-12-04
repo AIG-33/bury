@@ -11,6 +11,10 @@ import {
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
+import type { EloDeltaLabels } from "@/components/match/match-scorecard";
+import { lookupEloDelta, ratedExternalMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { BracketBoard } from "@/components/domain/bracket-board";
 import { getBracketBoardLabels } from "@/components/domain/bracket-board-labels";
 import { groupExternalMatchesByRound, roundOfSize } from "@/lib/external-tournaments/rounds";
@@ -34,15 +38,20 @@ const LT_HOME = "https://www.ligatennisa.com";
 type Variant = "web" | "mobile";
 type T = Awaited<ReturnType<typeof getTranslations<"externalTournaments">>>;
 
+/** Our Elo change of linked players in one LT match (unlinked → nothing). */
+type MatchDeltas = { matchId: string; map: EloDeltaMap; labels: EloDeltaLabels };
+
 function PlayerLinks({
   ids,
   players,
   t,
+  deltas,
   className,
 }: {
   ids: Array<string | null>;
   players: Record<string, ExternalTournamentPlayer>;
   t: T;
+  deltas?: MatchDeltas;
   className?: string;
 }) {
   const list = ids
@@ -63,6 +72,12 @@ function PlayerLinks({
           >
             {p.display_name}
           </a>
+          {deltas ? (
+            <EloDeltaBadge
+              delta={lookupEloDelta(deltas.map, deltas.matchId, p.our_player_id)}
+              {...deltas.labels}
+            />
+          ) : null}
           {p.our_player_id ? (
             <Link
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -86,13 +101,18 @@ function MatchCard({
   t,
   timeFmt,
   mobile,
+  eloDeltas,
+  eloDeltaLabels,
 }: {
   match: ExternalMatchRow;
   players: Record<string, ExternalTournamentPlayer>;
   t: T;
   timeFmt: Intl.DateTimeFormat;
   mobile: boolean;
+  eloDeltas: EloDeltaMap;
+  eloDeltaLabels: EloDeltaLabels;
 }) {
+  const deltas: MatchDeltas = { matchId: match.id, map: eloDeltas, labels: eloDeltaLabels };
   const sides = [
     { n: 1 as const, ids: [match.side1_player1_id, match.side1_player2_id] },
     { n: 2 as const, ids: [match.side2_player1_id, match.side2_player2_id] },
@@ -120,7 +140,7 @@ function MatchCard({
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${won ? "bg-grass-600" : "bg-transparent"}`}
                   aria-hidden
                 />
-                <PlayerLinks ids={side.ids} players={players} t={t} />
+                <PlayerLinks ids={side.ids} players={players} t={t} deltas={deltas} />
               </div>
             );
           })}
@@ -212,8 +232,14 @@ export async function ExternalTournamentDetailView({
   variant: Variant;
 }) {
   const t = await getTranslations("externalTournaments");
+  const tFeed = await getTranslations("matchFeed");
   const mobile = variant === "mobile";
   const { tournament: row, matches, players } = detail;
+  const eloDeltas = await loadEloDeltas([], ratedExternalMatchIds(matches));
+  const eloDeltaLabels: EloDeltaLabels = {
+    aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
+    hint: tFeed("card.elo_delta_hint"),
+  };
   const lt = row.registration_url;
 
   const dayFmt = new Intl.DateTimeFormat(locale, {
@@ -328,6 +354,8 @@ export async function ExternalTournamentDetailView({
                 t={t}
                 timeFmt={timeFmt}
                 mobile={mobile}
+                eloDeltas={eloDeltas}
+                eloDeltaLabels={eloDeltaLabels}
               />
             ))}
           </ul>
@@ -538,6 +566,8 @@ export async function ExternalTournamentDetailView({
                       t={t}
                       timeFmt={timeFmt}
                       mobile={mobile}
+                      eloDeltas={eloDeltas}
+                      eloDeltaLabels={eloDeltaLabels}
                     />
                   ))}
                 </ul>

@@ -4,6 +4,7 @@ import {
   eloDeltaMatchIds,
   formatEloDelta,
   lookupEloDelta,
+  ratedExternalMatchIds,
   ratedOutcomeMatchIds,
   withEloDeltas,
 } from "@/lib/matches/elo-delta";
@@ -75,34 +76,58 @@ describe("feed matches", () => {
     { match_id: "m1", player_id: "a", delta: 10 },
     { match_id: "m1", player_id: "b", delta: -10 },
     { match_id: "wo", player_id: "a", delta: 5 },
-    { match_id: "lt", player_id: "a", delta: 5 },
+    { match_id: null, external_match_id: "lt", player_id: "a", delta: 7 },
+    { match_id: null, external_match_id: "ltd", player_id: "a", delta: 4 },
+    { match_id: null, external_match_id: "ltd", player_id: "c", delta: 3 },
   ]);
 
-  it("only played PlayTennis matches without walkover are eligible", () => {
+  it("splits eligible ids by source: played, no walkover", () => {
     const list = [
       match({}),
       match({ id: "wo", walkover: true }),
       match({ id: "up", status: "upcoming" }),
       match({ id: "lt", source: "liga_tennisa" }),
+      match({ id: "ltwo", source: "liga_tennisa", walkover: true }),
     ];
-    expect(eloDeltaMatchIds(list)).toEqual(["m1"]);
+    expect(eloDeltaMatchIds(list)).toEqual({ ours: ["m1"], lt: ["lt"] });
     const out = withEloDeltas(list, map);
     expect(out[0].sides.map((s) => s[0].eloDelta)).toEqual([10, -10]);
     expect(out[1].sides[0][0].eloDelta).toBeNull();
-    expect(out[3].sides[0][0].eloDelta).toBeNull();
   });
 
-  it("fills each doubles partner separately", () => {
+  it("shows the LT delta only next to the linked player", () => {
+    const lt = match({ id: "lt", source: "liga_tennisa", sides: [[p("a")], [p(null, "Shadow")]] });
+    const out = withEloDeltas([lt], map)[0];
+    expect(out.sides[0][0].eloDelta).toBe(7);
+    expect(out.sides[1][0].eloDelta).toBeNull();
+  });
+
+  it("fills each doubles partner separately (LT doubles ladder)", () => {
     const doubles = match({
+      id: "ltd",
+      source: "liga_tennisa",
       isDoubles: true,
       sides: [
-        [p("a"), p("c")],
-        [p("b"), p(null)],
+        [p("a"), p(null)],
+        [p("b"), p("c")],
       ],
     });
     const out = withEloDeltas([doubles], map)[0];
-    expect(out.sides[0].map((x) => x.eloDelta)).toEqual([10, null]);
-    expect(out.sides[1].map((x) => x.eloDelta)).toEqual([-10, null]);
+    expect(out.sides[0].map((x) => x.eloDelta)).toEqual([4, null]);
+    expect(out.sides[1].map((x) => x.eloDelta)).toEqual([null, 3]);
+  });
+});
+
+describe("ratedExternalMatchIds", () => {
+  it("keeps LT matches with a winner or sets, never walkovers", () => {
+    expect(
+      ratedExternalMatchIds([
+        { id: "w", winner_side: 1, score: { walkover: false, sets: [{}] } },
+        { id: "s", winner_side: null, score: { walkover: false, sets: [{}] } },
+        { id: "wo", winner_side: 2, score: { walkover: true, sets: [] } },
+        { id: "up", winner_side: null, score: null },
+      ]),
+    ).toEqual(["w", "s"]);
   });
 });
 

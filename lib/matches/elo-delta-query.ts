@@ -3,21 +3,34 @@ import { eloDeltaMap, type EloDeltaMap, type EloDeltaRow } from "@/lib/matches/e
 
 const BATCH = 150;
 
-/** Our Elo change per (match, player) for PlayTennis matches; public data (rating_history RLS). */
-export async function loadEloDeltas(matchIds: readonly string[]): Promise<EloDeltaMap> {
-  const ids = [...new Set(matchIds)];
-  if (ids.length === 0) return eloDeltaMap([]);
+/**
+ * Our Elo change per (match, player): PlayTennis matches by `match_id`, Liga
+ * Tennisa matches by `external_match_id` (linked players only by design of
+ * recalc_ratings_full). Public data (rating_history RLS).
+ */
+export async function loadEloDeltas(
+  matchIds: readonly string[],
+  externalMatchIds: readonly string[] = [],
+): Promise<EloDeltaMap> {
   const supabase = createSupabaseAnonClient();
-  const batches: string[][] = [];
-  for (let i = 0; i < ids.length; i += BATCH) batches.push(ids.slice(i, i + BATCH));
+  const batches: Array<{ column: "match_id" | "external_match_id"; ids: string[] }> = [];
+  for (const [column, list] of [
+    ["match_id", matchIds],
+    ["external_match_id", externalMatchIds],
+  ] as const) {
+    const ids = [...new Set(list)];
+    for (let i = 0; i < ids.length; i += BATCH)
+      batches.push({ column, ids: ids.slice(i, i + BATCH) });
+  }
+  if (batches.length === 0) return eloDeltaMap([]);
   const results = await Promise.all(
     batches.map(
-      (batch) =>
+      ({ column, ids }) =>
         supabase
           .from("rating_history")
-          .select("match_id, player_id, delta")
+          .select("match_id, external_match_id, player_id, delta")
           .eq("reason", "match")
-          .in("match_id", batch) as unknown as Promise<{
+          .in(column, ids) as unknown as Promise<{
           data: EloDeltaRow[] | null;
           error: { message: string } | null;
         }>,

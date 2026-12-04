@@ -137,7 +137,8 @@ export async function loadMatchTimeline(
     return { matches: [], total: 0, hasBefore: false, hasAfter: false, failed: true };
   }
   const merged = mergeTimeline(before.rows, after.rows);
-  const matches = withEloDeltas(merged, await loadEloDeltas(eloDeltaMatchIds(merged)));
+  const deltaIds = eloDeltaMatchIds(merged);
+  const matches = withEloDeltas(merged, await loadEloDeltas(deltaIds.ours, deltaIds.lt));
   return {
     matches,
     total: typeof total.count === "number" ? total.count : matches.length,
