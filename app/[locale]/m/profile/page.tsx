@@ -18,6 +18,7 @@ import { loadMyRatingTab, type EloPoint, type RatingMatchRow } from "@/lib/ratin
 import { loadMyProfileHeaderStats } from "@/app/[locale]/(player)/me/profile/actions";
 import { getLevelBand } from "@/lib/rating/levels";
 import { lastEloMove, type EloMove } from "@/lib/rating/last-move";
+import { LIGA_TENNISA_CLUB_SLUG } from "@/lib/clubs/liga-tennisa";
 import { ltClubFeedHref, ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
 import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
@@ -165,12 +166,15 @@ export default async function MobileProfilePage({ params }: Props) {
     loadMyProfileHeaderStats(),
     supabase
       .from("club_members")
-      .select("club_id, clubs!inner(name)")
+      .select("club_id, clubs!inner(name, slug)")
       .eq("user_id", user.id)
       .eq("status", "approved")
       .eq("is_primary", true)
       .maybeSingle() as unknown as Promise<{
-      data: { club_id: string; clubs: { name: string } | Array<{ name: string }> } | null;
+      data: {
+        club_id: string;
+        clubs: { name: string; slug: string } | Array<{ name: string; slug: string }>;
+      } | null;
     }>,
     loadPlayerLtMatches(user.id, { surface: "mobile", limit: RECENT_LIMIT }),
     getMyMatchRowLabels(),
@@ -180,7 +184,9 @@ export default async function MobileProfilePage({ params }: Props) {
   const eloDoubles = ratingDoubles?.hero.current_elo ?? profile?.current_elo_doubles ?? 1000;
   const band = getLevelBand(elo);
   const clubRef = primaryClub?.clubs;
-  const clubName = Array.isArray(clubRef) ? clubRef[0]?.name : clubRef?.name;
+  const primary = Array.isArray(clubRef) ? clubRef[0] : clubRef;
+  const clubName = primary?.name;
+  const showLtClub = lt != null && primary?.slug !== LIGA_TENNISA_CLUB_SLUG;
   const delta30 = rating?.hero.delta_30d ?? 0;
   const ptMove = (history: EloPoint[] | undefined) =>
     lastEloMove(
@@ -235,7 +241,7 @@ export default async function MobileProfilePage({ params }: Props) {
               {clubName}
             </span>
           ) : null}
-          {lt ? (
+          {showLtClub ? (
             <Link
               href={ltClubFeedHref("mobile", user.id) as never}
               className="inline-flex items-center rounded-full bg-[#1C2541]/80 px-3 py-1.5 text-[11.5px] font-bold text-white transition-opacity active:opacity-85"

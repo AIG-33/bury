@@ -26,6 +26,7 @@ import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
 import { ratedExternalMatchIds, lookupEloDelta } from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { loadPublicEloHistory } from "@/lib/rating/public-elo-history";
+import { LIGA_TENNISA_CLUB_SLUG } from "@/lib/clubs/liga-tennisa";
 import { ltClubFeedHref, newestFirst } from "@/lib/rating/my-matches";
 import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
 
@@ -125,6 +126,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
     loadLtCardForProfile(id),
   ]);
   if (!profile) notFound();
+  const showLtClub = ltCard != null && !playerClubs.some((c) => c.slug === LIGA_TENNISA_CLUB_SLUG);
   const tLt = await getTranslations("ltPlayer");
   const tRating = await getTranslations("rating");
   const ltRecent = (ltCard?.matches ?? [])
@@ -406,7 +408,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
       )}
 
       {/* Clubs + per-club internal ratings */}
-      {(playerClubs.length > 0 || ltCard) && (
+      {(playerClubs.length > 0 || showLtClub) && (
         <Surface variant="card" as="section">
           <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-grass-900">
             <Users className="h-4 w-4 text-grass-700" />
@@ -461,7 +463,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                 </div>
               </li>
             ))}
-            {ltCard && (
+            {showLtClub && ltCard && (
               <li className="surface-row lift-on-hover">
                 <div className="flex items-center gap-3">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1C2541] font-display text-[13px] font-extrabold text-white">
