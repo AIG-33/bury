@@ -3,8 +3,7 @@ import { Link } from "@/i18n/routing";
 import { playerInitials } from "@/lib/matches/feed";
 import type { EloMove } from "@/lib/rating/last-move";
 
-// Home hero card: the player's photo on the full height of the card, the two
-// ladders on the right — PlayTennis Elo and Liga Tennisa Elo, each with the
+// Home hero card: a square player photo, the two ladders on the right — PlayTennis Elo and Liga Tennisa Elo, each with the
 // change after the last match and a tap-through to its history screen.
 
 export type HomeRatingCardLabels = {
@@ -62,7 +61,7 @@ function EloRow({
     <Link
       href={href as never}
       aria-label={labels.aria(label, elo, tile.move ? signed(tile.move.delta) : labels.noMove)}
-      className="flex min-h-[48px] items-center gap-2 rounded-[13px] bg-white/[0.08] px-2.5 py-1.5 transition-colors active:bg-white/[0.16]"
+      className="flex min-h-[52px] items-center gap-2 rounded-[13px] bg-white/[0.08] px-2.5 py-1.5 transition-colors active:bg-white/[0.16] min-[390px]:min-h-[58px] min-[420px]:min-h-[62px]"
     >
       <span
         aria-hidden
@@ -98,19 +97,23 @@ export function HomeRatingCard({
   labels: HomeRatingCardLabels;
 }) {
   return (
-    <div className="glass-on-dark mt-4 flex gap-3 rounded-[20px] p-2.5">
+    <div className="glass-on-dark mt-4 flex items-center gap-3 rounded-[20px] p-2.5">
       <Link
         href={"/m/profile" as never}
         aria-label={labels.profile}
-        className="relative w-[104px] shrink-0 overflow-hidden rounded-[15px] bg-grass-900/40 transition-opacity active:opacity-85 min-[400px]:w-[116px]"
+        className="relative aspect-square w-[112px] shrink-0 overflow-hidden rounded-[15px] bg-grass-900/40 transition-opacity active:opacity-85 min-[390px]:w-[128px] min-[420px]:w-[140px]"
       >
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img
+            src={avatarUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
         ) : (
           <span
             aria-hidden
-            className="absolute inset-0 grid place-items-center font-display text-[34px] font-extrabold text-ball-500"
+            className="absolute inset-0 grid place-items-center font-display text-[38px] font-extrabold text-ball-500 min-[390px]:text-[42px] min-[420px]:text-[46px]"
             style={{ background: "linear-gradient(160deg,#1C6B40,#12331F)" }}
           >
             {playerInitials(name)}
@@ -122,7 +125,7 @@ export function HomeRatingCard({
           </span>
         ) : null}
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
         <EloRow href="/m/rating/pt" label={labels.pt} tile={pt} labels={labels} accent="#C3E84F" />
         {lt ? (
           <EloRow
@@ -135,14 +138,18 @@ export function HomeRatingCard({
         ) : (
           <Link
             href={"/onboarding/import-lt" as never}
-            className="flex min-h-[48px] items-center gap-2 rounded-[13px] border border-dashed border-white/25 px-2.5 py-1.5 transition-colors active:bg-white/[0.08]"
+            className="flex min-h-[52px] items-center gap-2 rounded-[13px] border border-dashed border-white/25 px-2.5 py-1.5 transition-colors active:bg-white/[0.08] min-[390px]:min-h-[58px] min-[420px]:min-h-[62px]"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[10px] font-bold uppercase tracking-[0.6px] text-white/65">
                 {labels.ltLinkTitle}
               </span>
               <span className="mt-0.5 flex items-center gap-1.5 text-[13px] font-extrabold leading-tight text-[#B9CCFF]">
-                <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
+                <Link2
+                  className="hidden h-3.5 w-3.5 shrink-0 min-[390px]:block"
+                  strokeWidth={2.4}
+                  aria-hidden
+                />
                 <span className="truncate">{labels.ltLinkBody}</span>
               </span>
             </span>
