@@ -27,7 +27,7 @@ const league: RatingLtMatchRow = {
   is_doubles: false,
   i_am_winner: false,
   sets: [{ p1_games: 4, p2_games: 6 }],
-  opponent: { name: "Иван", profile_id: null, profile_url: null },
+  opponent: { name: "Иван", profile_id: null, profile_url: null, external_id: "42" },
   opponent_partner_name: null,
   my_partner_name: null,
   tournament: { external_id: "77", name: "Cup" },
@@ -44,6 +44,7 @@ describe("ptHistoryMatches", () => {
     ]);
     expect(rows[1].sets).toEqual([{ p1: 6, p2: 3 }]);
     expect(rows[0].tournament?.href).toBe("/m/tournaments/lt/77");
+    expect(rows[0].opponents[0].href).toBe("/players/lt/42");
   });
 });
 

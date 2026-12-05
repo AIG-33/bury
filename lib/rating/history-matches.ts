@@ -7,6 +7,7 @@
 import type { LtCardMatch } from "@/lib/external-tournaments/player-card";
 import type { LtDiscipline } from "@/lib/external-tournaments/lt-elo";
 import type { RatingLtMatchRow, RatingMatchRow } from "@/lib/rating/history";
+import { viewerSets } from "@/lib/rating/my-matches";
 
 export type HistoryPerson = { name: string; href: string | null };
 
@@ -48,9 +49,7 @@ export function ptHistoryMatches(
         m.tournament_id && m.tournament_name
           ? { name: m.tournament_name, href: `/m/tournaments/${m.tournament_id}` }
           : null,
-      sets: (m.sets ?? []).map((s) =>
-        m.is_p1 ? { p1: s.p1_games, p2: s.p2_games } : { p1: s.p2_games, p2: s.p1_games },
-      ),
+      sets: viewerSets(m.sets, m.is_p1),
       note: null,
       delta: m.delta,
     }));
@@ -62,7 +61,9 @@ export function ptHistoryMatches(
     opponents: [
       {
         name: m.opponent.name,
-        href: m.opponent.profile_id ? `/players/${m.opponent.profile_id}` : null,
+        href: m.opponent.profile_id
+          ? `/players/${m.opponent.profile_id}`
+          : `/players/lt/${m.opponent.external_id}`,
       },
       ...(m.opponent_partner_name ? [{ name: m.opponent_partner_name, href: null }] : []),
     ],

@@ -1,7 +1,10 @@
 import { Link } from "@/i18n/routing";
 import { ArrowRight, Award, Flame, Medal, ShieldCheck, Trophy } from "lucide-react";
 import { EmptyState } from "@/components/help/empty-state";
-import type { EloPoint, RatingMatchRow } from "@/lib/rating/history";
+import { PlayerEloDeltas } from "@/components/match/elo-delta-badge";
+import type { MyMatchRowLabels } from "@/components/rating/my-match-row";
+import type { EloPoint } from "@/lib/rating/history";
+import type { MyMatch } from "@/lib/rating/my-matches";
 
 // =============================================================================
 // Profile overview (redesign spec §4.6): two columns under the dark header —
@@ -40,13 +43,16 @@ const RECENT_LIMIT = 5;
 export function ProfileOverview({
   locale,
   matches,
+  rowLabels,
   history,
   stats,
   eloStatus,
   copy,
 }: {
   locale: string;
-  matches: RatingMatchRow[];
+  /** PlayTennis + Liga Tennisa, newest first (lib/rating/my-matches.ts). */
+  matches: MyMatch[];
+  rowLabels: MyMatchRowLabels;
   history: EloPoint[];
   stats: { matches_total: number; wins: number };
   eloStatus: "provisional" | "established";
@@ -107,7 +113,13 @@ export function ProfileOverview({
         ) : (
           <ul className="space-y-2">
             {recent.map((m) => (
-              <MatchRow key={m.id} m={m} copy={copy.recent} dateFmt={dateFmt} />
+              <MatchRow
+                key={`${m.source}-${m.id}`}
+                m={m}
+                copy={copy.recent}
+                rowLabels={rowLabels}
+                dateFmt={dateFmt}
+              />
             ))}
           </ul>
         )}
@@ -168,60 +180,69 @@ export function ProfileOverview({
 function MatchRow({
   m,
   copy,
+  rowLabels,
   dateFmt,
 }: {
-  m: RatingMatchRow;
+  m: MyMatch;
   copy: ProfileOverviewCopy["recent"];
+  rowLabels: MyMatchRowLabels;
   dateFmt: Intl.DateTimeFormat;
 }) {
-  const won = m.i_am_winner === true;
-  const cancelled = m.outcome === "cancelled";
-
-  const score = (m.sets ?? [])
-    .map((s) => {
-      const my = m.is_p1 ? s.p1_games : s.p2_games;
-      const their = m.is_p1 ? s.p2_games : s.p1_games;
-      return `${my}–${their}`;
-    })
-    .join(" ");
+  const isLt = m.source === "lt";
+  const score = m.sets.map((s) => `${s.p1}–${s.p2}`).join(" ");
+  const opponent = m.opponents.map((p) => p.name).join(" / ") || "—";
+  const href = m.opponents[0]?.href ?? null;
 
   return (
     <li className="surface-row flex flex-wrap items-center gap-x-3 gap-y-1">
       <span
         className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 font-mono text-[12px] font-bold ${
-          cancelled
+          m.won == null
             ? "bg-ink-100 text-ink-500"
-            : won
+            : m.won
               ? "bg-pt-lime text-[#123320]"
               : "bg-clay-50 text-clay-700 ring-1 ring-clay-200"
         }`}
-        aria-label={cancelled ? copy.cancelled : won ? copy.won : copy.lost}
+        aria-label={m.won == null ? copy.cancelled : m.won ? copy.won : copy.lost}
       >
-        {cancelled ? "·" : won ? "W" : "L"}
+        {m.won == null ? "·" : m.won ? "W" : "L"}
       </span>
 
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-[14px] font-semibold text-ink-900">
-          {m.opponent.display_name ?? "—"}
+          {href ? (
+            <Link
+              href={href as never}
+              rel={isLt && href.startsWith("/players/lt/") ? "nofollow" : undefined}
+              className="hover:text-grass-700"
+            >
+              {opponent}
+            </Link>
+          ) : (
+            opponent
+          )}
         </p>
-        <p className="text-[11px] text-ink-500">{dateFmt.format(new Date(m.played_at))}</p>
+        <p className="flex min-w-0 items-center gap-1 text-[11px] text-ink-500">
+          {isLt ? (
+            <span className="shrink-0 rounded-full bg-[#1C2541] px-1.5 py-px text-[9.5px] font-bold leading-[14px] text-white">
+              {rowLabels.ltClub}
+            </span>
+          ) : null}
+          <span className="truncate">
+            {[m.tournament?.name, m.playedAt ? dateFmt.format(new Date(m.playedAt)) : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </p>
       </div>
 
-      {score && (
+      {(score || m.note) && (
         <span className="font-mono text-[13px] font-semibold tabular-nums text-ink-800">
-          {score}
+          {score || (m.note === "walkover" ? rowLabels.walkover : rowLabels.retired)}
         </span>
       )}
 
-      {m.delta != null && (
-        <span
-          className={`font-mono text-[12px] font-bold tabular-nums ${
-            m.delta > 0 ? "text-grass-700" : m.delta < 0 ? "text-clay-700" : "text-ink-500"
-          }`}
-        >
-          {m.delta > 0 ? `+${m.delta}` : m.delta}
-        </span>
-      )}
+      <PlayerEloDeltas league={m.ltDelta} ours={m.ptDelta} isLt={isLt} labels={rowLabels.deltas} />
     </li>
   );
 }

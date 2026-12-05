@@ -1,7 +1,8 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Trophy, Users } from "lucide-react";
-import { Link } from "@/i18n/routing";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
+import { MyMatchRow } from "@/components/rating/my-match-row";
+import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
 import { MContent, MEmptyState, MSegment, MStickyHeader } from "@/components/mobile/m-ui";
 import {
   MFilterChips,
@@ -11,7 +12,13 @@ import {
 } from "@/components/mobile/m-header-tools";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadMyRatingTab, type RatingMatchRow } from "@/lib/rating/history";
-import { computeRecord, formatSetsScore } from "@/lib/mobile/format";
+import {
+  mergeMyMatches,
+  myMatchFromPt,
+  myMatchRecord,
+  type MyMatch,
+} from "@/lib/rating/my-matches";
+import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { MatchTimeline } from "@/components/match/match-timeline";
 import { parseTimelineRequest } from "@/lib/matches/timeline";
 import { feedQueryString, hasActiveFilters, parseFeedFilters } from "@/lib/matches/feed";
@@ -83,32 +90,51 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
 
   // Two independent ladders → two loads, merged into one timeline. Each row
   // carries is_doubles + partner names, so the list can label pair matches.
-  const [singlesTab, doublesTab] = user
-    ? await Promise.all([loadMyRatingTab("singles"), loadMyRatingTab("doubles")])
-    : [null, null];
-  let matches = [...(singlesTab?.recentMatches ?? []), ...(doublesTab?.recentMatches ?? [])]
-    .filter((m) => m.outcome === "completed")
-    .sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at));
+  // Liga Tennisa matches of a linked account join as one more club.
+  const [singlesTab, doublesTab, ltMatches, rowLabels] = await Promise.all([
+    user ? loadMyRatingTab("singles") : null,
+    user ? loadMyRatingTab("doubles") : null,
+    user ? loadPlayerLtMatches(user.id, { surface: "mobile", limit: 60 }) : null,
+    getMyMatchRowLabels(),
+  ]);
+  const ptRows = (rows: RatingMatchRow[] | undefined) =>
+    (rows ?? []).flatMap((m) => {
+      const row = myMatchFromPt(m, "mobile");
+      return row ? [row] : [];
+    });
+  let matches = mergeMyMatches(
+    ptRows(singlesTab?.recentMatches),
+    ptRows(doublesTab?.recentMatches),
+    ltMatches?.matches ?? [],
+  );
 
   // -- Filters ---------------------------------------------------------------
   const q = sp.q?.trim().toLowerCase() ?? "";
   if (q) {
-    matches = matches.filter((m) => (m.opponent.display_name ?? "").toLowerCase().includes(q));
+    matches = matches.filter((m) => m.opponents.some((p) => p.name.toLowerCase().includes(q)));
   }
-  if (sp.result === "wins") matches = matches.filter((m) => m.i_am_winner === true);
-  if (sp.result === "losses") matches = matches.filter((m) => m.i_am_winner === false);
+  if (sp.result === "wins") matches = matches.filter((m) => m.won === true);
+  if (sp.result === "losses") matches = matches.filter((m) => m.won === false);
   if (sp.period === "30" || sp.period === "90") {
     const cutoff = Date.now() - Number(sp.period) * 24 * 3600_000;
-    matches = matches.filter((m) => Date.parse(m.played_at) >= cutoff);
+    matches = matches.filter((m) => m.playedAt != null && Date.parse(m.playedAt) >= cutoff);
   }
 
   // -- Summary ---------------------------------------------------------------
-  const record = computeRecord(matches.map((m) => m.i_am_winner));
-  const form = matches.slice(0, 5).map((m) => m.i_am_winner === true);
+  const record = myMatchRecord(matches);
+  const form = matches
+    .filter((m) => m.won != null && m.note !== "walkover")
+    .slice(0, 5)
+    .map((m) => m.won === true);
 
   // -- Club names for the "Клубы" grouping ------------------------------------
   const tournamentIds = Array.from(
-    new Set(matches.map((m) => m.tournament_id).filter((x): x is string => !!x)),
+    new Set(
+      matches
+        .filter((m) => m.source === "pt")
+        .map((m) => m.tournament?.key.slice(3))
+        .filter((x): x is string => !!x),
+    ),
   );
   const clubNameByTournament = new Map<string, string>();
   if (group === "clubs" && tournamentIds.length > 0) {
@@ -135,27 +161,29 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
     timeZone: "Europe/Minsk",
   });
 
-  const groupKeyOf = (m: RatingMatchRow): string => {
-    if (group === "tournaments") return m.tournament_name ?? t("matches.group_friendly");
+  const groupLabelOf = (m: MyMatch): string => {
+    if (group === "tournaments") return m.tournament?.name ?? t("matches.group_friendly");
     if (group === "clubs") {
-      return (
-        (m.tournament_id ? clubNameByTournament.get(m.tournament_id) : null) ??
-        t("matches.group_no_club")
-      );
+      if (m.source === "lt") return rowLabels.ltClub;
+      const id = m.tournament?.key.slice(3);
+      return (id ? clubNameByTournament.get(id) : null) ?? t("matches.group_no_club");
     }
-    const label = monthFmt.format(new Date(m.played_at));
+    if (!m.playedAt) return t("matches.group_friendly");
+    const label = monthFmt.format(new Date(m.playedAt));
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
+  const groupKeyOf = (m: MyMatch): string =>
+    group === "tournaments" ? (m.tournament?.key ?? "friendly") : groupLabelOf(m);
 
   const groupOrder: string[] = [];
-  const groups = new Map<string, RatingMatchRow[]>();
+  const groups = new Map<string, { label: string; list: MyMatch[] }>();
   for (const m of matches) {
     const key = groupKeyOf(m);
     if (!groups.has(key)) {
       groupOrder.push(key);
-      groups.set(key, []);
+      groups.set(key, { label: groupLabelOf(m), list: [] });
     }
-    groups.get(key)!.push(m);
+    groups.get(key)!.list.push(m);
   }
 
   const dateFmt = new Intl.DateTimeFormat(locale, {
@@ -308,8 +336,8 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
             ) : (
               <div className="mt-5 space-y-5">
                 {groupOrder.map((key) => {
-                  const list = groups.get(key)!;
-                  const eloSum = list.reduce((sum, m) => sum + (m.delta ?? 0), 0);
+                  const { label, list } = groups.get(key)!;
+                  const eloSum = list.reduce((sum, m) => sum + (m.ptDelta ?? 0), 0);
                   return (
                     <section key={key}>
                       <div className="mb-2 flex items-center gap-2">
@@ -323,7 +351,7 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
                           )}
                         </span>
                         <p className="min-w-0 flex-1 truncate text-[13px] font-extrabold text-ink-900">
-                          {key}
+                          {label}
                           <span className="ml-1.5 font-mono text-[11px] font-bold text-[#8AA093]">
                             {list.length}
                           </span>
@@ -341,62 +369,12 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
 
                       <ul className="space-y-[8px]">
                         {list.map((m) => (
-                          <li
-                            key={m.id}
-                            className="flex items-center gap-3 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
-                          >
-                            <span
-                              className={`grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-[12.5px] font-extrabold ${
-                                m.i_am_winner
-                                  ? "bg-grass-50 text-[#2C7A4C]"
-                                  : "bg-clay-100 text-clay-500"
-                              }`}
-                            >
-                              {m.i_am_winner ? t("common.result_w") : t("common.result_l")}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[14px] font-bold text-ink-900">
-                                {m.opponent.display_name ? (
-                                  <Link
-                                    /* No /m/players route — web profile is responsive. */
-                                    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                                    href={`/players/${m.opponent.id}` as any}
-                                    className="transition-opacity active:opacity-85"
-                                  >
-                                    {m.opponent.display_name}
-                                  </Link>
-                                ) : (
-                                  t("common.player_unknown")
-                                )}
-                                {m.is_doubles && m.opponent_partner_name
-                                  ? ` / ${m.opponent_partner_name}`
-                                  : null}
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] font-semibold text-ink-500">
-                                {[
-                                  dateFmt.format(new Date(m.played_at)),
-                                  m.is_doubles ? t("matches.doubles_badge") : null,
-                                  m.tournament_name ?? t("feed.friendly_match"),
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 flex-col items-end gap-0.5">
-                              <span className="font-mono text-[13.5px] font-bold tabular-nums text-ink-700">
-                                {formatSetsScore(m.sets, m.is_p1) || t("matches.no_score")}
-                              </span>
-                              {m.delta != null ? (
-                                <span
-                                  className={`font-mono text-[11px] font-bold tabular-nums ${
-                                    m.delta >= 0 ? "text-grass-600" : "text-clay-500"
-                                  }`}
-                                >
-                                  {m.delta >= 0 ? `+${m.delta}` : m.delta}
-                                </span>
-                              ) : null}
-                            </div>
-                          </li>
+                          <MyMatchRow
+                            key={`${m.source}-${m.id}`}
+                            m={m}
+                            labels={rowLabels}
+                            dateFmt={dateFmt}
+                          />
                         ))}
                       </ul>
                     </section>

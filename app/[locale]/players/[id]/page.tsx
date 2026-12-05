@@ -26,6 +26,7 @@ import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
 import { ratedExternalMatchIds, lookupEloDelta } from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { loadPublicEloHistory } from "@/lib/rating/public-elo-history";
+import { newestFirst } from "@/lib/rating/my-matches";
 import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
 
 type Props = { params: Promise<{ locale: string; id: string }> };
@@ -89,10 +90,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const t = await getTranslations({ locale, namespace: "playersPublic" });
   const name = profile.display_name ?? t("title");
-  const place = [
-    profile.city,
-    profile.country ? getCountryName(profile.country, locale) : null,
-  ]
+  const place = [profile.city, profile.country ? getCountryName(profile.country, locale) : null]
     .filter(Boolean)
     .join(", ");
   const description = place
@@ -148,6 +146,27 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
       ])
     : [[], null];
 
+  // Liga Tennisa reads as one more club: its matches join ours in one list.
+  const recentEntries = newestFirst(
+    [
+      ...profile.recent_matches.map((m) => ({
+        kind: "pt" as const,
+        key: `pt-${m.id}`,
+        at: m.played_at,
+        won: m.won,
+        m,
+      })),
+      ...ltRecent.map((m) => ({
+        kind: "lt" as const,
+        key: `lt-${m.id}`,
+        at: m.playedAt,
+        won: m.walkover || m.winnerSide == null ? null : m.winnerSide === m.side,
+        m,
+      })),
+    ],
+    (e) => e.at,
+  );
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -185,7 +204,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
           on desktop. On mobile it stacks as a big square photo above the info.
           Goal: the player's face is the first thing you see on the profile. */}
       <section className="grid gap-4 md:grid-cols-[minmax(240px,280px)_1fr] md:items-start">
-        <div className="relative md:row-span-2 mx-auto w-full max-w-[420px] md:max-w-none aspect-square md:aspect-auto md:h-full md:min-h-[320px] overflow-hidden rounded-3xl bg-gradient-to-br from-grass-100 via-ball-50 to-grass-50 ring-1 ring-grass-200/60 shadow-sm">
+        <div className="relative mx-auto aspect-square w-full max-w-[420px] overflow-hidden rounded-3xl bg-gradient-to-br from-grass-100 via-ball-50 to-grass-50 shadow-sm ring-1 ring-grass-200/60 md:row-span-2 md:aspect-auto md:h-full md:min-h-[320px] md:max-w-none">
           {profile.avatar_url ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -271,10 +290,10 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
               <Button asChild variant="primary" size="sm">
                 <Link
                   href={
-                    (isGuest
+                    isGuest
                       ? `/login?next=/${locale}/me/find?focus=${profile.id}`
                       : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        (`/me/find?focus=${profile.id}` as any))
+                        (`/me/find?focus=${profile.id}` as any)
                   }
                   rel={isGuest ? "nofollow" : undefined}
                 >
@@ -321,9 +340,9 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
       </section>
 
       {(() => {
-        const recent = profile.recent_matches
-          .filter((m) => m.won != null)
-          .map((m) => (m.won ? "W" : "L") as "W" | "L");
+        const recent = recentEntries
+          .filter((e) => e.won != null)
+          .map((e) => (e.won ? "W" : "L") as "W" | "L");
         if (recent.length === 0) return null;
         return (
           <Surface variant="card" as="section">
@@ -500,106 +519,101 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
           <Clock className="h-4 w-4 text-grass-700" />
           {t("detail.recent.title")}
         </h2>
-        {profile.recent_matches.length === 0 ? (
-          ltRecent.length > 0 ? null : (
+        {recentEntries.length === 0 ? (
           <EmptyState
             title={t("detail.recent.empty_title")}
             description={t("detail.recent.empty_body")}
           />
-          )
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
-            {profile.recent_matches.map((m) => (
-              <li key={m.id} className="surface-row lift-on-hover">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink-500">
-                      {m.is_tournament
-                        ? t("detail.recent.tournament_label")
-                        : t("detail.recent.friendly_label")}
-                      {m.is_doubles ? ` · ${t("detail.recent.doubles_label")}` : ""}
-                    </p>
-                    {m.tournament_name && (
-                      <p className="text-xs text-ink-700">{m.tournament_name}</p>
-                    )}
-                    <p className="mt-1 text-sm text-ink-900">
-                      <span className="text-ink-500">{t("detail.recent.vs")} </span>
-                      {m.opponent.id ? (
-                        <Link
-                          /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                          href={`/players/${m.opponent.id}` as any}
-                          className="font-semibold text-ink-900 transition hover:text-grass-700"
-                        >
-                          {m.opponent.name ?? "—"}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold">{m.opponent.name ?? "—"}</span>
-                      )}{" "}
-                      <EloDeltaBadge delta={m.opponent.elo_delta} {...eloDeltaLabels} />
-                    </p>
-                    {(m.venue_name || m.venue_city) && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-500">
-                        <MapPin className="h-3 w-3" />
-                        {[m.venue_name, m.venue_city].filter(Boolean).join(" · ")}
+            {recentEntries.map((e) => {
+              if (e.kind === "lt") {
+                return (
+                  <LtCardMatchRow
+                    key={e.key}
+                    m={e.m}
+                    t={tLt}
+                    dateFmt={fmtDate}
+                    mobile={false}
+                    ptDelta={ltPtDeltas ? lookupEloDelta(ltPtDeltas, e.m.id, id) : null}
+                    clubLabel={tLt("club_label")}
+                  />
+                );
+              }
+              const m = e.m;
+              return (
+                <li key={e.key} className="surface-row lift-on-hover">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink-500">
+                        {m.is_tournament
+                          ? t("detail.recent.tournament_label")
+                          : t("detail.recent.friendly_label")}
+                        {m.is_doubles ? ` · ${t("detail.recent.doubles_label")}` : ""}
                       </p>
-                    )}
-                    {m.played_at && (
-                      <p className="mt-0.5 text-[11px] text-ink-500">
-                        {fmtDate.format(new Date(m.played_at))}
+                      {m.tournament_name && (
+                        <p className="text-xs text-ink-700">{m.tournament_name}</p>
+                      )}
+                      <p className="mt-1 text-sm text-ink-900">
+                        <span className="text-ink-500">{t("detail.recent.vs")} </span>
+                        {m.opponent.id ? (
+                          <Link
+                            /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                            href={`/players/${m.opponent.id}` as any}
+                            className="font-semibold text-ink-900 transition hover:text-grass-700"
+                          >
+                            {m.opponent.name ?? "—"}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold">{m.opponent.name ?? "—"}</span>
+                        )}{" "}
+                        <EloDeltaBadge delta={m.opponent.elo_delta} {...eloDeltaLabels} />
                       </p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={
-                        "font-mono text-base font-bold tabular-nums " +
-                        (m.won === true
-                          ? "text-grass-700"
+                      {(m.venue_name || m.venue_city) && (
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-500">
+                          <MapPin className="h-3 w-3" />
+                          {[m.venue_name, m.venue_city].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                      {m.played_at && (
+                        <p className="mt-0.5 text-[11px] text-ink-500">
+                          {fmtDate.format(new Date(m.played_at))}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={
+                          "font-mono text-base font-bold tabular-nums " +
+                          (m.won === true
+                            ? "text-grass-700"
+                            : m.won === false
+                              ? "text-clay-700"
+                              : "text-ink-500")
+                        }
+                      >
+                        {m.score_for_player}
+                      </p>
+                      <p className="text-[10.5px] uppercase tracking-wider text-ink-500">
+                        {m.won === true
+                          ? t("detail.recent.result_win")
                           : m.won === false
-                            ? "text-clay-700"
-                            : "text-ink-500")
-                      }
-                    >
-                      {m.score_for_player}
-                    </p>
-                    <p className="text-[10.5px] uppercase tracking-wider text-ink-500">
-                      {m.won === true
-                        ? t("detail.recent.result_win")
-                        : m.won === false
-                          ? t("detail.recent.result_loss")
-                          : t("detail.recent.result_unknown")}{" "}
-                      <EloDeltaBadge delta={m.elo_delta} {...eloDeltaLabels} />
-                    </p>
+                            ? t("detail.recent.result_loss")
+                            : t("detail.recent.result_unknown")}{" "}
+                        <EloDeltaBadge delta={m.elo_delta} {...eloDeltaLabels} />
+                      </p>
+                    </div>
                   </div>
-                </div>
-                {m.is_doubles && (
-                  <p className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-ink-500">
-                    <Users className="h-3 w-3" />
-                    {t("detail.recent.doubles_label")}
-                  </p>
-                )}
-              </li>
-            ))}
+                  {m.is_doubles && (
+                    <p className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-ink-500">
+                      <Users className="h-3 w-3" />
+                      {t("detail.recent.doubles_label")}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-        )}
-        {ltRecent.length > 0 && (
-          <>
-            <h3 className="pt-2 font-display text-sm font-bold text-grass-900">
-              {tLt("profile_lt_matches")}
-            </h3>
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {ltRecent.map((m) => (
-                <LtCardMatchRow
-                  key={m.id}
-                  m={m}
-                  t={tLt}
-                  dateFmt={fmtDate}
-                  mobile={false}
-                  ptDelta={ltPtDeltas ? lookupEloDelta(ltPtDeltas, m.id, id) : null}
-                />
-              ))}
-            </ul>
-          </>
         )}
       </section>
     </div>

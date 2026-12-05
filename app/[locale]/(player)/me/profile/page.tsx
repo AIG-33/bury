@@ -13,6 +13,9 @@ import { loadMyProfile, loadMyProfileHeaderStats, loadTelegramLinkState } from "
 import { loadMyCoachApplications } from "../become-coach/actions";
 import { loadMyExternalRating } from "@/lib/rating/external/actions-impl";
 import { loadMyRatingTab } from "@/lib/rating/history";
+import { ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
+import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
+import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
 import { WEEKDAYS, TIME_SLOTS } from "@/lib/profile/schema";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -30,12 +33,33 @@ export default async function ProfilePage({ params }: Props) {
   if (!result.ok) redirect(`/${locale}/login`);
 
   const { profile } = result;
-  const [externalRating, telegramState, headerStats, ratingTab] = await Promise.all([
+  const [
+    externalRating,
+    telegramState,
+    headerStats,
+    ratingTab,
+    ratingTabDoubles,
+    ltMatches,
+    rowLabels,
+  ] = await Promise.all([
     loadMyExternalRating(),
     loadTelegramLinkState(),
     loadMyProfileHeaderStats(),
     loadMyRatingTab(),
+    loadMyRatingTab("doubles", { historyLimit: 1, matchesLimit: 10 }),
+    loadPlayerLtMatches(profile.id, { surface: "web", limit: 10 }),
+    getMyMatchRowLabels(),
   ]);
+  const ltTiles = ltMatches ? ltEloTiles(ltMatches.card) : null;
+  const recentMatches = mergeMyMatches(
+    [...(ratingTab?.recentMatches ?? []), ...(ratingTabDoubles?.recentMatches ?? [])].flatMap(
+      (m) => {
+        const row = myMatchFromPt(m, "web");
+        return row ? [row] : [];
+      },
+    ),
+    ltMatches?.matches ?? [],
+  );
   const tTg = await getTranslations("telegramLink");
 
   // Surface the "become a coach" entry point right inside the player profile.
@@ -243,6 +267,18 @@ export default async function ProfilePage({ params }: Props) {
               label: t("header.stats.elo_doubles"),
               value: String(profile.current_elo_doubles),
             },
+            ...(ltTiles
+              ? [
+                  {
+                    label: t("header.stats.elo_lt_singles"),
+                    value: ltTiles.singles.elo != null ? String(ltTiles.singles.elo) : "—",
+                  },
+                  {
+                    label: t("header.stats.elo_lt_doubles"),
+                    value: ltTiles.doubles.elo != null ? String(ltTiles.doubles.elo) : "—",
+                  },
+                ]
+              : []),
             { label: t("header.stats.matches"), value: String(headerStats.matches_total) },
             { label: t("header.stats.wins"), value: String(headerStats.wins) },
             {
@@ -263,7 +299,8 @@ export default async function ProfilePage({ params }: Props) {
       {/* Spec §4.6: recent matches + achievements + ELO mini-chart. */}
       <ProfileOverview
         locale={locale}
-        matches={ratingTab?.recentMatches ?? []}
+        matches={recentMatches}
+        rowLabels={rowLabels}
         history={ratingTab?.history ?? []}
         stats={{ matches_total: headerStats.matches_total, wins: headerStats.wins }}
         eloStatus={profile.elo_status}
@@ -367,11 +404,7 @@ export default async function ProfilePage({ params }: Props) {
         }}
       />
 
-      <ProfileForm
-        locale={locale as "ru" | "en"}
-        profile={profile}
-        copy={copy}
-      />
+      <ProfileForm locale={locale as "ru" | "en"} profile={profile} copy={copy} />
 
       {profile.email && (
         <ChangePasswordCard

@@ -13,6 +13,8 @@ import {
 } from "@/lib/profile/schema";
 import { mintTelegramLinkToken } from "@/lib/telegram/link-token";
 import { DEFAULT_COUNTRY } from "@/lib/geo/countries";
+import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
+import { combineHeaderStats } from "@/lib/rating/my-matches";
 
 // =============================================================================
 // Types returned to UI (server → client safe)
@@ -137,7 +139,7 @@ export async function loadMyProfileHeaderStats(): Promise<ProfileHeaderStats> {
 
   // There is no `winner_id` column — the winner is `winner_side` ("p1"/"p2")
   // resolved against the side the player is on.
-  const [totalRes, winsRes] = await Promise.all([
+  const [totalRes, winsRes, ltCard] = await Promise.all([
     supabase
       .from("matches")
       .select("id", { count: "exact", head: true })
@@ -146,19 +148,15 @@ export async function loadMyProfileHeaderStats(): Promise<ProfileHeaderStats> {
     supabase
       .from("matches")
       .select("id", { count: "exact", head: true })
-      .or(
-        `and(p1_id.eq.${user.id},winner_side.eq.p1),and(p2_id.eq.${user.id},winner_side.eq.p2)`,
-      )
+      .or(`and(p1_id.eq.${user.id},winner_side.eq.p1),and(p2_id.eq.${user.id},winner_side.eq.p2)`)
       .eq("outcome", "completed"),
+    loadLtCardForProfile(user.id),
   ]);
 
-  const total = totalRes.count ?? 0;
-  const wins = winsRes.count ?? 0;
-  return {
-    matches_total: total,
-    wins,
-    winrate: total > 0 ? Math.round((wins / total) * 100) : null,
-  };
+  return combineHeaderStats(
+    { matches_total: totalRes.count ?? 0, wins: winsRes.count ?? 0 },
+    ltCard?.record ?? null,
+  );
 }
 
 export type SaveResult =

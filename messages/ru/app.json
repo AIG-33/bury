@@ -1873,6 +1873,8 @@
       "stats": {
         "elo_singles": "ELO · одиночный",
         "elo_doubles": "ELO · парный",
+        "elo_lt_singles": "Лига тенниса · одиночный",
+        "elo_lt_doubles": "Лига тенниса · парный",
         "matches": "Матчи",
         "wins": "Победы",
         "winrate": "Винрейт"
@@ -5394,7 +5396,10 @@
       "chart_title": "Динамика ELO · 30 дней",
       "recent_matches": "Последние матчи",
       "empty_matches_title": "Матчей пока нет",
-      "empty_matches_body": "Сыграйте первый матч — и здесь появится история с изменением ELO."
+      "empty_matches_body": "Сыграйте первый матч — и здесь появится история с изменением ELO.",
+      "stat_lt_singles": "Лига тенниса · одиночный",
+      "stat_lt_doubles": "Лига тенниса · парный",
+      "all_matches": "Все мои матчи"
     },
     "game": {
       "title": "Игра",
@@ -5890,6 +5895,7 @@
     "lt_chart_title": "Эло Лиги тенниса",
     "pt_delta_aria": "Эло PlayTennis {delta}",
     "pt_delta_hint": "Изменение рейтинга PlayTennis за этот матч",
-    "pt_short": "PT"
+    "pt_short": "PT",
+    "club_label": "Лига тенниса"
   }
 }

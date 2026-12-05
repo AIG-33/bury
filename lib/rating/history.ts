@@ -77,7 +77,13 @@ export type RatingLtMatchRow = {
   i_am_winner: boolean;
   sets: RatingMatchSet[];
   /** Opponent captain; `profile_id` when they also have a PlayTennis account. */
-  opponent: { name: string; profile_id: string | null; profile_url: string | null };
+  opponent: {
+    name: string;
+    profile_id: string | null;
+    profile_url: string | null;
+    /** Liga Tennisa player id — our mirror card is /players/lt/{external_id}. */
+    external_id: string;
+  };
   opponent_partner_name: string | null;
   my_partner_name: string | null;
   tournament: { external_id: string; name: string };
@@ -230,9 +236,7 @@ export async function loadMyRatingTab(
       .from("public_player_basic")
       .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
       .in("id", opponentIds)) as {
-      data: Array<
-        RatingMatchRow["opponent"] & { current_elo_doubles: number }
-      > | null;
+      data: Array<RatingMatchRow["opponent"] & { current_elo_doubles: number }> | null;
     };
     for (const p of data ?? []) {
       opponentById.set(p.id, {
@@ -305,9 +309,7 @@ export async function loadMyRatingTab(
         played_at: m.played_at ?? m.created_at,
         is_p1: isP1,
         is_doubles: m.is_doubles,
-        my_partner_name: myPartnerId
-          ? (opponentById.get(myPartnerId)?.display_name ?? null)
-          : null,
+        my_partner_name: myPartnerId ? (opponentById.get(myPartnerId)?.display_name ?? null) : null,
         opponent_partner_name: opponentPartnerId
           ? (opponentById.get(opponentPartnerId)?.display_name ?? null)
           : null,
@@ -407,7 +409,12 @@ async function loadLtMatchRows(
     .from("external_players")
     .select("id, external_id, display_name, profile_url")
     .in("id", playerIds)) as {
-    data: Array<{ id: string; external_id: string; display_name: string; profile_url: string }> | null;
+    data: Array<{
+      id: string;
+      external_id: string;
+      display_name: string;
+      profile_url: string;
+    }> | null;
   };
   const playerById = new Map((players ?? []).map((p) => [p.id, p] as const));
   const me = (players ?? []).find((p) => p.external_id === link.external_id);
@@ -445,6 +452,7 @@ async function loadLtMatchRows(
           name: opp.display_name,
           profile_id: profileByExternalId.get(opp.external_id) ?? null,
           profile_url: opp.profile_url,
+          external_id: opp.external_id,
         },
         opponent_partner_name: theirs[1] ? (playerById.get(theirs[1])?.display_name ?? null) : null,
         my_partner_name: partnerId ? (playerById.get(partnerId)?.display_name ?? null) : null,

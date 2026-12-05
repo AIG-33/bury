@@ -1,6 +1,6 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
-import { Pencil } from "lucide-react";
+import { ChevronRight, Pencil, TrendingDown, TrendingUp } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import {
   MAvatar,
@@ -10,21 +10,97 @@ import {
   MEyebrow,
   MStatTile,
 } from "@/components/mobile/m-ui";
+import { HelpTooltip } from "@/components/help/help-tooltip";
+import { MyMatchRow } from "@/components/rating/my-match-row";
+import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { loadMyRatingTab, type EloPoint } from "@/lib/rating/history";
+import { loadMyRatingTab, type EloPoint, type RatingMatchRow } from "@/lib/rating/history";
 import { loadMyProfileHeaderStats } from "@/app/[locale]/(player)/me/profile/actions";
 import { getLevelBand } from "@/lib/rating/levels";
-import { formatSetsScore } from "@/lib/mobile/format";
+import { lastEloMove, type EloMove } from "@/lib/rating/last-move";
+import { ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
+import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
 // Screen 06 — Профиль игрока (ТЗ Mobile §7.06).
 // Dark gradient header (avatar ring 64, name 20/800, badge, edit 40×40),
-// 4 stat tiles in a row, dark ELO chart card (lime polyline + end dot),
-// «Последние матчи» rows with W/L badges.
+// Elo tiles (PlayTennis + Liga Tennisa for a linked account), record tiles,
+// dark ELO chart card (lime polyline + end dot), «Последние матчи» — ours and
+// the league's in one list, the league treated as one of the clubs.
 // =============================================================================
 
 type Props = { params: Promise<{ locale: string }> };
+
+const RECENT_LIMIT = 8;
+
+const TILE_TONE = {
+  pt: "text-grass-600",
+  "pt-muted": "text-ink-900",
+  lt: "text-[#3B5BDB]",
+} as const;
+
+function signed(n: number): string {
+  if (n > 0) return `+${n}`;
+  if (n < 0) return `\u2212${Math.abs(n)}`;
+  return "±0";
+}
+
+function EloTile({
+  href,
+  value,
+  move,
+  label,
+  tone,
+  tooltip = false,
+}: {
+  href: string;
+  value: number | null;
+  move: EloMove | null;
+  label: string;
+  tone: keyof typeof TILE_TONE;
+  tooltip?: boolean;
+}) {
+  const Icon = move?.trend === "down" ? TrendingDown : TrendingUp;
+  return (
+    <div className="relative rounded-[13px] border border-[rgba(20,60,30,0.06)] bg-white p-3 text-center shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity has-[a:active]:opacity-85">
+      <p className="flex items-center justify-center gap-1.5">
+        <span
+          className={`font-mono text-[19px] font-bold tabular-nums leading-tight ${TILE_TONE[tone]}`}
+        >
+          {value ?? "—"}
+        </span>
+        {move ? (
+          <span
+            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-[2px] font-mono text-[10.5px] font-bold tabular-nums leading-none ${
+              move.trend === "up"
+                ? "bg-grass-50 text-grass-700"
+                : move.trend === "down"
+                  ? "bg-clay-50 text-clay-600"
+                  : "bg-ink-100 text-ink-500"
+            }`}
+          >
+            {move.trend === "flat" ? null : (
+              <Icon className="h-3 w-3" strokeWidth={2.4} aria-hidden />
+            )}
+            {signed(move.delta)}
+          </span>
+        ) : null}
+      </p>
+      <p className="mt-0.5 text-[9.5px] font-semibold leading-tight text-[#8AA093]">{label}</p>
+      <Link
+        href={href as never}
+        aria-label={`${label}: ${value ?? "—"}${move ? ` (${signed(move.delta)})` : ""}`}
+        className="absolute inset-0 rounded-[13px]"
+      />
+      {tooltip ? (
+        <span className="absolute right-1 top-1 z-10">
+          <HelpTooltip term="lt_elo" />
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export default async function MobileProfilePage({ params }: Props) {
   const { locale } = await params;
@@ -62,7 +138,15 @@ export default async function MobileProfilePage({ params }: Props) {
     );
   }
 
-  const [{ data: profile }, rating, headerStats, { data: primaryClub }] = await Promise.all([
+  const [
+    { data: profile },
+    rating,
+    ratingDoubles,
+    headerStats,
+    { data: primaryClub },
+    lt,
+    rowLabels,
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name, avatar_url, city, current_elo, current_elo_doubles")
@@ -77,6 +161,7 @@ export default async function MobileProfilePage({ params }: Props) {
       } | null;
     }>,
     loadMyRatingTab(),
+    loadMyRatingTab("doubles", { historyLimit: 20, matchesLimit: RECENT_LIMIT }),
     loadMyProfileHeaderStats(),
     supabase
       .from("club_members")
@@ -87,14 +172,40 @@ export default async function MobileProfilePage({ params }: Props) {
       .maybeSingle() as unknown as Promise<{
       data: { club_id: string; clubs: { name: string } | Array<{ name: string }> } | null;
     }>,
+    loadPlayerLtMatches(user.id, { surface: "mobile", limit: RECENT_LIMIT }),
+    getMyMatchRowLabels(),
   ]);
 
   const elo = rating?.hero.current_elo ?? profile?.current_elo ?? 1000;
-  const eloDoubles = profile?.current_elo_doubles ?? 1000;
+  const eloDoubles = ratingDoubles?.hero.current_elo ?? profile?.current_elo_doubles ?? 1000;
   const band = getLevelBand(elo);
   const clubRef = primaryClub?.clubs;
   const clubName = Array.isArray(clubRef) ? clubRef[0]?.name : clubRef?.name;
   const delta30 = rating?.hero.delta_30d ?? 0;
+  const ptMove = (history: EloPoint[] | undefined) =>
+    lastEloMove(
+      (history ?? []).map((h) => ({
+        delta: h.delta,
+        at: h.created_at,
+        fromMatch: h.reason === "match",
+      })),
+    );
+  const ltTiles = lt ? ltEloTiles(lt.card) : null;
+  const toRows = (rows: RatingMatchRow[] | undefined) =>
+    (rows ?? []).flatMap((m) => {
+      const row = myMatchFromPt(m, "mobile");
+      return row ? [row] : [];
+    });
+  const recent = mergeMyMatches(
+    toRows(rating?.recentMatches),
+    toRows(ratingDoubles?.recentMatches),
+    lt?.matches ?? [],
+  ).slice(0, RECENT_LIMIT);
+  const dateFmt = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Minsk",
+  });
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -129,9 +240,40 @@ export default async function MobileProfilePage({ params }: Props) {
 
       <MContent className="flex-1 pt-4">
         <div className="grid grid-cols-2 gap-2">
-          <MStatTile value={elo} label={t("profile.stat_elo_singles")} accent />
-          <MStatTile value={eloDoubles} label={t("profile.stat_elo_doubles")} />
+          <EloTile
+            href="/m/rating/pt"
+            value={elo}
+            move={ptMove(rating?.history)}
+            label={t("profile.stat_elo_singles")}
+            tone="pt"
+          />
+          <EloTile
+            href="/m/rating/pt?d=doubles"
+            value={eloDoubles}
+            move={ptMove(ratingDoubles?.history)}
+            label={t("profile.stat_elo_doubles")}
+            tone="pt-muted"
+          />
         </div>
+        {ltTiles ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <EloTile
+              href="/m/rating/lt"
+              value={ltTiles.singles.elo}
+              move={ltTiles.singles.move}
+              label={t("profile.stat_lt_singles")}
+              tone="lt"
+              tooltip
+            />
+            <EloTile
+              href="/m/rating/lt?d=doubles"
+              value={ltTiles.doubles.elo}
+              move={ltTiles.doubles.move}
+              label={t("profile.stat_lt_doubles")}
+              tone="lt"
+            />
+          </div>
+        ) : null}
         <div className="mt-2 grid grid-cols-3 gap-2">
           <MStatTile value={headerStats.matches_total} label={t("profile.stat_matches")} />
           <MStatTile value={headerStats.wins} label={t("profile.stat_wins")} />
@@ -150,7 +292,7 @@ export default async function MobileProfilePage({ params }: Props) {
         ) : null}
 
         <MEyebrow className="mb-2.5 mt-6">{t("profile.recent_matches")}</MEyebrow>
-        {!rating || rating.recentMatches.length === 0 ? (
+        {recent.length === 0 ? (
           <MEmptyState
             title={t("profile.empty_matches_title")}
             body={t("profile.empty_matches_body")}
@@ -158,52 +300,25 @@ export default async function MobileProfilePage({ params }: Props) {
             href="/m/game"
           />
         ) : (
-          <ul className="space-y-[8px]">
-            {rating.recentMatches.slice(0, 8).map((m) => {
-              const won = m.i_am_winner === true;
-              const dateLabel = new Intl.DateTimeFormat(locale, {
-                day: "numeric",
-                month: "short",
-                timeZone: "Europe/Minsk",
-              }).format(new Date(m.played_at));
-              return (
-                <li
-                  key={m.id}
-                  className="flex items-center gap-3 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
-                >
-                  <span
-                    className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[8px] text-[12px] font-extrabold ${
-                      won ? "bg-grass-50 text-[#2C7A4C]" : "bg-clay-100 text-clay-500"
-                    }`}
-                  >
-                    {won ? t("common.result_w") : t("common.result_l")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-bold text-ink-900">
-                      {m.opponent.display_name ?? t("common.player_unknown")}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] font-semibold text-ink-500">
-                      {[m.tournament_name ?? t("feed.friendly_match"), dateLabel].join(" · ")}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {m.delta != null ? (
-                      <span
-                        className={`font-mono text-[11.5px] font-bold tabular-nums ${
-                          m.delta >= 0 ? "text-grass-600" : "text-clay-500"
-                        }`}
-                      >
-                        {m.delta >= 0 ? `+${m.delta}` : m.delta}
-                      </span>
-                    ) : null}
-                    <span className="font-mono text-[13.5px] font-bold tabular-nums text-ink-700">
-                      {formatSetsScore(m.sets, m.is_p1)}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <ul className="space-y-[8px]">
+              {recent.map((m) => (
+                <MyMatchRow
+                  key={`${m.source}-${m.id}`}
+                  m={m}
+                  labels={rowLabels}
+                  dateFmt={dateFmt}
+                />
+              ))}
+            </ul>
+            <Link
+              href={"/m/matches?scope=mine" as never}
+              className="mt-3 flex min-h-[44px] items-center justify-center gap-1 rounded-[13px] text-[13px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
+            >
+              {t("profile.all_matches")}
+              <ChevronRight className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+            </Link>
+          </>
         )}
       </MContent>
 

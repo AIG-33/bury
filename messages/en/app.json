@@ -1873,6 +1873,8 @@
       "stats": {
         "elo_singles": "ELO · singles",
         "elo_doubles": "ELO · doubles",
+        "elo_lt_singles": "Liga Tennisa · singles",
+        "elo_lt_doubles": "Liga Tennisa · doubles",
         "matches": "Matches",
         "wins": "Wins",
         "winrate": "Win rate"
@@ -5388,7 +5390,10 @@
       "chart_title": "ELO trend · 30 days",
       "recent_matches": "Recent matches",
       "empty_matches_title": "No matches yet",
-      "empty_matches_body": "Play your first match and the history with ELO changes will appear here."
+      "empty_matches_body": "Play your first match and the history with ELO changes will appear here.",
+      "stat_lt_singles": "Liga Tennisa · singles",
+      "stat_lt_doubles": "Liga Tennisa · doubles",
+      "all_matches": "All my matches"
     },
     "game": {
       "title": "Play",
@@ -5884,6 +5889,7 @@
     "lt_chart_title": "Liga Tennisa Elo",
     "pt_delta_aria": "PlayTennis Elo {delta}",
     "pt_delta_hint": "PlayTennis rating change in this match",
-    "pt_short": "PT"
+    "pt_short": "PT",
+    "club_label": "Liga Tennisa"
   }
 }

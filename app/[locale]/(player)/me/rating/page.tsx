@@ -42,8 +42,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
   const t = await getTranslations("rating");
   const tExt = await getTranslations("externalRating");
 
-  const discipline: RatingDiscipline =
-    sp.discipline === "doubles" ? "doubles" : "singles";
+  const discipline: RatingDiscipline = sp.discipline === "doubles" ? "doubles" : "singles";
   const isDoubles = discipline === "doubles";
 
   const data = await loadMyRatingTab(discipline);
@@ -133,9 +132,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
           href="/me/rating"
           className={
             "inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition " +
-            (!isDoubles
-              ? "bg-grass-500 text-white shadow-card"
-              : "text-ink-600 hover:bg-ink-50")
+            (!isDoubles ? "bg-grass-500 text-white shadow-card" : "text-ink-600 hover:bg-ink-50")
           }
         >
           <User className="h-4 w-4" />
@@ -146,9 +143,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
           href={"/me/rating?discipline=doubles" as any}
           className={
             "inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition " +
-            (isDoubles
-              ? "bg-grass-500 text-white shadow-card"
-              : "text-ink-600 hover:bg-ink-50")
+            (isDoubles ? "bg-grass-500 text-white shadow-card" : "text-ink-600 hover:bg-ink-50")
           }
         >
           <Users className="h-4 w-4" />
@@ -160,9 +155,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
       <section className="surface-card overflow-hidden bg-gradient-to-br from-grass-50 via-white to-white">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="label-eyebrow">
-              {isDoubles ? t("hero.label_doubles") : t("hero.label")}
-            </p>
+            <p className="label-eyebrow">{isDoubles ? t("hero.label_doubles") : t("hero.label")}</p>
             <div className="mt-2 flex items-center gap-4">
               <Trophy className="h-12 w-12 text-ball-500 drop-shadow-[0_4px_12px_rgba(31,138,76,0.25)]" />
               <RatingDisplay
@@ -345,9 +338,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
       <section className="surface-card">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">{t("matches.title")}</h2>
-          <p className="text-xs text-ink-500">
-            {t("matches.subtitle", { n: matchList.length })}
-          </p>
+          <p className="text-xs text-ink-500">{t("matches.subtitle", { n: matchList.length })}</p>
         </div>
 
         {matchList.length === 0 ? (
@@ -615,16 +606,15 @@ function LtMatchListRow({
                 >
                   {opponentName}
                 </Link>
-              ) : m.opponent.profile_url ? (
+              ) : (
                 <Link
                   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                  href={`/players/lt/${m.opponent.profile_url.split("/").pop()}` as any}
+                  href={`/players/lt/${m.opponent.external_id}` as any}
+                  rel="nofollow"
                   className="transition-colors hover:text-grass-800"
                 >
                   {opponentName}
                 </Link>
-              ) : (
-                opponentName
               )}
             </p>
 

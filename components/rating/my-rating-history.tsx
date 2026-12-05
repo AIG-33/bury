@@ -117,7 +117,16 @@ function MatchRow({
               return (
                 <span key={`${p.name}-${i}`} className="font-bold">
                   {i > 0 ? " / " : null}
-                  {href ? <Link href={href as never}>{p.name}</Link> : p.name}
+                  {href ? (
+                    <Link
+                      href={href as never}
+                      rel={href.includes("/players/lt/") ? "nofollow" : undefined}
+                    >
+                      {p.name}
+                    </Link>
+                  ) : (
+                    p.name
+                  )}
                 </span>
               );
             })}

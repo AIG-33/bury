@@ -107,6 +107,7 @@ function PersonLink({ p }: { p: LtCardPerson }) {
     <Link
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       href={p.href as any}
+      rel={p.href.startsWith("/players/lt/") ? "nofollow" : undefined}
       className="underline-offset-2 hover:text-[#3B5BDB] hover:underline"
     >
       {p.name}
@@ -121,6 +122,7 @@ export function LtCardMatchRow({
   dateFmt,
   mobile,
   ptDelta,
+  clubLabel,
 }: {
   m: LtCardMatch;
   t: T;
@@ -128,6 +130,8 @@ export function LtCardMatchRow({
   mobile: boolean;
   /** Our own change for a linked player (secondary «PT +16» pill). */
   ptDelta?: number | null;
+  /** «Лига тенниса» chip when the row sits among PlayTennis matches. */
+  clubLabel?: string;
 }) {
   const won = m.winnerSide != null && m.winnerSide === m.side;
   const lost = m.winnerSide != null && !won;
@@ -139,6 +143,11 @@ export function LtCardMatchRow({
       }`}
     >
       <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-ink-500">
+        {clubLabel ? (
+          <span className="shrink-0 rounded-full bg-[#1C2541] px-1.5 py-[2px] text-[10px] font-extrabold leading-none text-white">
+            {clubLabel}
+          </span>
+        ) : null}
         {m.tournament ? (
           <Link
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
