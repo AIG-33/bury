@@ -63,7 +63,7 @@ function deriveFromTemplate(template: string, payload: Record<string, unknown>):
 
 /** Web path → its /m twin, where the mobile app has one. */
 export function toMobilePath(path: string): string {
-  if (/^\/tournaments\/[^/]+$/.test(path)) return `/m${path}`;
+  if (/^\/tournaments\/(lt\/)?[^/]+$/.test(path)) return `/m${path}`;
   if (path === "/tournaments") return "/m/tournaments";
   if (/^\/clubs\/[^/]+$/.test(path)) return `/m${path}`;
   if (path === "/me/matches") return "/m/matches?scope=mine";

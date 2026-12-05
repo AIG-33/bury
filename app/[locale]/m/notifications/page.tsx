@@ -8,6 +8,8 @@ import { loadPendingProposals } from "@/lib/notifications/attention";
 import { TennisBallIcon } from "@/components/mobile/m-icons";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { notificationHref } from "@/lib/notifications/link";
+import { MY_MATCH_TEMPLATES, type MyMatchTemplate } from "@/lib/notifications/my-matches";
+import { myMatchMessage } from "@/lib/notifications/my-match-copy";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
@@ -40,12 +42,17 @@ const KNOWN_TEMPLATES = [
   "club_member_kicked",
   "club_ownership_offered",
   "venue_comment_added",
+  ...MY_MATCH_TEMPLATES,
 ] as const;
 
 type KnownTemplate = (typeof KNOWN_TEMPLATES)[number];
 
 function isKnownTemplate(value: string): value is KnownTemplate {
   return (KNOWN_TEMPLATES as readonly string[]).includes(value);
+}
+
+function isMyMatchTemplate(value: string): value is MyMatchTemplate {
+  return (MY_MATCH_TEMPLATES as readonly string[]).includes(value);
 }
 
 function pickString(payload: Record<string, unknown>, keys: string[]): string | null {
@@ -142,13 +149,19 @@ export default async function MobileNotificationsPage({ params }: Props) {
   const renderRow = (row: (typeof items)[number]) => {
     const payload = PayloadSchema.safeParse(row.payload);
     const data = payload.success ? payload.data : {};
-    const title = isKnownTemplate(row.template)
-      ? t(`notifications.tpl_${row.template}` as never)
-      : t("notifications.tpl_generic");
+    const myMatch = isMyMatchTemplate(row.template)
+      ? myMatchMessage(row.template, locale === "en" ? "en" : "ru", row.payload)
+      : null;
+    const title =
+      myMatch?.subject ??
+      (isKnownTemplate(row.template)
+        ? t(`notifications.tpl_${row.template}` as never)
+        : t("notifications.tpl_generic"));
     const opponent = pickString(data, ["opponent_name"]);
     const tournament = pickString(data, ["tournament_name"]);
-    const detail =
-      row.template === "tournament_match_scheduled" && opponent && tournament
+    const detail = myMatch
+      ? myMatch.detail
+      : row.template === "tournament_match_scheduled" && opponent && tournament
         ? t("notifications.detail_match", { tournament, opponent })
         : pickString(data, ["name", "tournament_name", "venue", "club_name", "court"]);
     const href = notificationHref({
@@ -167,7 +180,7 @@ export default async function MobileNotificationsPage({ params }: Props) {
         : "bg-pt-icon text-grass-600";
     const Icon = row.template.startsWith("booking") ? (
       <CalendarDays className="h-[17px] w-[17px]" strokeWidth={1.8} />
-    ) : row.template.startsWith("match") ? (
+    ) : row.template.startsWith("match") || row.template.startsWith("my_match") ? (
       <TennisBallIcon className="h-[17px] w-[17px]" />
     ) : row.template.startsWith("tournament") ? (
       <Trophy className="h-[17px] w-[17px]" strokeWidth={1.8} />
@@ -187,7 +200,7 @@ export default async function MobileNotificationsPage({ params }: Props) {
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-extrabold leading-[1.3] text-ink-900">{title}</p>
           {detail ? (
-            <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">{detail}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11.5px] font-semibold text-ink-500">{detail}</p>
           ) : null}
         </div>
         <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[10.5px] font-semibold text-[#8AA093]">

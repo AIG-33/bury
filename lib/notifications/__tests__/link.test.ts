@@ -67,6 +67,7 @@ describe("notificationHref", () => {
       "/m/matches?scope=mine",
     );
     expect(toMobilePath("/matches")).toBe("/matches");
+    expect(toMobilePath("/tournaments/lt/4521")).toBe("/m/tournaments/lt/4521");
     // No /m twin — keep the web path (it still renders on a phone).
     expect(notificationHref({ template: "booking_confirmed", payload: {}, mobile: true })).toBe(
       "/me/bookings",

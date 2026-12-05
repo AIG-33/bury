@@ -30,10 +30,13 @@ export type StartScreenLabels = {
 export function StartScreen({
   labels,
   deletedNotice = null,
+  liveMatches = null,
 }: {
   labels: StartScreenLabels;
   /** Post-account-deletion confirmation shown once after the redirect. */
   deletedNotice?: string | null;
+  /** «Матчи сейчас» under the sign-in sheet, so guests see the live feed. */
+  liveMatches?: React.ReactNode;
 }) {
   return (
     <div
@@ -165,6 +168,7 @@ export function StartScreen({
               {labels.legal_privacy}
             </Link>
           </p>
+          {liveMatches ? <div className="pb-2">{liveMatches}</div> : null}
         </div>
       </div>
     </div>

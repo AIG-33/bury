@@ -1,36 +1,34 @@
+import { Suspense } from "react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
-import {
-  ArrowRight,
-  Bell,
-  ChevronRight,
-  Flame,
-  MapPin,
-  Plus,
-  TrendingUp,
-  Trophy,
-} from "lucide-react";
+import { ArrowRight, Bell, ChevronRight, MapPin, Plus, TrendingUp, Trophy } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { TennisBallIcon } from "@/components/mobile/m-icons";
-import { MAvatar, MContent, MDarkHeader, MEmptyState, MEyebrow } from "@/components/mobile/m-ui";
+import { MAvatar, MContent, MDarkHeader, MEyebrow } from "@/components/mobile/m-ui";
+import { SourceBadge, feedRoundLabel } from "@/components/match/feed-match-card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { loadOpenMatches } from "@/app/[locale]/open-matches/actions";
 import { loadPublicTournaments } from "@/app/[locale]/tournaments/actions";
 import { loadClubRatingBoard } from "@/app/[locale]/clubs/actions";
 import { loadMyTournaments } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { loadPendingProposals } from "@/lib/notifications/attention";
+import { toMobilePath } from "@/lib/notifications/link";
+import { loadMyUpcomingFeed } from "@/lib/matches/home-query";
+import { loadLtHomeElo, loadPtHomeElo } from "@/lib/rating/home-elo";
 import type { OpenMatchApplicationStatus } from "@/lib/open-matches/schema";
 import { getMobilePlayLabels, getMobileTabLabels } from "./tab-labels";
 import { StartScreen } from "./start-screen";
-import { PlayButton } from "./game/play-button";
+import { HomeRatingCard } from "./home-rating-card";
+import { HomeLiveMatches, HomeLiveMatchesSkeleton } from "./home-live-matches";
 
 // =============================================================================
 // Screen 00/01 — root of the native app (дизайны «PlayTennis Start» и
 // «PlayTennis Home»).
 //   * Guest → splash + вход: brand hero and a bottom sheet with Apple /
 //     Google on top and the primary e-mail sign-in below.
-//   * Signed in → personal dashboard: rating band, quick actions, next event
-//     card, open games nearby and tournaments closing registration.
+//   * Signed in → personal dashboard: photo + PlayTennis / Liga Tennisa Elo
+//     with the last-match change, quick actions, «Ближайшие» (my games from
+//     both sources; hidden when none), «Матчи сейчас» from the shared feed
+//     and tournaments closing registration.
 // =============================================================================
 
 type Props = {
@@ -66,6 +64,15 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     return (
       <StartScreen
         deletedNotice={account_deleted === "1" ? tDel("deleted_banner") : null}
+        liveMatches={
+          <Suspense
+            fallback={
+              <HomeLiveMatchesSkeleton title={t("home.live_eyebrow")} all={t("home.live_all")} />
+            }
+          >
+            <HomeLiveMatches locale={locale} />
+          </Suspense>
+        }
         labels={{
           slogan: t("start.slogan"),
           chip_sparring: t("start.chip_sparring"),
@@ -100,19 +107,20 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   // ---------------------------------------------------------------------------
   // Dashboard data (independent sources fetched in parallel)
   // ---------------------------------------------------------------------------
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const tf = await getTranslations("matchFeed");
 
   const [
     profileRes,
-    histRes,
-    recentRes,
     memberRes,
     myAppsRes,
     myCreatedRes,
     myTournamentsRes,
-    openMatchesRes,
+    myFeedUpcoming,
     regTournaments,
     pendingProposals,
+    ltTile,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -124,25 +132,6 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
         avatar_url: string | null;
         current_elo: number;
       } | null;
-    }>,
-    // The home hero shows the SINGLES Elo, so the 30-day delta must not mix
-    // in doubles-ladder rows.
-    supabase
-      .from("rating_history")
-      .select("delta")
-      .eq("player_id", user.id)
-      .eq("discipline", "singles")
-      .gte("created_at", new Date(Date.now() - 30 * 24 * 3600_000).toISOString())
-      .limit(50) as unknown as Promise<{ data: Array<{ delta: number }> | null }>,
-    // Completed matches, newest first — the win streak source.
-    supabase
-      .from("matches")
-      .select("p1_id, winner_side, played_at")
-      .or(`p1_id.eq.${user.id},p2_id.eq.${user.id}`)
-      .eq("outcome", "completed")
-      .order("played_at", { ascending: false, nullsFirst: false })
-      .limit(20) as unknown as Promise<{
-      data: Array<{ p1_id: string; winner_side: "p1" | "p2" | null; played_at: string }> | null;
     }>,
     supabase
       .from("club_members")
@@ -157,6 +146,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       .from("open_match_applications")
       .select("open_match_id, status")
       .eq("applicant_id", user.id)
+      .eq("status", "accepted")
       .order("created_at", { ascending: false })
       .limit(30) as unknown as Promise<{
       data: Array<{ open_match_id: string; status: OpenMatchApplicationStatus }> | null;
@@ -179,51 +169,64 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       }> | null;
     }>,
     loadMyTournaments(),
-    loadOpenMatches({}),
+    loadMyUpcomingFeed(user.id, now),
     loadPublicTournaments({ status: "registration" }),
     loadPendingProposals(supabase, user.id),
+    loadLtHomeElo(supabase, user.id),
   ]);
 
   const me = {
     name: profileRes.data?.display_name ?? null,
     avatar: profileRes.data?.avatar_url ?? null,
     elo: profileRes.data?.current_elo ?? 1000,
-    delta30: (histRes.data ?? []).reduce((sum, r) => sum + (r.delta ?? 0), 0),
   };
 
-  // Win streak: consecutive wins from the most recent completed match.
-  let streak = 0;
-  for (const m of recentRes.data ?? []) {
-    const iWon = m.winner_side !== null && (m.winner_side === "p1") === (m.p1_id === user.id);
-    if (!iWon) break;
-    streak += 1;
-  }
-
-  // Club rank: position in the primary club's rating board.
-  let clubRank: number | null = null;
+  // Club rank (primary club board) and the PlayTennis last-match change.
   const clubId = memberRes.data?.[0]?.club_id ?? null;
-  if (clubId) {
-    const board = await loadClubRatingBoard(clubId);
+  const [board, ptTile] = await Promise.all([
+    clubId ? loadClubRatingBoard(clubId) : Promise.resolve(null),
+    loadPtHomeElo(supabase, user.id, me.elo),
+  ]);
+  let clubRank: number | null = null;
+  if (board) {
     const idx = board.standings.findIndex((s) => s.player_id === user.id);
     if (idx >= 0) clubRank = idx + 1;
   }
 
   // ---------------------------------------------------------------------------
-  // Next event: accepted sparring application / my open match / tournament game
+  // «Ближайшие»: my upcoming games from every source, chronological
   // ---------------------------------------------------------------------------
   type UpcomingEvent = {
+    key: string;
+    source: "playtennis" | "liga_tennisa";
     at: string;
     hasTime: boolean;
     title: string;
+    subtitle: string | null;
     venue: string | null;
     elo: number | null;
     href: string;
   };
   const candidates: UpcomingEvent[] = [];
+  const seenMatchIds = new Set<string>();
 
-  const acceptedIds = (myAppsRes.data ?? [])
-    .filter((a) => a.status === "accepted")
-    .map((a) => a.open_match_id);
+  for (const m of myFeedUpcoming) {
+    seenMatchIds.add(m.id);
+    const round = feedRoundLabel(m, tf);
+    candidates.push({
+      key: `feed-${m.id}`,
+      source: m.source,
+      at: m.at,
+      hasTime: !m.timeTbd,
+      title: t("home.upcoming_match", { name: m.opponents.join(" / ") }),
+      subtitle: [m.tournamentName, round].filter(Boolean).join(" · ") || null,
+      venue: null,
+      elo: null,
+      href: m.tournamentHref ? toMobilePath(m.tournamentHref) : "/m/matches?scope=mine",
+    });
+  }
+
+  const acceptedIds = (myAppsRes.data ?? []).map((a) => a.open_match_id);
   if (acceptedIds.length > 0) {
     const { data: applied } = (await supabase
       .from("open_matches_feed")
@@ -231,7 +234,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       .in("id", acceptedIds)
       .gte("starts_at", nowIso)
       .order("starts_at", { ascending: true })
-      .limit(1)) as {
+      .limit(3)) as {
       data: Array<{
         id: string;
         starts_at: string;
@@ -242,12 +245,14 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
         district_name: string | null;
       }> | null;
     };
-    const row = applied?.[0];
-    if (row) {
+    for (const row of applied ?? []) {
       candidates.push({
+        key: `om-${row.id}`,
+        source: "playtennis",
         at: row.starts_at,
         hasTime: true,
         title: t("home.sparring_with", { name: row.creator_name ?? t("common.player_unknown") }),
+        subtitle: null,
         venue: row.venue_name ?? row.district_name ?? row.venue_city,
         elo: row.creator_elo,
         href: `/open-matches/${row.id}`,
@@ -278,11 +283,14 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       opponentElo = person?.current_elo ?? null;
     }
     candidates.push({
+      key: `om-${created.id}`,
+      source: "playtennis",
       at: created.starts_at,
       hasTime: true,
       title: opponentName
         ? t("home.sparring_with", { name: opponentName })
         : t("start.chip_sparring"),
+      subtitle: null,
       venue: created.venue_name ?? created.district_name ?? created.venue_city,
       elo: opponentElo,
       href: `/open-matches/${created.id}`,
@@ -292,13 +300,16 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   if (myTournamentsRes.ok) {
     for (const row of myTournamentsRes.tournaments) {
       if (row.withdrawn) continue;
-      if (row.next_match?.scheduled_at && row.next_match.scheduled_at >= nowIso) {
+      const next = row.next_match;
+      if (next && seenMatchIds.has(next.id)) continue;
+      if (next?.scheduled_at && next.scheduled_at >= nowIso) {
         candidates.push({
-          at: row.next_match.scheduled_at,
+          key: `tm-${next.id}`,
+          source: "playtennis",
+          at: next.scheduled_at,
           hasTime: true,
-          title: t("home.tournament_match", {
-            name: row.next_match.opponent_name ?? row.name,
-          }),
+          title: t("home.upcoming_match", { name: next.opponent_name ?? row.name }),
+          subtitle: row.name,
           venue: null,
           elo: null,
           href: `/m/tournaments/${row.id}`,
@@ -309,9 +320,12 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
         row.starts_on >= nowIso.slice(0, 10)
       ) {
         candidates.push({
+          key: `t-${row.id}`,
+          source: "playtennis",
           at: `${row.starts_on}T00:00:00`,
           hasTime: false,
           title: t("home.tournament_match", { name: row.name }),
+          subtitle: null,
           venue: null,
           elo: null,
           href: `/m/tournaments/${row.id}`,
@@ -322,12 +336,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
 
   candidates.sort((a, b) => a.at.localeCompare(b.at));
   const nextEvent = candidates[0] ?? null;
-
-  // ---------------------------------------------------------------------------
-  // Open games nearby + tournaments closing registration
-  // ---------------------------------------------------------------------------
-  const myApplications = new Map((myAppsRes.data ?? []).map((a) => [a.open_match_id, a.status]));
-  const nearby = openMatchesRes.rows.filter((r) => r.creator_id !== user.id).slice(0, 2);
+  const laterEvents = candidates.slice(1, 4);
 
   const closing = regTournaments
     .filter((row) => {
@@ -345,7 +354,6 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   // Formatting helpers (Europe/Minsk)
   // ---------------------------------------------------------------------------
   const tz = "Europe/Minsk";
-  const now = new Date();
   const dayKeyFmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: tz,
     year: "numeric",
@@ -360,14 +368,6 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   const shortDateFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
-    timeZone: tz,
-  });
-  const listDateFmt = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
     timeZone: tz,
   });
 
@@ -386,6 +386,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   }
 
   function eventRelative(event: UpcomingEvent): string | null {
+    if (!event.hasTime && event.source === "liga_tennisa") return t("home.time_tbd");
     const diffMs = new Date(event.at).getTime() - now.getTime();
     if (diffMs <= 0) return null;
     const minutes = Math.round(diffMs / 60_000);
@@ -403,17 +404,9 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      {/* ---- Dark header: greeting + rating band ---- */}
+      {/* ---- Dark header: greeting + photo with both ladders ---- */}
       <MDarkHeader radius={26}>
         <div className="flex items-center gap-3">
-          {/* PDF: «профиль всегда доступен по аватару в хедере». */}
-          <Link
-            href={"/m/profile" as never}
-            aria-label={t("profile.title")}
-            className="shrink-0 transition-opacity active:opacity-85"
-          >
-            <MAvatar name={me.name} url={me.avatar} size={46} ring />
-          </Link>
           <div className="min-w-0 flex-1">
             <p className="text-[12px] leading-tight text-white/70">{t("home.greeting")}</p>
             <p className="truncate font-display text-[19px] font-extrabold leading-tight">
@@ -442,47 +435,22 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           </Link>
         </div>
 
-        <div className="glass-on-dark mt-4 grid grid-cols-[1.35fr_1fr_1fr] items-center rounded-[18px] px-4 py-3.5">
-          <div className="border-r border-white/15 pr-3">
-            <p className="text-[9.5px] font-bold uppercase tracking-[1px] text-white/60">
-              {t("home.elo_label")}
-            </p>
-            <p className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-[26px] font-bold tabular-nums leading-none">
-                {me.elo}
-              </span>
-              {me.delta30 !== 0 ? (
-                <span
-                  className={`inline-flex items-center gap-0.5 font-mono text-[12px] font-bold tabular-nums ${
-                    me.delta30 > 0 ? "text-ball-500" : "text-[#FF8A7A]"
-                  }`}
-                >
-                  <TrendingUp className="h-3 w-3" strokeWidth={2.4} />
-                  {me.delta30 > 0 ? `+${me.delta30}` : me.delta30}
-                </span>
-              ) : null}
-            </p>
-          </div>
-          <div className="border-r border-white/15 px-3 text-center">
-            <p className="font-mono text-[20px] font-bold tabular-nums leading-none">
-              {clubRank ? t("home.club_rank", { rank: clubRank }) : t("home.no_club")}
-            </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-white/60">
-              {t("home.club_rank_label")}
-            </p>
-          </div>
-          <div className="pl-3 text-center">
-            <p className="flex items-center justify-center gap-1 font-mono text-[20px] font-bold tabular-nums leading-none">
-              {streak}
-              {streak > 0 ? (
-                <Flame className="h-[15px] w-[15px] text-[#FF9A62]" strokeWidth={2.2} aria-hidden />
-              ) : null}
-            </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-white/60">
-              {t("home.streak_label")}
-            </p>
-          </div>
-        </div>
+        <HomeRatingCard
+          name={me.name}
+          avatarUrl={me.avatar}
+          pt={ptTile}
+          lt={ltTile}
+          labels={{
+            profile: t("profile.title"),
+            pt: t("home.pt_elo_label"),
+            lt: t("home.lt_elo_label"),
+            aria: (label, elo, delta) => t("home.elo_move_aria", { label, elo, delta }),
+            noMove: t("home.elo_no_move"),
+            ltLinkTitle: t("home.lt_link_title"),
+            ltLinkBody: t("home.lt_link_body"),
+            clubRank: clubRank ? t("home.club_rank_line", { rank: clubRank }) : null,
+          }}
+        />
       </MDarkHeader>
 
       <MContent className="flex-1 pt-4">
@@ -539,156 +507,136 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           </>
         ) : null}
 
-        {/* ---- Next event ---- */}
-        <div className="mb-2.5 mt-6 flex items-center justify-between">
-          <MEyebrow>{t("home.upcoming_eyebrow")}</MEyebrow>
-          <Link
-            href={"/m/game?tab=mine" as never}
-            className="inline-flex items-center gap-1 text-[12.5px] font-extrabold text-grass-600 transition-opacity active:opacity-85"
-          >
-            {t("home.my_events")}
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
-          </Link>
-        </div>
-
+        {/* ---- «Ближайшие»: hidden entirely when nothing is planned ---- */}
         {nextEvent ? (
-          <div
-            className="relative overflow-hidden rounded-[18px] p-4 text-white"
-            style={{ background: "linear-gradient(135deg,#1C6B40,#2A9556)" }}
-          >
+          <section aria-label={t("home.upcoming_eyebrow")}>
+            <div className="mb-2.5 mt-6 flex items-center justify-between">
+              <MEyebrow>{t("home.upcoming_eyebrow")}</MEyebrow>
+              <Link
+                href={"/m/game?tab=mine" as never}
+                className="-my-2 inline-flex min-h-[44px] items-center gap-1 text-[12.5px] font-extrabold text-grass-600 transition-opacity active:opacity-85"
+              >
+                {t("home.my_events")}
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+              </Link>
+            </div>
             <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0"
+              className="relative overflow-hidden rounded-[18px] p-4 text-white"
               style={{
                 background:
-                  "radial-gradient(50% 60% at 96% 0%, rgba(195,232,79,0.25) 0%, transparent 70%)",
+                  nextEvent.source === "liga_tennisa"
+                    ? "linear-gradient(135deg,#1C2541,#3A506B)"
+                    : "linear-gradient(135deg,#1C6B40,#2A9556)",
               }}
-            />
-            <div className="relative">
-              <div className="flex items-center gap-2.5">
-                <span className="rounded-full bg-white/[0.18] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.4px]">
-                  {eventChip(nextEvent)}
-                </span>
-                <span className="text-[12px] font-semibold text-white/70">
-                  {eventRelative(nextEvent)}
-                </span>
-              </div>
-              <p className="mt-2.5 font-display text-[18.5px] font-extrabold leading-tight">
-                {nextEvent.title}
-              </p>
-              {nextEvent.venue || nextEvent.elo ? (
-                <p className="mt-1.5 flex items-center gap-3 text-[12.5px] font-semibold text-white/75">
-                  {nextEvent.venue ? (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-[13px] w-[13px]" strokeWidth={2} />
-                      {nextEvent.venue}
-                    </span>
-                  ) : null}
-                  {nextEvent.elo ? (
-                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                      <TrendingUp className="h-[13px] w-[13px]" strokeWidth={2.2} />
-                      ELO {nextEvent.elo}
-                    </span>
-                  ) : null}
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(50% 60% at 96% 0%, rgba(195,232,79,0.25) 0%, transparent 70%)",
+                }}
+              />
+              <div className="relative">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-white/[0.18] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.4px]">
+                    {eventChip(nextEvent)}
+                  </span>
+                  <span className="text-[12px] font-semibold text-white/70">
+                    {eventRelative(nextEvent)}
+                  </span>
+                  <span className="ml-auto">
+                    <SourceBadge source={nextEvent.source} t={tf} />
+                  </span>
+                </div>
+                <p className="mt-2.5 font-display text-[18.5px] font-extrabold leading-tight">
+                  {nextEvent.title}
                 </p>
-              ) : null}
-              <div className="mt-3.5 flex gap-2">
-                <Link
-                  href={nextEvent.href as never}
-                  className="flex h-[46px] flex-1 items-center justify-center rounded-[13px] bg-white font-display text-[14.5px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
-                >
-                  {t("home.open_match")}
-                </Link>
-                {routeUrl(nextEvent.venue) ? (
-                  <a
-                    href={routeUrl(nextEvent.venue) as string}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="glass-on-dark flex h-[46px] items-center justify-center rounded-[13px] px-4 font-display text-[14px] font-bold transition-opacity active:opacity-85"
-                  >
-                    {t("home.route")}
-                  </a>
+                {nextEvent.subtitle ? (
+                  <p className="mt-1 truncate text-[12.5px] font-semibold text-white/75">
+                    {nextEvent.subtitle}
+                  </p>
                 ) : null}
+                {nextEvent.venue || nextEvent.elo ? (
+                  <p className="mt-1.5 flex items-center gap-3 text-[12.5px] font-semibold text-white/75">
+                    {nextEvent.venue ? (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-[13px] w-[13px]" strokeWidth={2} />
+                        {nextEvent.venue}
+                      </span>
+                    ) : null}
+                    {nextEvent.elo ? (
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                        <TrendingUp className="h-[13px] w-[13px]" strokeWidth={2.2} />
+                        ELO {nextEvent.elo}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                <div className="mt-3.5 flex gap-2">
+                  <Link
+                    href={nextEvent.href as never}
+                    className="flex h-[46px] flex-1 items-center justify-center rounded-[13px] bg-white font-display text-[14.5px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
+                  >
+                    {t("home.open_match")}
+                  </Link>
+                  {routeUrl(nextEvent.venue) ? (
+                    <a
+                      href={routeUrl(nextEvent.venue) as string}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="glass-on-dark flex h-[46px] items-center justify-center rounded-[13px] px-4 font-display text-[14px] font-bold transition-opacity active:opacity-85"
+                    >
+                      {t("home.route")}
+                    </a>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <MEmptyState
-            title={t("home.no_upcoming_title")}
-            body={t("home.no_upcoming_body")}
-            cta={t("home.qa_find")}
-            href="/m/game"
-          />
-        )}
-
-        {/* ---- Open to play nearby ---- */}
-        <div className="mb-2.5 mt-6 flex items-center justify-between">
-          <MEyebrow>{t("home.open_nearby_eyebrow")}</MEyebrow>
-          <Link
-            href={"/m/game" as never}
-            className="inline-flex items-center gap-1 text-[12.5px] font-extrabold text-grass-600 transition-opacity active:opacity-85"
-          >
-            {t("home.all")}
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
-          </Link>
-        </div>
-
-        {nearby.length === 0 ? (
-          <MEmptyState title={t("game.empty_title")} body={t("home.nearby_empty")} />
-        ) : (
-          <ul className="space-y-[9px]">
-            {nearby.map((row) => (
-              <li
-                key={row.id}
-                className="flex items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
-              >
-                {(() => {
-                  const identity = (
-                    <>
-                      <MAvatar name={row.creator_name} url={row.creator_avatar} size={44} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-extrabold text-ink-900">
-                          {row.creator_name ?? t("common.player_unknown")}
-                          <span className="ml-1.5 font-mono text-[12.5px] font-bold tabular-nums text-grass-600">
-                            {row.creator_elo}
-                          </span>
-                        </p>
-                        <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
-                          {[
-                            listDateFmt.format(new Date(row.starts_at)),
-                            row.venue_name ?? row.district_name ?? row.venue_city,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                    </>
-                  );
-                  return row.creator_name ? (
+            {laterEvents.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {laterEvents.map((ev) => (
+                  <li key={ev.key}>
                     <Link
-                      href={`/players/${row.creator_id}` as never}
-                      className="flex min-w-0 flex-1 items-center gap-3 transition-opacity active:opacity-85"
+                      href={ev.href as never}
+                      className="flex min-h-[56px] items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity active:opacity-85"
                     >
-                      {identity}
+                      <span className="w-[62px] shrink-0 text-center font-mono text-[11px] font-bold tabular-nums leading-tight text-grass-700">
+                        {eventChip(ev)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-extrabold text-ink-900">
+                          {ev.title}
+                        </span>
+                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                          <SourceBadge source={ev.source} t={tf} />
+                          {ev.subtitle || ev.venue ? (
+                            <span className="truncate text-[11.5px] font-semibold text-ink-500">
+                              {ev.subtitle ?? ev.venue}
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="h-[18px] w-[18px] shrink-0 text-[#A7B5A9]"
+                        strokeWidth={2}
+                      />
                     </Link>
-                  ) : (
-                    identity
-                  );
-                })()}
-                <PlayButton
-                  openMatchId={row.id}
-                  authenticated
-                  alreadyApplied={myApplications.has(row.id)}
-                  labels={{
-                    play: t("game.play"),
-                    applied: t("game.applied"),
-                    error: t("common.error_generic"),
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+
+        {/* ---- «Матчи сейчас»: the shared feed around now ---- */}
+        <Suspense
+          fallback={
+            <HomeLiveMatchesSkeleton title={t("home.live_eyebrow")} all={t("home.live_all")} />
+          }
+        >
+          <HomeLiveMatches locale={locale} />
+        </Suspense>
 
         {/* ---- Tournaments closing registration ---- */}
         {closing.length > 0 ? (

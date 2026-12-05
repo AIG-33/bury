@@ -17,7 +17,10 @@ export type MatchFeedT = ReturnType<typeof useTranslations<"matchFeed">>;
 
 const LT_INK = "#1C2541";
 
-export function feedRoundLabel(m: FeedMatch, t: MatchFeedT): string | null {
+export function feedRoundLabel(
+  m: Pick<FeedMatch, "roundCode" | "source">,
+  t: MatchFeedT,
+): string | null {
   const code = m.roundCode;
   if (!code) return null;
   if (code === "group")
@@ -175,11 +178,14 @@ function SideRow({
         className={`flex min-w-0 flex-1 ${players.length > 1 ? "flex-col leading-tight" : "items-center"}`}
       >
         {players.map((p, i) => (
-          <span key={`${p.name}-${i}`} className="flex min-w-0 items-baseline gap-1">
+          <span
+            key={`${p.name}-${i}`}
+            className="flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5"
+          >
             <PlayerName
               p={p}
               t={t}
-              className={`block min-w-0 truncate ${mobile ? "text-[13.5px]" : "text-[14.5px]"} ${nameTone}`}
+              className={`block min-w-0 max-w-full truncate ${mobile ? "text-[13.5px]" : "text-[14.5px]"} ${nameTone}`}
             />
             <PlayerEloDeltas
               league={p.ltEloDelta}

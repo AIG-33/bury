@@ -76,8 +76,9 @@ export function PlayerEloDeltas({
   labels: PlayerEloDeltaLabels;
 }) {
   if (!isLt) return <EloDeltaBadge delta={ours} {...labels.pt} />;
+  if (league == null && ours == null) return null;
   return (
-    <>
+    <span className="inline-flex shrink-0 items-baseline gap-1">
       <EloDeltaBadge delta={league} {...labels.lt} />
       <EloDeltaBadge
         delta={ours}
@@ -86,6 +87,6 @@ export function PlayerEloDeltas({
         label={labels.ptShort}
         className="self-center"
       />
-    </>
+    </span>
   );
 }

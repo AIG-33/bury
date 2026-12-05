@@ -101,6 +101,7 @@ const MATCHES_LIMIT = 30;
 
 export async function loadMyRatingTab(
   discipline: RatingDiscipline = "singles",
+  { historyLimit = HISTORY_LIMIT, matchesLimit = MATCHES_LIMIT } = {},
 ): Promise<RatingTabPayload | null> {
   const supabase = await createSupabaseServerClient();
   const {
@@ -128,7 +129,7 @@ export async function loadMyRatingTab(
       .eq("player_id", user.id)
       .eq("discipline", discipline)
       .order("created_at", { ascending: false })
-      .limit(HISTORY_LIMIT),
+      .limit(historyLimit),
     supabase
       .from("matches")
       .select(
@@ -143,7 +144,7 @@ export async function loadMyRatingTab(
       .in("outcome", ["completed", "cancelled"])
       .order("played_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
-      .limit(MATCHES_LIMIT),
+      .limit(matchesLimit),
   ]);
 
   const rawProfile = (profileRes.data as {
@@ -224,8 +225,9 @@ export async function loadMyRatingTab(
 
   const opponentById = new Map<string, RatingMatchRow["opponent"]>();
   if (opponentIds.length > 0) {
+    // profiles is self-read under RLS; opponents come from the public view.
     const { data } = (await supabase
-      .from("profiles")
+      .from("public_player_basic")
       .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
       .in("id", opponentIds)) as {
       data: Array<
@@ -321,7 +323,7 @@ export async function loadMyRatingTab(
     ];
   });
 
-  const ltMatches = await loadLtMatchRows(supabase, user.id, discipline);
+  const ltMatches = await loadLtMatchRows(supabase, user.id, discipline, matchesLimit);
 
   return {
     discipline,
@@ -339,6 +341,7 @@ async function loadLtMatchRows(
   supabase: ServerClient,
   userId: string,
   discipline: RatingDiscipline,
+  limit: number,
 ): Promise<RatingLtMatchRow[]> {
   const { data: hist } = (await supabase
     .from("rating_history")
@@ -347,7 +350,7 @@ async function loadLtMatchRows(
     .eq("source", "liga_tennisa")
     .eq("discipline", discipline)
     .order("created_at", { ascending: false })
-    .limit(MATCHES_LIMIT)) as {
+    .limit(limit)) as {
     data: Array<{ external_match_id: string | null; delta: number; new_elo: number }> | null;
   };
   const rows = (hist ?? []).filter((h): h is typeof h & { external_match_id: string } =>

@@ -154,6 +154,11 @@ export const ExternalSyncStats = z.object({
     })
     .nullable()
     .optional(),
+  /** «My match» notifications sent to linked players (my-matches-sync.ts). */
+  notifications: z
+    .object({ candidates: count, scheduled: count, results: count, elo: count })
+    .nullable()
+    .optional(),
   errors: z.array(z.string().max(500)).max(20),
 });
 export type ExternalSyncStats = z.infer<typeof ExternalSyncStats>;

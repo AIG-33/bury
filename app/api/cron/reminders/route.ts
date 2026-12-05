@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { drainOutbox } from "@/lib/notifications/outbox";
 import { notifyUser } from "@/lib/notifications/notify";
+import { notifyPtMatchEvents } from "@/lib/notifications/my-matches-sync";
 import type { Locale } from "@/lib/notifications/templates";
 
 export const runtime = "nodejs";
@@ -39,12 +40,21 @@ export async function GET(req: Request) {
 
   const enqueued = await enqueueBookingReminders(supabase);
   const enqueuedTournaments = await enqueueTournamentReminders(supabase);
+  let myMatches: Awaited<ReturnType<typeof notifyPtMatchEvents>> | null = null;
+  try {
+    myMatches = await notifyPtMatchEvents(supabase);
+  } catch (err) {
+    console.error("[cron/reminders] my-match notifications failed", {
+      message: err instanceof Error ? err.message : "unknown_error",
+    });
+  }
   const drained = await drainOutbox(supabase, { limit: 100 });
 
   return NextResponse.json({
     ok: true,
     booking_reminders_enqueued: enqueued,
     tournament_reminders_enqueued: enqueuedTournaments,
+    my_match_notifications: myMatches,
     drained,
   });
 }

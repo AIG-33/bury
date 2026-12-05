@@ -1,6 +1,7 @@
 // =============================================================================
 // One partner-league sync run: tournament feed → results/matches → league
-// Elo snapshots of players with new results → Elo replay, each step isolated so an outage of one LT endpoint does not skip
+// Elo snapshots of players with new results → Elo replay → «my match»
+// notifications for linked players, each step isolated so an outage of one LT endpoint does not skip
 // the other. Every run is journaled in `external_sync_runs` (counters +
 // errors) so it is visible from psql/admin whether the 3-hourly cron is alive.
 // The replay (recalc_ratings_full) skips itself when no rated input changed.
@@ -12,6 +13,7 @@ import { syncLigaTennisaResults } from "@/lib/external-tournaments/liga-tennisa-
 import { syncLtPlayerElo } from "@/lib/external-tournaments/lt-elo-sync";
 import { ExternalSyncStats } from "@/lib/validators/external-tournaments";
 import { runFullRatingRecalc } from "@/lib/rating/full-recalc";
+import { notifyLtMatchEvents } from "@/lib/notifications/my-matches-sync";
 
 const RUN_RETENTION_DAYS = 90;
 const MAX_ERRORS = 20;
@@ -38,6 +40,7 @@ export function buildSyncStats(
   stepErrors: string[],
   ratings: ExternalSyncStats["ratings"] = null,
   elo: ExternalSyncStats["elo"] = null,
+  notifications: ExternalSyncStats["notifications"] = null,
 ): { ok: boolean; stats: ExternalSyncStats } {
   const { errors: resultErrors = [], ...resultCounters } = results ?? { errors: [] };
   const errors = [...stepErrors, ...resultErrors]
@@ -48,6 +51,7 @@ export function buildSyncStats(
     results: results ? resultCounters : null,
     ratings,
     elo,
+    notifications,
     errors,
   });
   const allFailed =
@@ -108,7 +112,21 @@ export async function runLigaTennisaSync(service: SupabaseClient): Promise<Exter
     stepErrors.push(errorText("ratings", err));
   }
 
-  const { ok, stats } = buildSyncStats(tournaments, results, stepErrors, ratings, elo);
+  let notifications: ExternalSyncStats["notifications"] = null;
+  try {
+    notifications = await notifyLtMatchEvents(service);
+  } catch (err) {
+    stepErrors.push(errorText("notifications", err));
+  }
+
+  const { ok, stats } = buildSyncStats(
+    tournaments,
+    results,
+    stepErrors,
+    ratings,
+    elo,
+    notifications,
+  );
   const durationMs = Date.now() - startedAt;
   if (!ok) console.error("[external-tournaments] sync run failed", { errors: stats.errors });
 

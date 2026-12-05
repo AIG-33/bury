@@ -8,6 +8,9 @@
  * Supported locales: ru (default), en.
  */
 
+import { MY_MATCH_TEMPLATES, type MyMatchTemplate } from "./my-matches";
+import { myMatchMessage } from "./my-match-copy";
+
 export type Locale = "ru" | "en";
 
 export type TemplateCode =
@@ -32,11 +35,18 @@ export type TemplateCode =
   | "club_application_rejected"
   | "club_member_kicked"
   | "club_ownership_offered"
-  | "venue_comment_added";
+  | "venue_comment_added"
+  | "my_match_scheduled"
+  | "my_match_result"
+  | "my_match_elo";
 
 export type RenderedEmail = { subject: string; html: string };
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+function isMyMatch(code: TemplateCode): code is MyMatchTemplate {
+  return (MY_MATCH_TEMPLATES as readonly string[]).includes(code);
+}
+
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/u, "");
 
 function shell(title: string, body: string, footer: string): string {
   return `<!doctype html>
@@ -409,6 +419,18 @@ type TgParts = {
  * (invitation_created targets people without an account).
  */
 function tgParts(code: TemplateCode, L: Strings, payload: Payload, locale: Locale): TgParts | null {
+  if (isMyMatch(code)) {
+    const msg = myMatchMessage(code, locale, payload);
+    if (!msg) return null;
+    return {
+      emoji: msg.emoji,
+      subject: msg.subject,
+      intro: msg.intro,
+      extra: msg.extra ?? undefined,
+      url: msg.path ? `${SITE}/${locale}${msg.path}` : undefined,
+      cta: msg.cta,
+    };
+  }
   switch (code) {
     case "invitation_created":
       return null;
@@ -698,6 +720,20 @@ export function renderTemplate(
 ): RenderedEmail {
   const L = COPY[locale] ?? COPY.ru;
   const ftr = L.footer;
+
+  if (isMyMatch(code)) {
+    const msg = myMatchMessage(code, locale, payload);
+    const subject = msg?.subject ?? "PlayTennis.by";
+    const html = shell(
+      subject,
+      `<h2 style="margin:0 0 12px;font-size:20px">${msg?.emoji ?? "🎾"} ${escape(subject)}</h2>
+         ${msg ? `<p>${escape(msg.intro)}</p>` : ""}
+         ${msg?.extra ? `<p style="font-weight:600">${escape(msg.extra)}</p>` : ""}
+         ${msg?.path ? `<p style="margin:18px 0">${btn(`${SITE}/${locale}${msg.path}`, msg.cta)}</p>` : ""}`,
+      ftr,
+    );
+    return { subject, html };
+  }
 
   switch (code) {
     case "invitation_created": {
