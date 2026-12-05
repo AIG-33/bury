@@ -31,6 +31,15 @@ import {
 } from "@/components/timeline/tournament-timeline";
 import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
 import { sortPublicTournaments, todayInMinsk } from "@/lib/tournaments/public-order";
+import { MyLtTournamentCard } from "@/components/domain/my-lt-tournament-card";
+import {
+  myLtRecordLabel,
+  sortMyTournaments,
+  type MyLtTournament,
+} from "@/lib/external-tournaments/my-tournaments";
+import { loadPlayerLtTournaments } from "@/lib/external-tournaments/my-tournaments-query";
+
+type MineEntry = { kind: "pt"; row: MyTournamentRow } | { kind: "lt"; row: MyLtTournament };
 
 // =============================================================================
 // Screen 02 — Список турниров («Tournaments List» mockup, июль 2026).
@@ -87,7 +96,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
   const showExternal = tab !== "mine" && !surface && !fee;
   const emptyCatalog: ExternalCatalog = { registration: [], in_progress: [], finished: [] };
 
-  const [rows, cities, mine, externalCatalog] = await Promise.all([
+  const [rows, cities, mine, externalCatalog, ltMine, tLt] = await Promise.all([
     tab === "mine"
       ? Promise.resolve([] as PublicTournamentRow[])
       : loadPublicTournaments({
@@ -99,6 +108,8 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     loadVenueCities(),
     tab === "mine" ? loadMyTournaments() : Promise.resolve(null),
     showExternal ? loadExternalCatalog() : Promise.resolve(emptyCatalog),
+    tab === "mine" && user ? loadPlayerLtTournaments(user.id) : Promise.resolve([]),
+    getTranslations("ltPlayer"),
   ]);
 
   const q = sp.q?.trim().toLowerCase() ?? "";
@@ -114,25 +125,20 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     finished: tab === "all" ? externalFilter(externalCatalog.finished) : [],
   };
 
-  const order: Record<string, number> = {
-    registration: 0,
-    in_progress: 1,
-    finished: 3,
-    cancelled: 4,
-  };
-
-  // «Мои»: active tournaments first (live → registration), withdrawn and
-  // finished sink to the bottom; newest start date first within each group.
-  const mineRows =
+  // «Мои»: ours and the Liga Tennisa ones (the league reads as one more club),
+  // see sortMyTournaments for the order.
+  const mineRows: MineEntry[] =
     mine && mine.ok
-      ? mine.tournaments
-          .filter((r) => !q || r.name.toLowerCase().includes(q))
-          .sort((a, b) => {
-            const rank = (r: MyTournamentRow) => (r.withdrawn ? 10 : 0) + (order[r.status] ?? 9);
-            const byRank = rank(a) - rank(b);
-            if (byRank !== 0) return byRank;
-            return b.starts_on.localeCompare(a.starts_on);
-          })
+      ? sortMyTournaments(
+          [
+            ...mine.tournaments.map((row) => ({ kind: "pt" as const, row })),
+            ...ltMine.map((row) => ({ kind: "lt" as const, row })),
+          ].filter((e) => !q || e.row.name.toLowerCase().includes(q)),
+          (e) =>
+            e.kind === "pt"
+              ? { status: e.row.status, startsOn: e.row.starts_on, withdrawn: e.row.withdrawn }
+              : { status: e.row.status, startsOn: e.row.startsOn },
+        )
       : [];
 
   const dateFmt = new Intl.DateTimeFormat(locale, {
@@ -337,11 +343,30 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             )
           ) : (
             <ul className="space-y-[12px]">
-              {mineRows.map((row) => (
-                <li key={row.id}>
-                  <MyTournamentCard row={row} t={t} tFormat={tFormat} formatDate={formatDate} />
-                </li>
-              ))}
+              {mineRows.map((e) =>
+                e.kind === "pt" ? (
+                  <li key={e.row.id}>
+                    <MyTournamentCard row={e.row} t={t} tFormat={tFormat} formatDate={formatDate} />
+                  </li>
+                ) : (
+                  <li key={`lt-${e.row.externalId}`}>
+                    <MyLtTournamentCard
+                      t={e.row}
+                      href={`/m/tournaments/lt/${encodeURIComponent(e.row.externalId)}`}
+                      mobile
+                      labels={{
+                        club: tLt("club_label"),
+                        status: t(`tournaments.status_${e.row.status}` as never),
+                        date: [e.row.startsOn, e.row.endsOn]
+                          .filter((d, i, a): d is string => !!d && a.indexOf(d) === i)
+                          .map(formatDate)
+                          .join(" – "),
+                        record: myLtRecordLabel(e.row, tLt),
+                      }}
+                    />
+                  </li>
+                ),
+              )}
             </ul>
           )
         ) : entries.length === 0 ? (

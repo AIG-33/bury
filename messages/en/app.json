@@ -5890,6 +5890,9 @@
     "pt_delta_aria": "PlayTennis Elo {delta}",
     "pt_delta_hint": "PlayTennis rating change in this match",
     "pt_short": "PT",
-    "club_label": "Liga Tennisa"
+    "club_label": "Liga Tennisa",
+    "my_record": "{wins}–{losses} in matches",
+    "my_next_match": "Match scheduled",
+    "club_lt_note": "Liga Tennisa tournaments and rating"
   }
 }

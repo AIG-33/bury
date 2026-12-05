@@ -28,6 +28,11 @@ import {
 } from "./actions";
 import type { TournamentRow as OrganizedTournamentRow } from "./organized/actions";
 import { TournamentPartnerPicker } from "@/components/domain/tournament-partner-picker";
+import {
+  MyLtTournamentCard,
+  type MyLtTournamentCardLabels,
+} from "@/components/domain/my-lt-tournament-card";
+import { sortMyTournaments, type MyLtTournament } from "@/lib/external-tournaments/my-tournaments";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
 import type { TournamentFormat, TournamentStatus, Surface } from "@/lib/tournaments/schema";
 
@@ -66,21 +71,35 @@ export type PlayerTournamentsCopy = {
 
 type Tab = "open" | "mine" | "organized";
 
+/** A Liga Tennisa tournament of the player with its card labels built on the server. */
+export type MyLtTournamentEntry = { t: MyLtTournament; labels: MyLtTournamentCardLabels };
+
 export function PlayerTournamentsClient({
   locale,
   open,
   mine,
+  ltMine,
   organized,
   copy,
 }: {
   locale: string;
   open: OpenTournamentRow[];
   mine: MyTournamentRow[];
+  ltMine: MyLtTournamentEntry[];
   organized: OrganizedTournamentRow[];
   copy: PlayerTournamentsCopy;
 }) {
-  const initialTab: Tab =
-    organized.length > 0 ? "organized" : mine.length > 0 ? "mine" : "open";
+  const mineAll = sortMyTournaments(
+    [
+      ...mine.map((row) => ({ kind: "pt" as const, row })),
+      ...ltMine.map((row) => ({ kind: "lt" as const, row })),
+    ],
+    (e) =>
+      e.kind === "pt"
+        ? { status: e.row.status, startsOn: e.row.starts_on, withdrawn: e.row.withdrawn }
+        : { status: e.row.t.status, startsOn: e.row.t.startsOn },
+  );
+  const initialTab: Tab = organized.length > 0 ? "organized" : mineAll.length > 0 ? "mine" : "open";
   const [tab, setTab] = useState<Tab>(initialTab);
 
   return (
@@ -89,9 +108,9 @@ export function PlayerTournamentsClient({
         <div className="inline-flex flex-wrap rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] p-1 shadow-card">
           <TabButton active={tab === "mine"} onClick={() => setTab("mine")}>
             {copy.tab_mine}{" "}
-            {mine.length > 0 && (
+            {mineAll.length > 0 && (
               <span className="ml-1 rounded-full bg-grass-100 px-1.5 text-[10px] text-grass-800">
-                {mine.length}
+                {mineAll.length}
               </span>
             )}
           </TabButton>
@@ -122,24 +141,29 @@ export function PlayerTournamentsClient({
       </div>
 
       {tab === "mine" ? (
-        mine.length === 0 ? (
-          <EmptyState
-            title={copy.mine_empty_title}
-            description={copy.mine_empty_description}
-          />
+        mineAll.length === 0 ? (
+          <EmptyState title={copy.mine_empty_title} description={copy.mine_empty_description} />
         ) : (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {mine.map((t) => (
-              <MyTournamentCard key={t.id} tournament={t} copy={copy} />
-            ))}
+            {mineAll.map((e) =>
+              e.kind === "pt" ? (
+                <MyTournamentCard key={e.row.id} tournament={e.row} copy={copy} />
+              ) : (
+                <li key={`lt-${e.row.t.externalId}`} className="list-none">
+                  <MyLtTournamentCard
+                    t={e.row.t}
+                    href={`/tournaments/lt/${encodeURIComponent(e.row.t.externalId)}`}
+                    labels={e.row.labels}
+                    mobile={false}
+                  />
+                </li>
+              ),
+            )}
           </ul>
         )
       ) : tab === "open" ? (
         open.length === 0 ? (
-          <EmptyState
-            title={copy.open_empty_title}
-            description={copy.open_empty_description}
-          />
+          <EmptyState title={copy.open_empty_title} description={copy.open_empty_description} />
         ) : (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {open.map((t) => (
@@ -264,7 +288,7 @@ function OpenTournamentCard({
   }
 
   return (
-    <li className="flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition hover:shadow-pop">
+    <li className="hover:shadow-pop flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-ink-900">{tournament.name}</h3>
@@ -389,7 +413,7 @@ function MyTournamentCard({
   }
 
   return (
-    <li className="flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition hover:shadow-pop">
+    <li className="hover:shadow-pop flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-ink-900">{tournament.name}</h3>
@@ -493,7 +517,7 @@ function OrganizedTournamentCard({
   locale: string;
 }) {
   return (
-    <li className="flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition hover:shadow-pop">
+    <li className="hover:shadow-pop flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-ink-900">{tournament.name}</h3>

@@ -5896,6 +5896,9 @@
     "pt_delta_aria": "Эло PlayTennis {delta}",
     "pt_delta_hint": "Изменение рейтинга PlayTennis за этот матч",
     "pt_short": "PT",
-    "club_label": "Лига тенниса"
+    "club_label": "Лига тенниса",
+    "my_record": "{wins}–{losses} по матчам",
+    "my_next_match": "Матч назначен",
+    "club_lt_note": "Турниры и рейтинг Лиги тенниса"
   }
 }

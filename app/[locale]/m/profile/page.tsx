@@ -18,7 +18,7 @@ import { loadMyRatingTab, type EloPoint, type RatingMatchRow } from "@/lib/ratin
 import { loadMyProfileHeaderStats } from "@/app/[locale]/(player)/me/profile/actions";
 import { getLevelBand } from "@/lib/rating/levels";
 import { lastEloMove, type EloMove } from "@/lib/rating/last-move";
-import { ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
+import { ltClubFeedHref, ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
 import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
@@ -234,6 +234,14 @@ export default async function MobileProfilePage({ params }: Props) {
             <span className="glass-on-dark inline-flex items-center rounded-full px-3 py-1.5 text-[11.5px] font-bold text-white/85">
               {clubName}
             </span>
+          ) : null}
+          {lt ? (
+            <Link
+              href={ltClubFeedHref("mobile", user.id) as never}
+              className="inline-flex items-center rounded-full bg-[#1C2541]/80 px-3 py-1.5 text-[11.5px] font-bold text-white transition-opacity active:opacity-85"
+            >
+              {rowLabels.ltClub}
+            </Link>
           ) : null}
         </div>
       </MDarkHeader>

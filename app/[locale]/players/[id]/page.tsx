@@ -26,7 +26,7 @@ import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
 import { ratedExternalMatchIds, lookupEloDelta } from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { loadPublicEloHistory } from "@/lib/rating/public-elo-history";
-import { newestFirst } from "@/lib/rating/my-matches";
+import { ltClubFeedHref, newestFirst } from "@/lib/rating/my-matches";
 import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
 
 type Props = { params: Promise<{ locale: string; id: string }> };
@@ -406,7 +406,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
       )}
 
       {/* Clubs + per-club internal ratings */}
-      {playerClubs.length > 0 && (
+      {(playerClubs.length > 0 || ltCard) && (
         <Surface variant="card" as="section">
           <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-grass-900">
             <Users className="h-4 w-4 text-grass-700" />
@@ -461,6 +461,42 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                 </div>
               </li>
             ))}
+            {ltCard && (
+              <li className="surface-row lift-on-hover">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1C2541] font-display text-[13px] font-extrabold text-white">
+                    LT
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                        href={ltClubFeedHref("web", id) as any}
+                        rel="nofollow"
+                        className="truncate font-semibold text-ink-900 transition hover:text-grass-700"
+                      >
+                        {tLt("club_label")}
+                      </Link>
+                      <HelpTooltip term="lt_elo" />
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-500">
+                      {[
+                        ltCard.player.lt_elo != null
+                          ? t("detail.clubs.rating_singles", { rating: ltCard.player.lt_elo })
+                          : null,
+                        ltCard.player.lt_doubles_elo != null
+                          ? t("detail.clubs.rating_doubles", {
+                              rating: ltCard.player.lt_doubles_elo,
+                            })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || tLt("club_lt_note")}
+                    </p>
+                  </div>
+                </div>
+              </li>
+            )}
           </ul>
         </Surface>
       )}

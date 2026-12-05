@@ -10,6 +10,8 @@ import type { LtDiscipline } from "@/lib/external-tournaments/lt-elo";
 import type { RatingMatchRow } from "@/lib/rating/history";
 import type { HistoryPerson } from "@/lib/rating/history-matches";
 import { lastEloMove, ltMoveRow, type EloMove } from "@/lib/rating/last-move";
+import { DEFAULT_FEED_FILTERS, feedQueryString } from "@/lib/matches/feed";
+import { formatPlayerKey } from "@/lib/matches/player-search";
 
 export type MyMatchSource = "pt" | "lt";
 
@@ -187,6 +189,18 @@ export function ltEloTiles(
     singles: { elo: card.player.lt_elo, move: move("singles") },
     doubles: { elo: card.player.lt_doubles_elo, move: move("doubles") },
   };
+}
+
+/**
+ * «Лига тенниса» in a player's clubs: opens the match feed narrowed to the
+ * league and this player (there is no clubs row to link to).
+ */
+export function ltClubFeedHref(surface: MyMatchSurface, playerId: string): string {
+  const base = surface === "mobile" ? "/m/matches" : "/matches";
+  return `${base}${feedQueryString(DEFAULT_FEED_FILTERS, {
+    source: "liga_tennisa",
+    player: formatPlayerKey({ kind: "pt", id: playerId }),
+  })}`;
 }
 
 /** Mobile has no /m/players/[id]; only the league mirror card has a mobile route. */

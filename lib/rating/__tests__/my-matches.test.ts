@@ -3,6 +3,7 @@ import type { LtCardMatch } from "@/lib/external-tournaments/player-card";
 import type { RatingMatchRow } from "@/lib/rating/history";
 import {
   combineHeaderStats,
+  ltClubFeedHref,
   ltEloTiles,
   mergeMyMatches,
   mobilePersonHref,
@@ -190,6 +191,14 @@ describe("newestFirst", () => {
       { k: "d", at: "2026-08-01T00:00:00Z" },
     ];
     expect(newestFirst(rows, (r) => r.at).map((r) => r.k)).toEqual(["c", "a", "d", "b"]);
+  });
+});
+
+describe("ltClubFeedHref", () => {
+  it("narrows the feed to the league and the player", () => {
+    const id = "cbc64828-ec5e-4c74-ac88-aa3538ed5b33";
+    expect(ltClubFeedHref("web", id)).toBe(`/matches?player=pt%3A${id}&source=liga_tennisa`);
+    expect(ltClubFeedHref("mobile", id).startsWith("/m/matches?")).toBe(true);
   });
 });
 

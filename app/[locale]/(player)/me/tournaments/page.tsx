@@ -4,8 +4,12 @@ import { HelpPanel } from "@/components/help/help-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { loadOpenTournaments, loadMyTournaments } from "./actions";
 import { loadOrganizedTournaments } from "./organized/actions";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { myLtRecordLabel } from "@/lib/external-tournaments/my-tournaments";
+import { loadPlayerLtTournaments } from "@/lib/external-tournaments/my-tournaments-query";
 import {
   PlayerTournamentsClient,
+  type MyLtTournamentEntry,
   type PlayerTournamentsCopy,
 } from "./tournaments-client";
 import {
@@ -24,10 +28,16 @@ export default async function PlayerTournamentsPage({ params }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("tournamentsPlayer");
 
-  const [openRes, mineRes, organizedRes] = await Promise.all([
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const [openRes, mineRes, organizedRes, ltTournaments, tLt] = await Promise.all([
     loadOpenTournaments(),
     loadMyTournaments(),
     loadOrganizedTournaments(),
+    user ? loadPlayerLtTournaments(user.id) : Promise.resolve([]),
+    getTranslations("ltPlayer"),
   ]);
   if (!openRes.ok) {
     if (openRes.error === "not_authenticated") {
@@ -45,9 +55,30 @@ export default async function PlayerTournamentsPage({ params }: Props) {
   const statusLabels = Object.fromEntries(
     TOURNAMENT_STATUSES.map((s) => [s, t(`statuses.${s}`)]),
   ) as Record<TournamentStatus, string>;
-  const surfaceLabels = Object.fromEntries(
-    SURFACES.map((s) => [s, t(`surfaces.${s}`)]),
-  ) as Record<Surface, string>;
+  const surfaceLabels = Object.fromEntries(SURFACES.map((s) => [s, t(`surfaces.${s}`)])) as Record<
+    Surface,
+    string
+  >;
+
+  const dateFmt = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Europe/Minsk",
+  });
+  const day = (iso: string) => dateFmt.format(new Date(`${iso}T12:00:00Z`));
+  const ltMine: MyLtTournamentEntry[] = ltTournaments.map((lt) => ({
+    t: lt,
+    labels: {
+      club: tLt("club_label"),
+      status: statusLabels[lt.status],
+      date:
+        lt.endsOn && lt.endsOn !== lt.startsOn
+          ? `${day(lt.startsOn)} – ${day(lt.endsOn)}`
+          : day(lt.startsOn),
+      record: myLtRecordLabel(lt, (key, values) => tLt(key, values)),
+    },
+  }));
 
   const copy: PlayerTournamentsCopy = {
     tab_open: t("tab_open"),
@@ -102,6 +133,7 @@ export default async function PlayerTournamentsPage({ params }: Props) {
         locale={locale}
         open={openRes.tournaments}
         mine={mineRes.tournaments}
+        ltMine={ltMine}
         organized={organizedRes.ok ? organizedRes.tournaments : []}
         copy={copy}
       />
