@@ -1,107 +1,83 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
-import { ChevronRight, Pencil, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
-import {
-  MAvatar,
-  MContent,
-  MDarkHeader,
-  MEmptyState,
-  MEyebrow,
-  MStatTile,
-} from "@/components/mobile/m-ui";
+import { MContent, MDarkHeader, MEmptyState, MEyebrow, MStatTile } from "@/components/mobile/m-ui";
+import { MPhotoHero, signedDelta } from "@/components/mobile/m-photo-hero";
 import { HelpTooltip } from "@/components/help/help-tooltip";
-import { MyMatchRow } from "@/components/rating/my-match-row";
+import { MyMatchRow, type MyMatchRowLabels } from "@/components/rating/my-match-row";
 import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { loadMyRatingTab, type EloPoint, type RatingMatchRow } from "@/lib/rating/history";
+import { loadMyRatingTab, type EloPoint, type RatingTabPayload } from "@/lib/rating/history";
 import { loadMyProfileHeaderStats } from "@/app/[locale]/(player)/me/profile/actions";
 import { getLevelBand } from "@/lib/rating/levels";
-import { lastEloMove, type EloMove } from "@/lib/rating/last-move";
+import { lastEloMove } from "@/lib/rating/last-move";
 import { LIGA_TENNISA_CLUB_SLUG } from "@/lib/clubs/liga-tennisa";
-import { ltClubFeedHref, ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
+import {
+  ltClubFeedHref,
+  ltEloTiles,
+  myMatchFromPt,
+  newestFirst,
+  type MyMatch,
+} from "@/lib/rating/my-matches";
 import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
+import {
+  chartSummary,
+  ladderMatches,
+  LADDER_KEYS,
+  type ChartPoint,
+  type Ladder,
+  type LadderKey,
+  type LadderSelection,
+} from "@/lib/rating/profile-ladders";
+import type { LtEloPoint } from "@/lib/external-tournaments/lt-elo";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
+import {
+  ProfileDisciplineSegment,
+  ProfileLadderPanels,
+  ProfileLadderTiles,
+  type LadderTile,
+} from "./profile-ladders";
 
 // =============================================================================
 // Screen 06 — Профиль игрока (ТЗ Mobile §7.06).
-// Dark gradient header (avatar ring 64, name 20/800, badge, edit 40×40),
-// Elo tiles (PlayTennis + Liga Tennisa for a linked account), record tiles,
-// dark ELO chart card (lime polyline + end dot), «Последние матчи» — ours and
-// the league's in one list, the league treated as one of the clubs.
+// Dark header in the Home style: the photo on the full header height, name /
+// city / level and the two ladders (PlayTennis, Liga Tennisa) on the right.
+// Tapping a ladder swaps the chart and the match list below in place.
 // =============================================================================
 
 type Props = { params: Promise<{ locale: string }> };
 
 const RECENT_LIMIT = 8;
+type Mt = Awaited<ReturnType<typeof getTranslations<"mobile">>>;
 
-const TILE_TONE = {
-  pt: "text-grass-600",
-  "pt-muted": "text-ink-900",
-  lt: "text-[#3B5BDB]",
-} as const;
+const CHART_BG: Record<Ladder, string> = {
+  pt: "linear-gradient(135deg,#12331F,#1C6B40 70%,#2A9556)",
+  lt: "linear-gradient(150deg,#0B132B 0%,#1C2541 55%,#3A506B 100%)",
+};
+const CHART_LINE: Record<Ladder, string> = { pt: "#C3E84F", lt: "#7FA7FF" };
 
-function signed(n: number): string {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `\u2212${Math.abs(n)}`;
-  return "±0";
-}
-
-function EloTile({
-  href,
-  value,
-  move,
-  label,
-  tone,
-  tooltip = false,
-}: {
-  href: string;
-  value: number | null;
-  move: EloMove | null;
-  label: string;
-  tone: keyof typeof TILE_TONE;
-  tooltip?: boolean;
-}) {
-  const Icon = move?.trend === "down" ? TrendingDown : TrendingUp;
-  return (
-    <div className="relative rounded-[13px] border border-[rgba(20,60,30,0.06)] bg-white p-3 text-center shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity has-[a:active]:opacity-85">
-      <p className="flex items-center justify-center gap-1.5">
-        <span
-          className={`font-mono text-[19px] font-bold tabular-nums leading-tight ${TILE_TONE[tone]}`}
-        >
-          {value ?? "—"}
-        </span>
-        {move ? (
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-[2px] font-mono text-[10.5px] font-bold tabular-nums leading-none ${
-              move.trend === "up"
-                ? "bg-grass-50 text-grass-700"
-                : move.trend === "down"
-                  ? "bg-clay-50 text-clay-600"
-                  : "bg-ink-100 text-ink-500"
-            }`}
-          >
-            {move.trend === "flat" ? null : (
-              <Icon className="h-3 w-3" strokeWidth={2.4} aria-hidden />
-            )}
-            {signed(move.delta)}
-          </span>
-        ) : null}
-      </p>
-      <p className="mt-0.5 text-[9.5px] font-semibold leading-tight text-[#8AA093]">{label}</p>
-      <Link
-        href={href as never}
-        aria-label={`${label}: ${value ?? "—"}${move ? ` (${signed(move.delta)})` : ""}`}
-        className="absolute inset-0 rounded-[13px]"
-      />
-      {tooltip ? (
-        <span className="absolute right-1 top-1 z-10">
-          <HelpTooltip term="lt_elo" />
-        </span>
-      ) : null}
-    </div>
+const ptPoints = (history: EloPoint[] | undefined): ChartPoint[] =>
+  (history ?? []).map((h) => ({ at: h.created_at, elo: h.new_elo, before: h.old_elo }));
+const ltPoints = (series: LtEloPoint[] | undefined): ChartPoint[] =>
+  (series ?? []).map((p) => ({
+    at: p.at,
+    elo: p.elo,
+    before: p.delta != null ? p.elo - p.delta : null,
+  }));
+const ptMove = (history: EloPoint[] | undefined) =>
+  lastEloMove(
+    (history ?? []).map((h) => ({
+      delta: h.delta,
+      at: h.created_at,
+      fromMatch: h.reason === "match",
+    })),
   );
-}
+const ptRows = (tab: RatingTabPayload | null): MyMatch[] =>
+  (tab?.recentMatches ?? []).flatMap((m) => {
+    const row = myMatchFromPt(m, "mobile");
+    return row ? [row] : [];
+  });
 
 export default async function MobileProfilePage({ params }: Props) {
   const { locale } = await params;
@@ -141,8 +117,8 @@ export default async function MobileProfilePage({ params }: Props) {
 
   const [
     { data: profile },
-    rating,
-    ratingDoubles,
+    ptSingles,
+    ptDoubles,
     headerStats,
     { data: primaryClub },
     lt,
@@ -161,8 +137,8 @@ export default async function MobileProfilePage({ params }: Props) {
         current_elo_doubles: number;
       } | null;
     }>,
-    loadMyRatingTab(),
-    loadMyRatingTab("doubles", { historyLimit: 20, matchesLimit: RECENT_LIMIT }),
+    loadMyRatingTab("singles", { historyLimit: 60, matchesLimit: 30 }),
+    loadMyRatingTab("doubles", { historyLimit: 60, matchesLimit: 30 }),
     loadMyProfileHeaderStats(),
     supabase
       .from("club_members")
@@ -176,119 +152,141 @@ export default async function MobileProfilePage({ params }: Props) {
         clubs: { name: string; slug: string } | Array<{ name: string; slug: string }>;
       } | null;
     }>,
-    loadPlayerLtMatches(user.id, { surface: "mobile", limit: RECENT_LIMIT }),
+    loadPlayerLtMatches(user.id, { surface: "mobile", limit: 100 }),
     getMyMatchRowLabels(),
   ]);
 
-  const elo = rating?.hero.current_elo ?? profile?.current_elo ?? 1000;
-  const eloDoubles = ratingDoubles?.hero.current_elo ?? profile?.current_elo_doubles ?? 1000;
+  const ltLinked = lt != null;
+  const elo = ptSingles?.hero.current_elo ?? profile?.current_elo ?? 1000;
+  const eloDoubles = ptDoubles?.hero.current_elo ?? profile?.current_elo_doubles ?? 1000;
   const band = getLevelBand(elo);
   const clubRef = primaryClub?.clubs;
   const primary = Array.isArray(clubRef) ? clubRef[0] : clubRef;
   const clubName = primary?.name;
-  const showLtClub = lt != null && primary?.slug !== LIGA_TENNISA_CLUB_SLUG;
-  const delta30 = rating?.hero.delta_30d ?? 0;
-  const ptMove = (history: EloPoint[] | undefined) =>
-    lastEloMove(
-      (history ?? []).map((h) => ({
-        delta: h.delta,
-        at: h.created_at,
-        fromMatch: h.reason === "match",
-      })),
-    );
+  const showLtClub = ltLinked && primary?.slug !== LIGA_TENNISA_CLUB_SLUG;
   const ltTiles = lt ? ltEloTiles(lt.card) : null;
-  const toRows = (rows: RatingMatchRow[] | undefined) =>
-    (rows ?? []).flatMap((m) => {
-      const row = myMatchFromPt(m, "mobile");
-      return row ? [row] : [];
-    });
-  const recent = mergeMyMatches(
-    toRows(rating?.recentMatches),
-    toRows(ratingDoubles?.recentMatches),
-    lt?.matches ?? [],
-  ).slice(0, RECENT_LIMIT);
+
+  const tiles: Record<LadderKey, LadderTile> = {
+    "pt-singles": { elo, move: ptMove(ptSingles?.history) },
+    "pt-doubles": { elo: eloDoubles, move: ptMove(ptDoubles?.history) },
+    "lt-singles": ltTiles?.singles ?? { elo: null, move: null },
+    "lt-doubles": ltTiles?.doubles ?? { elo: null, move: null },
+  };
+
+  const nowMs = new Date().getTime();
+  const ptMatches = [...ptRows(ptSingles), ...ptRows(ptDoubles)];
+  const ltMatches = lt?.matches ?? [];
   const dateFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     timeZone: "Europe/Minsk",
   });
+  const disciplineLabel = {
+    singles: t("ratingHistory.singles"),
+    doubles: t("ratingHistory.doubles"),
+  };
+
+  const panels = Object.fromEntries(
+    LADDER_KEYS.map((key) => {
+      const [ladder, discipline] = key.split("-") as [Ladder, LadderSelection["discipline"]];
+      const sel: LadderSelection = { ladder, discipline };
+      const points =
+        ladder === "pt"
+          ? ptPoints((discipline === "singles" ? ptSingles : ptDoubles)?.history)
+          : ltPoints(lt?.card.series[discipline]);
+      const matches = newestFirst(
+        ladderMatches(sel, ptMatches, ltMatches),
+        (m) => m.playedAt,
+      ).slice(0, RECENT_LIMIT);
+      return [
+        key,
+        <LadderPanel
+          key={key}
+          t={t}
+          sel={sel}
+          title={`${ladder === "pt" ? t("home.pt_elo_label") : t("home.lt_elo_label")} · ${disciplineLabel[discipline]}`}
+          summary={chartSummary(points, nowMs)}
+          matches={matches}
+          rowLabels={rowLabels}
+          dateFmt={dateFmt}
+        />,
+      ];
+    }),
+  ) as Record<LadderKey, React.ReactNode>;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <MDarkHeader radius={26}>
-        <div className="flex items-start justify-between">
-          <MAvatar name={profile?.display_name ?? null} url={profile?.avatar_url} size={64} ring />
-          <Link
-            href={"/me/profile" as never}
-            aria-label={t("profile.edit")}
-            className="glass-on-dark grid h-10 w-10 place-items-center rounded-[12px] transition-opacity active:opacity-85"
-          >
-            <Pencil className="h-[18px] w-[18px]" strokeWidth={1.8} />
-          </Link>
-        </div>
-        <h1 className="mt-3 font-display text-[20px] font-extrabold leading-tight tracking-[-0.5px]">
-          {profile?.display_name ?? t("feed.player_fallback")}
-        </h1>
-        {profile?.city ? (
-          <p className="mt-0.5 text-[12.5px] font-semibold text-white/70">{profile.city}</p>
-        ) : null}
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className="glass-on-dark inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold text-ball-300">
-            {t(`levels_short.${band.id}` as never)}
-          </span>
-          {clubName ? (
-            <span className="glass-on-dark inline-flex items-center rounded-full px-3 py-1.5 text-[11.5px] font-bold text-white/85">
-              {clubName}
-            </span>
-          ) : null}
-          {showLtClub ? (
+        <MPhotoHero name={profile?.display_name ?? null} avatarUrl={profile?.avatar_url}>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1 pt-0.5">
+              <h1 className="line-clamp-2 break-words font-display text-[18px] font-extrabold leading-[1.15] tracking-[-0.3px] min-[390px]:text-[19px]">
+                {profile?.display_name ?? t("feed.player_fallback")}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] font-semibold text-white/70">
+                {profile?.city ? <span className="truncate">{profile.city}</span> : null}
+                <span className="glass-on-dark rounded-full px-2 py-[3px] text-[11px] font-bold text-ball-300">
+                  {t(`levels_short.${band.id}` as never)}
+                </span>
+              </p>
+            </div>
             <Link
-              href={ltClubFeedHref("mobile", user.id) as never}
-              className="inline-flex items-center rounded-full bg-[#1C2541]/80 px-3 py-1.5 text-[11.5px] font-bold text-white transition-opacity active:opacity-85"
+              href={"/me/profile" as never}
+              aria-label={t("profile.edit")}
+              className="glass-on-dark grid h-10 w-10 shrink-0 place-items-center rounded-[12px] transition-opacity active:opacity-85"
             >
-              {rowLabels.ltClub}
+              <Pencil className="h-[18px] w-[18px]" strokeWidth={1.8} />
             </Link>
-          ) : null}
-        </div>
+          </div>
+          <div className="mt-auto">
+            <ProfileLadderTiles
+              tiles={tiles}
+              ltLinked={ltLinked}
+              labels={{
+                pt: t("home.pt_elo_label"),
+                lt: t("home.lt_elo_label"),
+                aria: Object.fromEntries(
+                  LADDER_KEYS.map((key) => {
+                    const tile = tiles[key];
+                    return [
+                      key,
+                      t("profile.ladder_aria", {
+                        label: key.startsWith("lt")
+                          ? t("home.lt_elo_label")
+                          : t("home.pt_elo_label"),
+                        elo: tile.elo != null ? String(tile.elo) : "—",
+                        delta: tile.move ? signedDelta(tile.move.delta) : t("home.elo_no_move"),
+                      }),
+                    ];
+                  }),
+                ) as Record<LadderKey, string>,
+                ltLinkTitle: t("home.lt_link_title"),
+                ltLinkBody: t("home.lt_link_body"),
+              }}
+            />
+          </div>
+        </MPhotoHero>
+        {clubName || showLtClub ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {clubName ? (
+              <span className="glass-on-dark inline-flex items-center rounded-full px-3 py-1.5 text-[11.5px] font-bold text-white/85">
+                {clubName}
+              </span>
+            ) : null}
+            {showLtClub ? (
+              <Link
+                href={ltClubFeedHref("mobile", user.id) as never}
+                className="inline-flex items-center rounded-full bg-[#1C2541]/80 px-3 py-1.5 text-[11.5px] font-bold text-white transition-opacity active:opacity-85"
+              >
+                {rowLabels.ltClub}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </MDarkHeader>
 
       <MContent className="flex-1 pt-4">
-        <div className="grid grid-cols-2 gap-2">
-          <EloTile
-            href="/m/rating/pt"
-            value={elo}
-            move={ptMove(rating?.history)}
-            label={t("profile.stat_elo_singles")}
-            tone="pt"
-          />
-          <EloTile
-            href="/m/rating/pt?d=doubles"
-            value={eloDoubles}
-            move={ptMove(ratingDoubles?.history)}
-            label={t("profile.stat_elo_doubles")}
-            tone="pt-muted"
-          />
-        </div>
-        {ltTiles ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <EloTile
-              href="/m/rating/lt"
-              value={ltTiles.singles.elo}
-              move={ltTiles.singles.move}
-              label={t("profile.stat_lt_singles")}
-              tone="lt"
-              tooltip
-            />
-            <EloTile
-              href="/m/rating/lt?d=doubles"
-              value={ltTiles.doubles.elo}
-              move={ltTiles.doubles.move}
-              label={t("profile.stat_lt_doubles")}
-              tone="lt"
-            />
-          </div>
-        ) : null}
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <MStatTile value={headerStats.matches_total} label={t("profile.stat_matches")} />
           <MStatTile value={headerStats.wins} label={t("profile.stat_wins")} />
           <MStatTile
@@ -296,44 +294,11 @@ export default async function MobileProfilePage({ params }: Props) {
             label={t("profile.stat_winrate")}
           />
         </div>
-
-        {rating && rating.history.length >= 2 ? (
-          <EloChartCard
-            history={rating.history}
-            delta30={delta30}
-            title={t("profile.chart_title")}
-          />
-        ) : null}
-
-        <MEyebrow className="mb-2.5 mt-6">{t("profile.recent_matches")}</MEyebrow>
-        {recent.length === 0 ? (
-          <MEmptyState
-            title={t("profile.empty_matches_title")}
-            body={t("profile.empty_matches_body")}
-            cta={t("feed.find_game")}
-            href="/m/game"
-          />
-        ) : (
-          <>
-            <ul className="space-y-[8px]">
-              {recent.map((m) => (
-                <MyMatchRow
-                  key={`${m.source}-${m.id}`}
-                  m={m}
-                  labels={rowLabels}
-                  dateFmt={dateFmt}
-                />
-              ))}
-            </ul>
-            <Link
-              href={"/m/matches?scope=mine" as never}
-              className="mt-3 flex min-h-[44px] items-center justify-center gap-1 rounded-[13px] text-[13px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
-            >
-              {t("profile.all_matches")}
-              <ChevronRight className="h-4 w-4" strokeWidth={2.4} aria-hidden />
-            </Link>
-          </>
-        )}
+        <p className="mt-4 text-[12px] text-ink-500">{t("profile.ladder_hint")}</p>
+        <div className="mt-2">
+          <ProfileDisciplineSegment ltLinked={ltLinked} labels={disciplineLabel} />
+        </div>
+        <ProfileLadderPanels panels={panels} ltLinked={ltLinked} />
       </MContent>
 
       {tabBar}
@@ -341,67 +306,153 @@ export default async function MobileProfilePage({ params }: Props) {
   );
 }
 
-// Dark chart card (ТЗ §7.06): radius 16, eyebrow + delta in lime, 3px lime
-// polyline with a dot on the last point. Pure SVG — server-rendered.
-function EloChartCard({
-  history,
-  delta30,
+function LadderPanel({
+  t,
+  sel,
   title,
+  summary,
+  matches,
+  rowLabels,
+  dateFmt,
 }: {
-  history: EloPoint[];
-  delta30: number;
+  t: Mt;
+  sel: LadderSelection;
   title: string;
+  summary: { values: number[]; delta: number };
+  matches: MyMatch[];
+  rowLabels: MyMatchRowLabels;
+  dateFmt: Intl.DateTimeFormat;
 }) {
-  const values = history.map((p) => p.new_elo);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = Math.max(1, max - min);
+  const isLt = sel.ladder === "lt";
+  const historyHref = `/m/rating/${sel.ladder}${sel.discipline === "doubles" ? "?d=doubles" : ""}`;
+  return (
+    <>
+      <EloChartCard
+        ladder={sel.ladder}
+        values={summary.values}
+        delta={summary.delta}
+        title={title}
+        windowLabel={t("profile.chart_window")}
+        emptyLabel={t("profile.chart_empty")}
+        tooltip={isLt ? <HelpTooltip term="lt_elo" /> : null}
+      />
+
+      <MEyebrow className="mb-2.5 mt-6">
+        {isLt ? t("profile.matches_lt") : t("profile.matches_pt")}
+      </MEyebrow>
+      {matches.length === 0 ? (
+        <MEmptyState
+          title={isLt ? t("ratingHistory.empty_title") : t("profile.empty_matches_title")}
+          body={isLt ? t("ratingHistory.lt_empty_body") : t("profile.empty_matches_body")}
+          cta={isLt ? t("ratingHistory.lt_empty_cta") : t("feed.find_game")}
+          href={isLt ? "/m/tournaments" : "/m/game"}
+        />
+      ) : (
+        <>
+          <ul className="space-y-[8px]">
+            {matches.map((m) => (
+              <MyMatchRow key={`${m.source}-${m.id}`} m={m} labels={rowLabels} dateFmt={dateFmt} />
+            ))}
+          </ul>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link
+              href={historyHref as never}
+              className="flex min-h-[44px] items-center justify-center gap-1 rounded-[13px] bg-white text-[12.5px] font-extrabold text-grass-700 shadow-[0_1px_2px_rgba(20,60,30,0.06)] transition-opacity active:opacity-85"
+            >
+              {t("profile.ladder_history")}
+              <ChevronRight className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+            </Link>
+            <Link
+              href={"/m/matches?scope=mine" as never}
+              className="flex min-h-[44px] items-center justify-center gap-1 rounded-[13px] bg-white text-[12.5px] font-extrabold text-grass-700 shadow-[0_1px_2px_rgba(20,60,30,0.06)] transition-opacity active:opacity-85"
+            >
+              {t("profile.all_matches")}
+              <ChevronRight className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+            </Link>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// Dark chart card (ТЗ §7.06): eyebrow + 30-day change, 3px polyline with a dot
+// on the last point, coloured per ladder. Pure SVG — server-rendered.
+function EloChartCard({
+  ladder,
+  values,
+  delta,
+  title,
+  windowLabel,
+  emptyLabel,
+  tooltip,
+}: {
+  ladder: Ladder;
+  values: number[];
+  delta: number;
+  title: string;
+  windowLabel: string;
+  emptyLabel: string;
+  tooltip: React.ReactNode;
+}) {
   const W = 320;
   const H = 84;
   const PAD = 6;
-
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = Math.max(1, max - min);
   const points = values.map((v, i) => {
     const x = PAD + (i / Math.max(1, values.length - 1)) * (W - PAD * 2);
     const y = PAD + (1 - (v - min) / range) * (H - PAD * 2);
     return [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as const;
   });
   const last = points[points.length - 1];
+  const line = CHART_LINE[ladder];
 
   return (
     <div
-      className="relative mt-4 overflow-hidden rounded-[16px] p-4 text-white"
-      style={{ background: "linear-gradient(135deg,#12331F,#1C6B40 70%,#2A9556)" }}
+      className="relative mt-3 overflow-hidden rounded-[16px] p-4 text-white"
+      style={{ background: CHART_BG[ladder] }}
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            "radial-gradient(45% 55% at 95% 0%, rgba(195,232,79,0.22) 0%, transparent 70%)",
+          background: `radial-gradient(45% 55% at 95% 0%, ${line}38 0%, transparent 70%)`,
         }}
       />
-      <div className="relative flex items-center justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-[1.2px] text-white/60">{title}</p>
-        <span className="font-mono text-[15px] font-bold tabular-nums text-ball-500">
-          {delta30 >= 0 ? `+${delta30}` : delta30}
+      <div className="relative flex items-center justify-between gap-2">
+        <p className="inline-flex min-w-0 items-center gap-1 text-[10px] font-bold uppercase tracking-[1.2px] text-white/60">
+          <span className="truncate">{title}</span>
+          {tooltip}
+        </p>
+        <span className="shrink-0 text-[11px] font-semibold text-white/55">
+          <span className="font-mono text-[15px] font-bold tabular-nums" style={{ color: line }}>
+            {delta > 0 ? `+${delta}` : delta < 0 ? `\u2212${Math.abs(delta)}` : "±0"}
+          </span>{" "}
+          {windowLabel}
         </span>
       </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="relative mt-2 h-[84px] w-full"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <polyline
-          points={points.map(([x, y]) => `${x},${y}`).join(" ")}
-          fill="none"
-          stroke="#C3E84F"
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {last ? <circle cx={last[0]} cy={last[1]} r={4.5} fill="#C3E84F" /> : null}
-      </svg>
+      {values.length >= 2 ? (
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="relative mt-2 h-[84px] w-full"
+          preserveAspectRatio="none"
+          aria-hidden
+        >
+          <polyline
+            points={points.map(([x, y]) => `${x},${y}`).join(" ")}
+            fill="none"
+            stroke={line}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {last ? <circle cx={last[0]} cy={last[1]} r={4.5} fill={line} /> : null}
+        </svg>
+      ) : (
+        <p className="relative mt-3 text-[12.5px] text-white/70">{emptyLabel}</p>
+      )}
     </div>
   );
 }

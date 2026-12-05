@@ -406,35 +406,6 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     <div className="flex min-h-dvh flex-col">
       {/* ---- Dark header: greeting + photo with both ladders ---- */}
       <MDarkHeader radius={26}>
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] leading-tight text-white/70">{t("home.greeting")}</p>
-            <p className="truncate font-display text-[19px] font-extrabold leading-tight">
-              {me.name ?? t("home.player_fallback")} <span aria-hidden>👋</span>
-            </p>
-          </div>
-          <Link
-            href={"/m/notifications" as never}
-            aria-label={t("home.notifications")}
-            className="glass-on-dark relative grid h-11 w-11 place-items-center rounded-[13px] transition-opacity active:opacity-85"
-          >
-            <Bell className="h-[19px] w-[19px]" strokeWidth={1.8} />
-            {pendingProposals.length > 0 ? (
-              <span
-                className="absolute right-[7px] top-[7px] grid min-w-[15px] place-items-center rounded-full bg-clay-500 px-[3px] py-[1.5px] font-display text-[8.5px] font-extrabold leading-none text-white"
-                aria-hidden
-              >
-                {pendingProposals.length > 9 ? "9+" : pendingProposals.length}
-              </span>
-            ) : (
-              <span
-                className="absolute right-[9px] top-[9px] h-[7px] w-[7px] rounded-full bg-ball-500"
-                aria-hidden
-              />
-            )}
-          </Link>
-        </div>
-
         <HomeRatingCard
           name={me.name}
           avatarUrl={me.avatar}
@@ -450,6 +421,38 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
             ltLinkBody: t("home.lt_link_body"),
             clubRank: clubRank ? t("home.club_rank_line", { rank: clubRank }) : null,
           }}
+          top={
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="text-[12px] leading-tight text-white/70">
+                  {t("home.greeting")} <span aria-hidden>👋</span>
+                </p>
+                <h1 className="mt-0.5 line-clamp-2 break-words font-display text-[18px] font-extrabold leading-[1.15] tracking-[-0.3px] min-[390px]:text-[19px]">
+                  {me.name ?? t("home.player_fallback")}
+                </h1>
+              </div>
+              <Link
+                href={"/m/notifications" as never}
+                aria-label={t("home.notifications")}
+                className="glass-on-dark relative grid h-11 w-11 shrink-0 place-items-center rounded-[13px] transition-opacity active:opacity-85"
+              >
+                <Bell className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                {pendingProposals.length > 0 ? (
+                  <span
+                    className="absolute right-[7px] top-[7px] grid min-w-[15px] place-items-center rounded-full bg-clay-500 px-[3px] py-[1.5px] font-display text-[8.5px] font-extrabold leading-none text-white"
+                    aria-hidden
+                  >
+                    {pendingProposals.length > 9 ? "9+" : pendingProposals.length}
+                  </span>
+                ) : (
+                  <span
+                    className="absolute right-[9px] top-[9px] h-[7px] w-[7px] rounded-full bg-ball-500"
+                    aria-hidden
+                  />
+                )}
+              </Link>
+            </div>
+          }
         />
       </MDarkHeader>
 

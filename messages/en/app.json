@@ -5393,7 +5393,14 @@
       "empty_matches_body": "Play your first match and the history with ELO changes will appear here.",
       "stat_lt_singles": "Liga Tennisa · singles",
       "stat_lt_doubles": "Liga Tennisa · doubles",
-      "all_matches": "All my matches"
+      "all_matches": "All my matches",
+      "chart_window": "in 30 days",
+      "chart_empty": "The chart appears after your first rated matches.",
+      "matches_pt": "Matches in the PlayTennis rating",
+      "matches_lt": "Liga Tennisa matches",
+      "ladder_history": "Rating history",
+      "ladder_aria": "{label}: {elo}, after the last match {delta}. Show chart and matches",
+      "ladder_hint": "Tap a rating in the header to switch the chart and matches."
     },
     "game": {
       "title": "Play",
