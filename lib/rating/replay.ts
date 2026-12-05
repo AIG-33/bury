@@ -473,27 +473,32 @@ export function assembleEvents(args: {
 
 /**
  * Starting point of a profile's ladder for the replay: the current rating
- * minus every match delta already recorded (i.e. the quiz / LT-import seed
- * plus manual adjustments), and the same for the match counter. A ladder that
- * was never touched (default 1000, no history at all) of a linked player
+ * minus every match delta already recorded (i.e. the quiz seed plus manual
+ * adjustments), and the same for the match counter. When this linked ladder's
+ * LT matches are being replayed, the one-time LT import snapshot is removed
+ * from the seed so the historical LT results are not counted twice. A ladder
+ * that was never touched (default 1000, no history at all) of a linked player
  * starts from the level of their first LT event instead, like a shadow.
  */
 export function profileSeed(args: {
   currentElo: number;
   ratedCount: number;
   matchDeltaSum: number;
+  externalImportDeltaSum: number;
   matchRows: number;
   anyHistoryRows: number;
   defaultElo: number;
   linkedLevelSeed: number | undefined;
+  hasLinkedLtEvents: boolean;
 }): RatingState {
   const untouched =
     args.anyHistoryRows === 0 && args.ratedCount === 0 && args.currentElo === args.defaultElo;
   if (untouched && args.linkedLevelSeed !== undefined) {
     return { elo: args.linkedLevelSeed, count: 0 };
   }
+  const ltImportDelta = args.hasLinkedLtEvents ? args.externalImportDeltaSum : 0;
   return {
-    elo: args.currentElo - args.matchDeltaSum,
+    elo: args.currentElo - args.matchDeltaSum - ltImportDelta,
     count: Math.max(0, args.ratedCount - args.matchRows),
   };
 }

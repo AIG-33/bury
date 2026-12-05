@@ -207,16 +207,50 @@ describe("assembleEvents", () => {
 });
 
 describe("profileSeed", () => {
-  it("removes recorded match deltas so the quiz / import seed survives", () => {
+  it("removes recorded match deltas so the quiz/manual seed survives", () => {
     expect(
       profileSeed({
         currentElo: 1525,
         ratedCount: 6,
         matchDeltaSum: -105,
+        externalImportDeltaSum: 0,
         matchRows: 6,
         anyHistoryRows: 7,
         defaultElo: 1000,
         linkedLevelSeed: 1600,
+        hasLinkedLtEvents: true,
+      }),
+    ).toEqual({ elo: 1630, count: 0 });
+  });
+
+  it("does not replay historical LT matches on top of the imported LT snapshot", () => {
+    expect(
+      profileSeed({
+        currentElo: 1630,
+        ratedCount: 0,
+        matchDeltaSum: 0,
+        externalImportDeltaSum: 630,
+        matchRows: 0,
+        anyHistoryRows: 1,
+        defaultElo: 1000,
+        linkedLevelSeed: 1350,
+        hasLinkedLtEvents: true,
+      }),
+    ).toEqual({ elo: 1000, count: 0 });
+  });
+
+  it("keeps an LT import snapshot when no LT match history is replayed", () => {
+    expect(
+      profileSeed({
+        currentElo: 1630,
+        ratedCount: 0,
+        matchDeltaSum: 0,
+        externalImportDeltaSum: 630,
+        matchRows: 0,
+        anyHistoryRows: 1,
+        defaultElo: 1000,
+        linkedLevelSeed: undefined,
+        hasLinkedLtEvents: false,
       }),
     ).toEqual({ elo: 1630, count: 0 });
   });
@@ -227,10 +261,12 @@ describe("profileSeed", () => {
         currentElo: 1200,
         ratedCount: 10,
         matchDeltaSum: 12,
+        externalImportDeltaSum: 0,
         matchRows: 1,
         anyHistoryRows: 1,
         defaultElo: 1000,
         linkedLevelSeed: undefined,
+        hasLinkedLtEvents: false,
       }),
     ).toEqual({ elo: 1188, count: 9 });
   });
@@ -240,9 +276,11 @@ describe("profileSeed", () => {
       currentElo: 1000,
       ratedCount: 0,
       matchDeltaSum: 0,
+      externalImportDeltaSum: 0,
       matchRows: 0,
       anyHistoryRows: 0,
       defaultElo: 1000,
+      hasLinkedLtEvents: false,
     };
     expect(profileSeed({ ...base, linkedLevelSeed: 1350 })).toEqual({ elo: 1350, count: 0 });
     expect(profileSeed({ ...base, linkedLevelSeed: undefined })).toEqual({ elo: 1000, count: 0 });

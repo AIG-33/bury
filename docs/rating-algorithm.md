@@ -234,7 +234,7 @@ Doubles feed the doubles ladder (team = average), singles the singles ladder. LT
 **Order.** `ts` (ours: `played_at`; LT: `played_at`, else tournament start 12:00 Minsk), then tie key (round/stage + bracket slot/position), then id — byte order. Deterministic and idempotent.
 
 **Seeds.**
-- Profile: `current_elo − Σ recorded match deltas` and `rated_matches_count − #match rows` — quiz / LT-import seeds, manual adjustments and pre-history match counts survive. A never-touched ladder (1000, no history) of a linked player starts at the LT level seed instead.
+- Profile: `current_elo − Σ recorded match deltas` and `rated_matches_count − #match rows` — quiz seeds, manual adjustments and pre-history match counts survive. When a linked LT ladder has mirrored LT matches to replay, the one-time `external_import` snapshot is also removed from the seed so historical LT results are not applied on top of LT's current-rating snapshot. A never-touched ladder (1000, no history) of a linked player starts at the LT level seed instead.
 - Shadow: level of the player's first levelled LT event — Rookies 1000, Satellite 1150, Futures 1350, Challenger 1600, Masters 1700, Supreme 1850; 1250 when only seen in unlevelled events (team cups). Calibrated on LT ratings of linked players; on production data it predicts LT results better than a flat 1000 (accuracy 60.1% vs 54.1%, log-loss 0.656 vs 0.711).
 - History rows of deleted PlayTennis matches keep their delta at their original time.
 
