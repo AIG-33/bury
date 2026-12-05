@@ -239,9 +239,7 @@ async function enqueueTournamentReminders(supabase: AnySupabase): Promise<number
       payload: {
         tournament_id: t.id,
         tournament_name: t.name,
-        starts_at: t.start_time
-          ? `${t.starts_on}T${t.start_time.slice(0, 5)}:00`
-          : t.starts_on,
+        starts_at: t.start_time ? `${t.starts_on}T${t.start_time.slice(0, 5)}:00` : t.starts_on,
       },
       linkUrl: `/tournaments/${t.id}`,
     });

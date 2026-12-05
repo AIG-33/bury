@@ -116,7 +116,7 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
   if (sp.result === "wins") matches = matches.filter((m) => m.won === true);
   if (sp.result === "losses") matches = matches.filter((m) => m.won === false);
   if (sp.period === "30" || sp.period === "90") {
-    const cutoff = Date.now() - Number(sp.period) * 24 * 3600_000;
+    const cutoff = new Date().getTime() - Number(sp.period) * 24 * 3600_000;
     matches = matches.filter((m) => m.playedAt != null && Date.parse(m.playedAt) >= cutoff);
   }
 

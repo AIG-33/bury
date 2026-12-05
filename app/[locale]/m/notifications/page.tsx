@@ -142,7 +142,8 @@ export default async function MobileNotificationsPage({ params }: Props) {
     timeZone: "Europe/Minsk",
   });
 
-  const todayKey = dayKeyFmt.format(new Date());
+  const now = new Date();
+  const todayKey = dayKeyFmt.format(now);
   const today = items.filter((r) => dayKeyFmt.format(new Date(r.created_at)) === todayKey);
   const earlier = items.filter((r) => dayKeyFmt.format(new Date(r.created_at)) !== todayKey);
 
@@ -170,7 +171,7 @@ export default async function MobileNotificationsPage({ params }: Props) {
       linkUrl: row.link_url,
       mobile: true,
     });
-    const fresh = Date.now() - Date.parse(row.created_at) < 48 * 3600_000;
+    const fresh = now.getTime() - Date.parse(row.created_at) < 48 * 3600_000;
     const isToday = dayKeyFmt.format(new Date(row.created_at)) === todayKey;
 
     const tone = row.template.startsWith("booking")
