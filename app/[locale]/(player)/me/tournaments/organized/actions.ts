@@ -1,5 +1,6 @@
 "use server";
 
+import { scoreEntryAccess } from "@/lib/tournaments/score-access";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
@@ -234,6 +235,21 @@ async function assertCanManageTournament(
     return { ok: true, isOwner: false };
   }
   return { ok: false, error: "not_owner" };
+}
+
+/** profiles.is_admin of the session user (SQL is_admin(), evaluated with their JWT). */
+async function callerIsSiteAdmin(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+): Promise<boolean> {
+  const { data, error } = (await supabase.rpc("is_admin" as never)) as unknown as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+  if (error) {
+    console.warn("[tournaments] is_admin check failed", { message: error.message });
+    return false;
+  }
+  return data === true;
 }
 
 // =============================================================================
@@ -1139,7 +1155,9 @@ export async function setParticipantStatus(
     await notifyUser(service, {
       recipientId: p.player_id,
       template:
-        status === "approved" ? "tournament_application_approved" : "tournament_application_rejected",
+        status === "approved"
+          ? "tournament_application_approved"
+          : "tournament_application_rejected",
       payload: {
         tournament_id: tournamentId,
         tournament_name: t.name,
@@ -2818,13 +2836,18 @@ export async function setMatchScore(
     return { ok: false, error: "not_a_bracket_match" };
   }
   {
-    const manage = await assertCanManageTournament(
-      supabase,
-      m.tournament_id,
+    const isCoAdmin =
+      m.tournaments.owner_id !== userId &&
+      (await isTournamentCoAdmin(supabase, m.tournament_id, userId));
+    const isSiteAdmin =
+      m.tournaments.owner_id !== userId && !isCoAdmin && (await callerIsSiteAdmin(supabase));
+    const access = scoreEntryAccess({
       userId,
-      m.tournaments.owner_id,
-    );
-    if (!manage.ok) return manage;
+      ownerId: m.tournaments.owner_id,
+      isCoAdmin,
+      isSiteAdmin,
+    });
+    if (!access) return { ok: false, error: "not_owner" };
   }
   if (m.round == null || m.bracket_slot == null) {
     return { ok: false, error: "not_a_bracket_match" };
