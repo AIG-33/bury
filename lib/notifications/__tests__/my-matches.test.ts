@@ -246,6 +246,16 @@ describe("copy", () => {
     expect(renderTemplate("my_match_result", "en", rated).html).toContain("You (1513)");
   });
 
+  it("tags league ratings in LT-match notifications", () => {
+    const lt = { ...rated, source: "lt", lt_delta: 12, my_elo: 1710, opponent1_elo: 1690 };
+    const ru = myMatchMessage("my_match_result", "ru", lt);
+    expect(ru?.intro).toBe("Вы (ЛТ 1710) — Иван Петров (ЛТ 1690) · Лига тенниса");
+    expect(ru?.detail).toMatch(/^Вы \(ЛТ 1710\) — Иван Петров \(ЛТ 1690\) · Эло Лиги \+12/u);
+    expect(myMatchMessage("my_match_elo", "en", lt)?.intro).toMatch(/^You \(LT 1710\)/u);
+    expect(renderTelegram("my_match_result", "ru", lt)?.text).toContain("Вы (ЛТ 1710)");
+    expect(renderTemplate("my_match_result", "en", lt).html).toContain("You (LT 1710)");
+  });
+
   it("formats doubles with unknown ratings as bare names", () => {
     const lineup = {
       me: null,

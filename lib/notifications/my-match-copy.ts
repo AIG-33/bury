@@ -24,6 +24,7 @@ const COPY = {
     elo: "Эло Лиги тенниса",
     vs: "Соперник: {opponent}",
     you: "Вы",
+    lt_tag: "ЛТ",
     with_partner: "в паре с {partner}",
     time_tbd: "время уточняется",
     date_tbd: "дата и время уточняются",
@@ -51,6 +52,7 @@ const COPY = {
     elo: "Liga Tennisa Elo",
     vs: "Opponent: {opponent}",
     you: "You",
+    lt_tag: "LT",
     with_partner: "partnering {partner}",
     time_tbd: "time TBD",
     date_tbd: "date and time TBD",
@@ -116,19 +118,24 @@ function eloLine(p: MyMatchPayload, locale: Locale): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-function rated(name: string, elo: number | null): string {
-  return elo == null ? name : `${name} (${elo})`;
+function rated(name: string, elo: number | null, tag: string | null): string {
+  if (elo == null) return name;
+  return `${name} (${tag ? `${tag} ${elo}` : elo})`;
 }
 
-/** «Вы (1513) / Партнёр (1500) — Иванов (1490) / Петров (1482)». */
-export function lineupLine(l: MyMatchLineup, locale: Locale): string {
+/**
+ * «Вы (1513) / Партнёр (1500) — Иванов (1490) / Петров (1482)»; league
+ * ratings carry a tag: «Вы (ЛТ 1710) — Иванов (ЛТ 1690)».
+ */
+export function lineupLine(l: MyMatchLineup, locale: Locale, source: "lt" | "pt" = "pt"): string {
+  const tag = source === "lt" ? COPY[locale].lt_tag : null;
   const mine = [
-    rated(COPY[locale].you, l.me),
-    l.partner ? rated(l.partner.name, l.partner.elo) : null,
+    rated(COPY[locale].you, l.me, tag),
+    l.partner ? rated(l.partner.name, l.partner.elo, tag) : null,
   ]
     .filter(Boolean)
     .join(" / ");
-  const theirs = l.opponents.map((o) => rated(o.name, o.elo)).join(" / ") || "—";
+  const theirs = l.opponents.map((o) => rated(o.name, o.elo, tag)).join(" / ") || "—";
   return `${mine} — ${theirs}`;
 }
 
@@ -177,7 +184,7 @@ export function myMatchMessage(
 
   const elo = eloLine(p, locale);
   const rated = payloadLineup(p);
-  const lineup = rated ? lineupLine(rated, locale) : null;
+  const lineup = rated ? lineupLine(rated, locale, p.source) : null;
   const who = lineup ?? vs;
   const whoShort = lineup ?? p.opponent_name;
   if (code === "my_match_result") {
