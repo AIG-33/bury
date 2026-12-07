@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FeedMatch } from "../feed";
 import { pickLiveMatches } from "../home";
-import { feedMatchPhase, feedStatusFilter, isLiveAt, isTournamentMatchLive } from "../live";
+import {
+  feedMatchPhase,
+  feedStatusFilter,
+  isLiveAt,
+  isTournamentMatchLive,
+  markerBeforeLive,
+} from "../live";
 
 const NOW = new Date("2026-12-07T08:30:00.000Z");
 
@@ -105,6 +111,21 @@ describe("feedStatusFilter", () => {
       or: `time_tbd.eq.true,event_at.gt."${NOW.toISOString()}"`,
     });
     expect(feedStatusFilter("played", NOW).eq).toEqual([["status", "played"]]);
+  });
+});
+
+describe("markerBeforeLive", () => {
+  it("steps the «Сейчас» marker back over the live run right above it", () => {
+    const items = [
+      feed("p", "2026-12-07T05:00:00.000Z", { status: "played" }),
+      feed("l1", "2026-12-07T06:00:00.000Z"),
+      feed("l2", "2026-12-07T08:00:00.000Z"),
+      feed("n", "2026-12-07T12:00:00.000Z"),
+    ];
+    expect(markerBeforeLive(items, 3, NOW)).toBe(1);
+    expect(markerBeforeLive(items, 1, NOW)).toBe(1);
+    expect(markerBeforeLive(items, null, NOW)).toBeNull();
+    expect(markerBeforeLive([items[1]], 1, NOW)).toBe(0);
   });
 });
 

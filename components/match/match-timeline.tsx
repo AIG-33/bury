@@ -13,6 +13,7 @@ import {
   type FeedMatch,
 } from "@/lib/matches/feed";
 import { formatCursor, itemCursor, mergeTimeline, nowMarkerIndex } from "@/lib/matches/timeline";
+import { markerBeforeLive } from "@/lib/matches/live";
 import { FeedMatchCard } from "./feed-match-card";
 import { measureStickyOffset, useStickyOffset } from "@/components/timeline/use-sticky-offset";
 
@@ -64,7 +65,7 @@ export function MatchTimeline({
   const busy = useRef<Record<Side, boolean>>({ before: false, after: false });
   const stickyTop = useStickyOffset();
 
-  const marker = nowMarkerIndex(items, now, more);
+  const marker = markerBeforeLive(items, nowMarkerIndex(items, now, more), now);
 
   const scrollToMarker = (behavior: ScrollBehavior) => {
     const el = markerRef.current;

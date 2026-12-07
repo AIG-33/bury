@@ -62,6 +62,22 @@ export function isFeedMatchLive(
 }
 
 /**
+ * The timeline's «Сейчас» marker sits before the first row at/after now; live
+ * rows started earlier, so step it back over the live run right above it —
+ * the feed then opens on the matches being played.
+ */
+export function markerBeforeLive(
+  items: ReadonlyArray<Pick<FeedMatch, "status" | "eventAt" | "timeTbd">>,
+  marker: number | null,
+  now: Date,
+): number | null {
+  if (marker == null) return null;
+  let at = marker;
+  while (at > 0 && isFeedMatchLive(items[at - 1], now)) at -= 1;
+  return at;
+}
+
+/**
  * PostgREST pieces for the feed status filter on `public_match_feed_search`
  * (rows there are `played` / `upcoming`; live splits off the upcoming ones).
  * `eq` pairs AND together; `or` is one OR-group to fold with the others.
