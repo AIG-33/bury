@@ -33,6 +33,9 @@ import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
 import { playoffStageTitle } from "@/lib/tournaments/round-names";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
+import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
+import { loadLiveOverlays } from "@/lib/matches/live-score-query";
 import { isTournamentMatchLive } from "@/lib/matches/live";
 import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 import type { EloDeltaLabels } from "@/components/match/match-scorecard";
@@ -480,6 +483,11 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
               format={tournament.format}
               t={t}
               liveLabel={tFeed("badge.live")}
+              liveLabels={{
+                live: tFeed("badge.live"),
+                finished: tFeed("live_score.finished_tournament"),
+                scoreAria: tFeed.raw("live_score.aria") as string,
+              }}
               locale={locale}
             />
           ) : (
@@ -651,7 +659,7 @@ function GroupCard({
  * Full match list: group stage per group («Группа A», …), playoff by stage
  * (1/4 → 1/2 → финал → матч за 3-е); non-hybrid formats stay grouped by round.
  */
-function DrawList({
+async function DrawList({
   matches,
   eloDeltas,
   eloDeltaLabels,
@@ -659,6 +667,7 @@ function DrawList({
   format,
   t,
   liveLabel,
+  liveLabels,
   locale,
 }: {
   matches: PublicTournamentDetail["matches"];
@@ -668,10 +677,14 @@ function DrawList({
   format: string;
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
   liveLabel: string;
+  liveLabels: LiveStatusLabels;
   locale: string;
 }) {
   void locale;
   const now = new Date();
+  const liveOverlays = await loadLiveOverlays(
+    (matches ?? []).filter((m) => m.winner_id == null).map((m) => m.id),
+  );
   if (!matches || matches.length === 0) {
     return (
       <MEmptyState
@@ -761,65 +774,81 @@ function DrawList({
   }
 
   return (
-    <div className="space-y-4">
-      {sections.map(({ key, title, list }) => (
-        <div key={key}>
-          <MEyebrow className="mb-2">{title}</MEyebrow>
-          <div className="space-y-[8px]">
-            {list.map((m) => {
-              const hasScore = m.sets != null && m.sets.length > 0;
-              const live = isTournamentMatchLive(m, now);
-              return (
-                <div
-                  key={m.id}
-                  className={`flex items-stretch gap-2 rounded-[14px] border bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] ${
-                    live ? "border-clay-200" : "border-[rgba(20,60,30,0.06)]"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-baseline gap-1">
-                      <DrawPlayerName
-                        id={m.p1_id}
-                        name={m.p1_name}
-                        isWinner={m.winner_id != null && m.winner_id === m.p1_id}
-                      />
-                      <EloDeltaBadge
-                        delta={lookupEloDelta(eloDeltas, m.id, m.p1_id)}
-                        before={lookupEloBefore(eloDeltas, m.id, m.p1_id)}
-                        {...eloDeltaLabels}
-                      />
+    <LiveScoresProvider initial={liveOverlays}>
+      <div className="space-y-4">
+        {sections.map(({ key, title, list }) => (
+          <div key={key}>
+            <MEyebrow className="mb-2">{title}</MEyebrow>
+            <div className="space-y-[8px]">
+              {list.map((m) => {
+                const hasScore = m.sets != null && m.sets.length > 0;
+                const live = isTournamentMatchLive(m, now);
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex items-stretch gap-2 rounded-[14px] border bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] ${
+                      live ? "border-clay-200" : "border-[rgba(20,60,30,0.06)]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-baseline gap-1">
+                        <DrawPlayerName
+                          id={m.p1_id}
+                          name={m.p1_name}
+                          isWinner={m.winner_id != null && m.winner_id === m.p1_id}
+                        />
+                        <EloDeltaBadge
+                          delta={lookupEloDelta(eloDeltas, m.id, m.p1_id)}
+                          before={lookupEloBefore(eloDeltas, m.id, m.p1_id)}
+                          {...eloDeltaLabels}
+                        />
+                      </div>
+                      <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
+                        <DrawPlayerName
+                          id={m.p2_id}
+                          name={m.p2_name}
+                          isWinner={m.winner_id != null && m.winner_id === m.p2_id}
+                        />
+                        <EloDeltaBadge
+                          delta={lookupEloDelta(eloDeltas, m.id, m.p2_id)}
+                          before={lookupEloBefore(eloDeltas, m.id, m.p2_id)}
+                          {...eloDeltaLabels}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
-                      <DrawPlayerName
-                        id={m.p2_id}
-                        name={m.p2_name}
-                        isWinner={m.winner_id != null && m.winner_id === m.p2_id}
-                      />
-                      <EloDeltaBadge
-                        delta={lookupEloDelta(eloDeltas, m.id, m.p2_id)}
-                        before={lookupEloBefore(eloDeltas, m.id, m.p2_id)}
-                        {...eloDeltaLabels}
-                      />
-                    </div>
-                  </div>
-                  {/* Set tiles: p1 on top / p2 below, the SET winner's digit
+                    {/* Set tiles: p1 on top / p2 below, the SET winner's digit
                       is bold on brand green (per-set, not per-match). */}
-                  {hasScore ? (
-                    <MatchScoreTiles sets={m.sets} size="sm" className="self-center" />
-                  ) : live ? (
-                    <LiveBadge label={liveLabel} className="self-center" />
-                  ) : (
-                    <span className="self-center font-mono text-[12px] font-bold tabular-nums text-ink-400">
-                      {t("matches.no_score")}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+                    {hasScore ? (
+                      <MatchScoreTiles sets={m.sets} size="sm" className="self-center" />
+                    ) : (
+                      <LiveScoreStatus
+                        id={m.id}
+                        initial={liveOverlays[m.id]}
+                        hasResult={m.winner_id != null}
+                        nowIso={now.toISOString()}
+                        labels={liveLabels}
+                        size="sm"
+                        href={`/m/live/${m.id}`}
+                        className="self-center"
+                        fallback={
+                          live ? (
+                            <LiveBadge label={liveLabel} className="self-center" />
+                          ) : (
+                            <span className="self-center font-mono text-[12px] font-bold tabular-nums text-ink-400">
+                              {t("matches.no_score")}
+                            </span>
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </LiveScoresProvider>
   );
 }
 

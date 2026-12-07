@@ -7,6 +7,8 @@ import { TennisBallIcon } from "@/components/mobile/m-icons";
 import { MAvatar, MContent, MDarkHeader, MEyebrow } from "@/components/mobile/m-ui";
 import { SourceBadge, feedRoundLabel } from "@/components/match/feed-match-card";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
+import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadPublicTournaments } from "@/app/[locale]/tournaments/actions";
 import { loadClubRatingBoard } from "@/app/[locale]/clubs/actions";
@@ -15,6 +17,7 @@ import { loadPendingProposals } from "@/lib/notifications/attention";
 import { toMobilePath } from "@/lib/notifications/link";
 import { loadMyUpcomingFeed } from "@/lib/matches/home-query";
 import { isLiveAt } from "@/lib/matches/live";
+import { loadLiveOverlays } from "@/lib/matches/live-score-query";
 import { loadLtHomeElo, loadPtHomeElo } from "@/lib/rating/home-elo";
 import type { OpenMatchApplicationStatus } from "@/lib/open-matches/schema";
 import { getMobilePlayLabels, getMobileTabLabels } from "./tab-labels";
@@ -185,9 +188,10 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
 
   // Club rank (primary club board) and the PlayTennis last-match change.
   const clubId = memberRes.data?.[0]?.club_id ?? null;
-  const [board, ptTile] = await Promise.all([
+  const [board, ptTile, liveOverlays] = await Promise.all([
     clubId ? loadClubRatingBoard(clubId) : Promise.resolve(null),
     loadPtHomeElo(supabase, user.id, me.elo),
+    loadLiveOverlays(myFeedUpcoming.map((m) => m.id)),
   ]);
   let clubRank: number | null = null;
   if (board) {
@@ -205,6 +209,9 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     hasTime: boolean;
     /** Feed match past its start with no score yet — «Играют». */
     live: boolean;
+    /** Feed match the player can keep a live score of (matches.id / external_matches.id). */
+    liveId: string | null;
+    liveLabels: LiveStatusLabels | null;
     title: string;
     subtitle: string | null;
     venue: string | null;
@@ -223,11 +230,22 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       at: m.at,
       hasTime: !m.timeTbd,
       live: isLiveAt(m.at, { hasResult: false, timeTbd: m.timeTbd }, now),
+      liveId: m.id,
+      liveLabels: {
+        live: tf("badge.live"),
+        finished:
+          m.source === "liga_tennisa"
+            ? tf("live_score.finished_lt")
+            : m.tournamentName
+              ? tf("live_score.finished_tournament")
+              : tf("live_score.finished_friendly"),
+        scoreAria: tf.raw("live_score.aria") as string,
+      },
       title: t("home.upcoming_match", { name: m.opponents.join(" / ") }),
       subtitle: [m.tournamentName, round].filter(Boolean).join(" · ") || null,
       venue: null,
       elo: null,
-      href: m.tournamentHref ? toMobilePath(m.tournamentHref) : "/m/matches?scope=mine",
+      href: m.tournamentHref ? toMobilePath(m.tournamentHref) : `/m/live/${m.id}`,
     });
   }
 
@@ -257,6 +275,8 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
         at: row.starts_at,
         hasTime: true,
         live: false,
+        liveId: null,
+        liveLabels: null,
         title: t("home.sparring_with", { name: row.creator_name ?? t("common.player_unknown") }),
         subtitle: null,
         venue: row.venue_name ?? row.district_name ?? row.venue_city,
@@ -294,6 +314,8 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       at: created.starts_at,
       hasTime: true,
       live: false,
+      liveId: null,
+      liveLabels: null,
       title: opponentName
         ? t("home.sparring_with", { name: opponentName })
         : t("start.chip_sparring"),
@@ -316,6 +338,8 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           at: next.scheduled_at,
           hasTime: true,
           live: false,
+          liveId: null,
+          liveLabels: null,
           title: t("home.upcoming_match", { name: next.opponent_name ?? row.name }),
           subtitle: row.name,
           venue: null,
@@ -333,6 +357,8 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           at: `${row.starts_on}T00:00:00`,
           hasTime: false,
           live: false,
+          liveId: null,
+          liveLabels: null,
           title: t("home.tournament_match", { name: row.name }),
           subtitle: null,
           venue: null,
@@ -406,6 +432,14 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     return t("home.in_minutes", { minutes: Math.max(1, minutes) });
   }
 
+  function eventStatus(event: UpcomingEvent) {
+    return event.live ? (
+      <LiveBadge label={tf("badge.live")} onDark />
+    ) : (
+      <span className="text-[12px] font-semibold text-white/70">{eventRelative(event)}</span>
+    );
+  }
+
   function routeUrl(venue: string | null): string | null {
     if (!venue) return null;
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue)}`;
@@ -466,240 +500,270 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       </MDarkHeader>
 
       <MContent className="flex-1 pt-4">
-        {/* ---- Quick actions ---- */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <QuickAction href="/m/game" label={t("home.qa_find")} primary>
-            <TennisBallIcon className="h-[21px] w-[21px]" />
-          </QuickAction>
-          <QuickAction href="/m/tournaments" label={t("home.qa_tournaments")}>
-            <Trophy className="h-[21px] w-[21px]" strokeWidth={1.8} />
-          </QuickAction>
-          <QuickAction href="/m/record" label={t("home.qa_record")}>
-            <Plus className="h-[21px] w-[21px]" strokeWidth={2.2} />
-          </QuickAction>
-        </div>
+        <LiveScoresProvider initial={liveOverlays}>
+          {/* ---- Quick actions ---- */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <QuickAction href="/m/game" label={t("home.qa_find")} primary>
+              <TennisBallIcon className="h-[21px] w-[21px]" />
+            </QuickAction>
+            <QuickAction href="/m/tournaments" label={t("home.qa_tournaments")}>
+              <Trophy className="h-[21px] w-[21px]" strokeWidth={1.8} />
+            </QuickAction>
+            <QuickAction href="/m/record" label={t("home.qa_record")}>
+              <Plus className="h-[21px] w-[21px]" strokeWidth={2.2} />
+            </QuickAction>
+          </div>
 
-        {/* ---- Needs your reply: incoming match proposals ---- */}
-        {pendingProposals.length > 0 ? (
-          <>
-            <div className="mb-2.5 mt-6 flex items-center gap-2">
-              <MEyebrow>{t("home.attention_eyebrow")}</MEyebrow>
-              <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-clay-500 px-1 font-display text-[10px] font-extrabold leading-none text-white">
-                {pendingProposals.length}
-              </span>
-            </div>
-            <div className="space-y-2">
-              {pendingProposals.slice(0, 3).map((p) => (
-                <div
-                  key={p.match_id}
-                  className="flex items-center gap-3 rounded-[16px] border border-[rgba(204,90,79,0.25)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
-                >
-                  <MAvatar name={p.from_name} url={p.from_avatar} size={40} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-extrabold leading-tight text-ink-900">
-                      {t("home.attention_proposal", {
-                        name: p.from_name ?? t("home.player_fallback"),
-                      })}
-                    </p>
-                    {p.message ? (
-                      <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
-                        «{p.message}»
-                      </p>
-                    ) : null}
-                  </div>
-                  <Link
-                    href={"/me/find/proposals" as never}
-                    className="shrink-0 rounded-[11px] bg-grass-600 px-3.5 py-2 font-display text-[12.5px] font-extrabold text-white transition-opacity active:opacity-85"
+          {/* ---- Needs your reply: incoming match proposals ---- */}
+          {pendingProposals.length > 0 ? (
+            <>
+              <div className="mb-2.5 mt-6 flex items-center gap-2">
+                <MEyebrow>{t("home.attention_eyebrow")}</MEyebrow>
+                <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-clay-500 px-1 font-display text-[10px] font-extrabold leading-none text-white">
+                  {pendingProposals.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {pendingProposals.slice(0, 3).map((p) => (
+                  <div
+                    key={p.match_id}
+                    className="flex items-center gap-3 rounded-[16px] border border-[rgba(204,90,79,0.25)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
                   >
-                    {t("home.attention_reply")}
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
+                    <MAvatar name={p.from_name} url={p.from_avatar} size={40} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-extrabold leading-tight text-ink-900">
+                        {t("home.attention_proposal", {
+                          name: p.from_name ?? t("home.player_fallback"),
+                        })}
+                      </p>
+                      {p.message ? (
+                        <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
+                          «{p.message}»
+                        </p>
+                      ) : null}
+                    </div>
+                    <Link
+                      href={"/me/find/proposals" as never}
+                      className="shrink-0 rounded-[11px] bg-grass-600 px-3.5 py-2 font-display text-[12.5px] font-extrabold text-white transition-opacity active:opacity-85"
+                    >
+                      {t("home.attention_reply")}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
 
-        {/* ---- «Ближайшие»: hidden entirely when nothing is planned ---- */}
-        {nextEvent ? (
-          <section aria-label={t("home.upcoming_eyebrow")}>
-            <div className="mb-2.5 mt-6 flex items-center justify-between">
-              <MEyebrow>{t("home.upcoming_eyebrow")}</MEyebrow>
-              <Link
-                href={"/m/game?tab=mine" as never}
-                className="-my-2 inline-flex min-h-[44px] items-center gap-1 text-[12.5px] font-extrabold text-grass-600 transition-opacity active:opacity-85"
-              >
-                {t("home.my_events")}
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
-              </Link>
-            </div>
-            <div
-              className="relative overflow-hidden rounded-[18px] p-4 text-white"
-              style={{
-                background:
-                  nextEvent.source === "liga_tennisa"
-                    ? "linear-gradient(135deg,#1C2541,#3A506B)"
-                    : "linear-gradient(135deg,#1C6B40,#2A9556)",
-              }}
-            >
+          {/* ---- «Ближайшие»: hidden entirely when nothing is planned ---- */}
+          {nextEvent ? (
+            <section aria-label={t("home.upcoming_eyebrow")}>
+              <div className="mb-2.5 mt-6 flex items-center justify-between">
+                <MEyebrow>{t("home.upcoming_eyebrow")}</MEyebrow>
+                <Link
+                  href={"/m/game?tab=mine" as never}
+                  className="-my-2 inline-flex min-h-[44px] items-center gap-1 text-[12.5px] font-extrabold text-grass-600 transition-opacity active:opacity-85"
+                >
+                  {t("home.my_events")}
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                </Link>
+              </div>
               <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0"
+                className="relative overflow-hidden rounded-[18px] p-4 text-white"
                 style={{
                   background:
-                    "radial-gradient(50% 60% at 96% 0%, rgba(195,232,79,0.25) 0%, transparent 70%)",
+                    nextEvent.source === "liga_tennisa"
+                      ? "linear-gradient(135deg,#1C2541,#3A506B)"
+                      : "linear-gradient(135deg,#1C6B40,#2A9556)",
                 }}
-              />
-              <div className="relative">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-white/[0.18] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.4px]">
-                    {eventChip(nextEvent)}
-                  </span>
-                  {nextEvent.live ? (
-                    <LiveBadge label={tf("badge.live")} onDark />
-                  ) : (
-                    <span className="text-[12px] font-semibold text-white/70">
-                      {eventRelative(nextEvent)}
+              >
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      "radial-gradient(50% 60% at 96% 0%, rgba(195,232,79,0.25) 0%, transparent 70%)",
+                  }}
+                />
+                <div className="relative">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-white/[0.18] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.4px]">
+                      {eventChip(nextEvent)}
                     </span>
-                  )}
-                  <span className="ml-auto">
-                    <SourceBadge source={nextEvent.source} t={tf} />
-                  </span>
-                </div>
-                <p className="mt-2.5 font-display text-[18.5px] font-extrabold leading-tight">
-                  {nextEvent.title}
-                </p>
-                {nextEvent.subtitle ? (
-                  <p className="mt-1 truncate text-[12.5px] font-semibold text-white/75">
-                    {nextEvent.subtitle}
+                    {nextEvent.liveId && nextEvent.liveLabels ? (
+                      <LiveScoreStatus
+                        id={nextEvent.liveId}
+                        initial={liveOverlays[nextEvent.liveId]}
+                        hasResult={false}
+                        nowIso={nowIso}
+                        labels={nextEvent.liveLabels}
+                        variant="text"
+                        onDark
+                        fallback={eventStatus(nextEvent)}
+                      />
+                    ) : (
+                      eventStatus(nextEvent)
+                    )}
+                    <span className="ml-auto">
+                      <SourceBadge source={nextEvent.source} t={tf} />
+                    </span>
+                  </div>
+                  <p className="mt-2.5 font-display text-[18.5px] font-extrabold leading-tight">
+                    {nextEvent.title}
                   </p>
-                ) : null}
-                {nextEvent.venue || nextEvent.elo ? (
-                  <p className="mt-1.5 flex items-center gap-3 text-[12.5px] font-semibold text-white/75">
-                    {nextEvent.venue ? (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-[13px] w-[13px]" strokeWidth={2} />
-                        {nextEvent.venue}
-                      </span>
-                    ) : null}
-                    {nextEvent.elo ? (
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                        <TrendingUp className="h-[13px] w-[13px]" strokeWidth={2.2} />
-                        ELO {nextEvent.elo}
-                      </span>
-                    ) : null}
-                  </p>
-                ) : null}
-                <div className="mt-3.5 flex gap-2">
-                  <Link
-                    href={nextEvent.href as never}
-                    className="flex h-[46px] flex-1 items-center justify-center rounded-[13px] bg-white font-display text-[14.5px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
-                  >
-                    {t("home.open_match")}
-                  </Link>
-                  {routeUrl(nextEvent.venue) ? (
-                    <a
-                      href={routeUrl(nextEvent.venue) as string}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="glass-on-dark flex h-[46px] items-center justify-center rounded-[13px] px-4 font-display text-[14px] font-bold transition-opacity active:opacity-85"
-                    >
-                      {t("home.route")}
-                    </a>
+                  {nextEvent.subtitle ? (
+                    <p className="mt-1 truncate text-[12.5px] font-semibold text-white/75">
+                      {nextEvent.subtitle}
+                    </p>
                   ) : null}
+                  {nextEvent.venue || nextEvent.elo ? (
+                    <p className="mt-1.5 flex items-center gap-3 text-[12.5px] font-semibold text-white/75">
+                      {nextEvent.venue ? (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-[13px] w-[13px]" strokeWidth={2} />
+                          {nextEvent.venue}
+                        </span>
+                      ) : null}
+                      {nextEvent.elo ? (
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <TrendingUp className="h-[13px] w-[13px]" strokeWidth={2.2} />
+                          ELO {nextEvent.elo}
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  <div className="mt-3.5 flex gap-2">
+                    <Link
+                      href={nextEvent.href as never}
+                      className="flex h-[46px] flex-1 items-center justify-center rounded-[13px] bg-white font-display text-[14.5px] font-extrabold text-grass-700 transition-opacity active:opacity-85"
+                    >
+                      {t("home.open_match")}
+                    </Link>
+                    {nextEvent.liveId ? (
+                      <Link
+                        href={`/m/live/${nextEvent.liveId}` as never}
+                        className="glass-on-dark flex h-[46px] items-center justify-center rounded-[13px] px-4 font-display text-[14px] font-bold transition-opacity active:opacity-85"
+                      >
+                        {tf("live_score.keep")}
+                      </Link>
+                    ) : null}
+                    {routeUrl(nextEvent.venue) ? (
+                      <a
+                        href={routeUrl(nextEvent.venue) as string}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-on-dark flex h-[46px] items-center justify-center rounded-[13px] px-4 font-display text-[14px] font-bold transition-opacity active:opacity-85"
+                      >
+                        {t("home.route")}
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
-            {laterEvents.length > 0 ? (
-              <ul className="mt-2 space-y-2">
-                {laterEvents.map((ev) => (
-                  <li key={ev.key}>
-                    <Link
-                      href={ev.href as never}
-                      className="flex min-h-[56px] items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity active:opacity-85"
-                    >
-                      <span className="w-[62px] shrink-0 text-center font-mono text-[11px] font-bold tabular-nums leading-tight text-grass-700">
-                        {eventChip(ev)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-extrabold text-ink-900">
-                          {ev.title}
-                        </span>
-                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                          {ev.live ? <LiveBadge label={tf("badge.live")} size="sm" /> : null}
-                          <SourceBadge source={ev.source} t={tf} />
-                          {ev.subtitle || ev.venue ? (
-                            <span className="truncate text-[11.5px] font-semibold text-ink-500">
-                              {ev.subtitle ?? ev.venue}
-                            </span>
-                          ) : null}
-                        </span>
-                      </span>
-                      <ChevronRight
-                        className="h-[18px] w-[18px] shrink-0 text-[#A7B5A9]"
-                        strokeWidth={2}
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ) : null}
-
-        {/* ---- «Матчи сейчас»: the shared feed around now ---- */}
-        <Suspense
-          fallback={
-            <HomeLiveMatchesSkeleton title={t("home.live_eyebrow")} all={t("home.live_all")} />
-          }
-        >
-          <HomeLiveMatches locale={locale} />
-        </Suspense>
-
-        {/* ---- Tournaments closing registration ---- */}
-        {closing.length > 0 ? (
-          <>
-            <MEyebrow className="mb-2.5 mt-6">{t("home.closing_eyebrow")}</MEyebrow>
-            <ul className="space-y-[9px]">
-              {closing.map((row) => {
-                const slots = row.max_participants
-                  ? row.max_participants - row.participants_count
-                  : null;
-                return (
-                  <li key={row.id}>
-                    <Link
-                      href={`/m/tournaments/${row.id}` as never}
-                      className="flex items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity active:opacity-85"
-                    >
-                      <span
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] text-grass-600"
-                        style={{ background: "linear-gradient(135deg,#E7F4D9,#D3ECC4)" }}
+              {laterEvents.length > 0 ? (
+                <ul className="mt-2 space-y-2">
+                  {laterEvents.map((ev) => (
+                    <li key={ev.key}>
+                      <Link
+                        href={ev.href as never}
+                        className="flex min-h-[56px] items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity active:opacity-85"
                       >
-                        <Trophy className="h-[21px] w-[21px]" strokeWidth={1.8} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-extrabold text-ink-900">
-                          {row.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
-                          {[
-                            shortDateFmt.format(new Date(row.starts_on)),
-                            slots !== null
-                              ? t("home.slots_left", { count: slots })
-                              : t("home.registration_open"),
-                          ].join(" · ")}
-                        </p>
-                      </div>
-                      <ChevronRight
-                        className="h-[18px] w-[18px] shrink-0 text-[#A7B5A9]"
-                        strokeWidth={2}
-                      />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        ) : null}
+                        <span className="w-[62px] shrink-0 text-center font-mono text-[11px] font-bold tabular-nums leading-tight text-grass-700">
+                          {eventChip(ev)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-extrabold text-ink-900">
+                            {ev.title}
+                          </span>
+                          <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                            {ev.liveId && ev.liveLabels ? (
+                              <LiveScoreStatus
+                                id={ev.liveId}
+                                initial={liveOverlays[ev.liveId]}
+                                hasResult={false}
+                                nowIso={nowIso}
+                                labels={ev.liveLabels}
+                                variant="text"
+                                className="shrink-0"
+                                fallback={
+                                  ev.live ? <LiveBadge label={tf("badge.live")} size="sm" /> : null
+                                }
+                              />
+                            ) : null}
+                            <SourceBadge source={ev.source} t={tf} />
+                            {ev.subtitle || ev.venue ? (
+                              <span className="truncate text-[11.5px] font-semibold text-ink-500">
+                                {ev.subtitle ?? ev.venue}
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="h-[18px] w-[18px] shrink-0 text-[#A7B5A9]"
+                          strokeWidth={2}
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* ---- «Матчи сейчас»: the shared feed around now ---- */}
+          <Suspense
+            fallback={
+              <HomeLiveMatchesSkeleton title={t("home.live_eyebrow")} all={t("home.live_all")} />
+            }
+          >
+            <HomeLiveMatches locale={locale} />
+          </Suspense>
+
+          {/* ---- Tournaments closing registration ---- */}
+          {closing.length > 0 ? (
+            <>
+              <MEyebrow className="mb-2.5 mt-6">{t("home.closing_eyebrow")}</MEyebrow>
+              <ul className="space-y-[9px]">
+                {closing.map((row) => {
+                  const slots = row.max_participants
+                    ? row.max_participants - row.participants_count
+                    : null;
+                  return (
+                    <li key={row.id}>
+                      <Link
+                        href={`/m/tournaments/${row.id}` as never}
+                        className="flex items-center gap-3 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)] transition-opacity active:opacity-85"
+                      >
+                        <span
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] text-grass-600"
+                          style={{ background: "linear-gradient(135deg,#E7F4D9,#D3ECC4)" }}
+                        >
+                          <Trophy className="h-[21px] w-[21px]" strokeWidth={1.8} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[14px] font-extrabold text-ink-900">
+                            {row.name}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
+                            {[
+                              shortDateFmt.format(new Date(row.starts_on)),
+                              slots !== null
+                                ? t("home.slots_left", { count: slots })
+                                : t("home.registration_open"),
+                            ].join(" · ")}
+                          </p>
+                        </div>
+                        <ChevronRight
+                          className="h-[18px] w-[18px] shrink-0 text-[#A7B5A9]"
+                          strokeWidth={2}
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : null}
+        </LiveScoresProvider>
       </MContent>
 
       <MTabBar labels={getMobileTabLabels(t)} playLabels={getMobilePlayLabels(t)} authed />

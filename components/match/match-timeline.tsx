@@ -15,6 +15,7 @@ import {
 import { formatCursor, itemCursor, mergeTimeline, nowMarkerIndex } from "@/lib/matches/timeline";
 import { markerBeforeLive } from "@/lib/matches/live";
 import { FeedMatchCard } from "./feed-match-card";
+import { LiveScoresProvider } from "./live-score-provider";
 import { measureStickyOffset, useStickyOffset } from "@/components/timeline/use-sticky-offset";
 
 type Side = "before" | "after";
@@ -26,7 +27,15 @@ type LoadState = "idle" | "loading" | "error";
  * Without JS the «Показать раньше / позже» links page through `?before=` /
  * `?after=` cursors on the server.
  */
-export function MatchTimeline({
+export function MatchTimeline(props: Parameters<typeof Timeline>[0]) {
+  return (
+    <LiveScoresProvider>
+      <Timeline {...props} />
+    </LiveScoresProvider>
+  );
+}
+
+function Timeline({
   initial,
   hasBefore: initialHasBefore,
   hasAfter: initialHasAfter,

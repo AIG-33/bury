@@ -5,6 +5,9 @@ import { Trophy, UserRound } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoresProvider, useLiveOverlay } from "@/components/match/live-score-provider";
+import { LiveScoreTiles } from "@/components/match/live-score-status";
+import { liveScoreText, overlayPhase } from "@/lib/matches/live-score";
 import type { BoardData, BoardEntrant, BoardMatch, BoardSide } from "@/lib/brackets/board";
 
 // =============================================================================
@@ -24,6 +27,10 @@ export type BracketBoardLabels = {
   third_place: string;
   stages: string;
   live: string;
+  /** Finished live score waiting for the official result. */
+  live_finished: string;
+  /** aria template «Лайв-счёт {score}». */
+  live_aria: string;
 };
 
 type Size = "web" | "mobile";
@@ -36,7 +43,15 @@ const GEOMETRY = {
 /** Tall boards get their own scroll box so stage headers can stick. */
 const SCROLL_BOX_FROM_PX = 760;
 
-export function BracketBoard({
+export function BracketBoard(props: Parameters<typeof Board>[0]) {
+  return (
+    <LiveScoresProvider>
+      <Board {...props} />
+    </LiveScoresProvider>
+  );
+}
+
+function Board({
   data,
   labels,
   size = "web",
@@ -189,7 +204,15 @@ export function BracketBoard({
                             }}
                           />
                         )}
-                        {m && <MatchCard match={m} labels={labels} size={size} final={isFinal} />}
+                        {m && (
+                          <MatchCard
+                            match={m}
+                            labels={labels}
+                            size={size}
+                            final={isFinal}
+                            nowIso={data.nowIso}
+                          />
+                        )}
                         {isFinal && data.thirdPlace && (
                           <div
                             className="absolute inset-x-0"
@@ -203,6 +226,7 @@ export function BracketBoard({
                               labels={labels}
                               size={size}
                               final={false}
+                              nowIso={data.nowIso}
                             />
                           </div>
                         )}
@@ -267,19 +291,26 @@ function MatchCard({
   labels,
   size,
   final,
+  nowIso,
 }: {
   match: BoardMatch;
   labels: BracketBoardLabels;
   size: Size;
   final: boolean;
+  nowIso: string | undefined;
 }) {
   const loserRetired = match.retired && match.decided;
+  const followLive = !match.pending && !match.decided && match.sets.length === 0;
+  const overlay = useLiveOverlay(followLive ? match.id : null, match.liveScore);
+  const livePhase =
+    followLive && nowIso ? overlayPhase(overlay, { hasResult: false }, new Date(nowIso)) : null;
+  const live = match.live || livePhase === "live";
   return (
     <div
       className={`relative z-[1] flex w-full items-stretch gap-2 rounded-xl border bg-white px-2.5 py-[5px] ${
         match.pending
           ? "border-dashed border-ink-200 bg-white/70"
-          : match.live
+          : live
             ? "border-clay-300 shadow-[0_2px_10px_-4px_rgba(204,90,79,0.45)]"
             : final
               ? "border-ball-400 shadow-[0_4px_14px_rgba(155,190,40,0.28)] ring-1 ring-ball-300/60"
@@ -307,6 +338,15 @@ function MatchCard({
       </div>
       {match.sets.length > 0 ? (
         <MatchScoreTiles sets={match.sets} size="sm" className="my-[3px] self-stretch" />
+      ) : overlay && livePhase ? (
+        <span
+          className="my-[3px] flex self-stretch"
+          role="img"
+          aria-label={labels.live_aria.replace("{score}", liveScoreText(overlay.state))}
+          title={livePhase === "live" ? labels.live : labels.live_finished}
+        >
+          <LiveScoreTiles state={overlay.state} live={livePhase === "live"} size="sm" pulse />
+        </span>
       ) : match.live ? (
         <LiveBadge label={labels.live} size="sm" className="self-center" />
       ) : match.walkover ? (

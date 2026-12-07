@@ -5,6 +5,7 @@ import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
 import { TennisBall } from "@/components/icons/tennis-ball";
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
 import {
@@ -209,6 +210,22 @@ function SideRow({
   );
 }
 
+export function feedLiveLabels(
+  m: Pick<FeedMatch, "source" | "tournament">,
+  t: MatchFeedT,
+): LiveStatusLabels {
+  return {
+    live: t("badge.live"),
+    finished:
+      m.source === "liga_tennisa"
+        ? t("live_score.finished_lt")
+        : m.tournament
+          ? t("live_score.finished_tournament")
+          : t("live_score.finished_friendly"),
+    scoreAria: t.raw("live_score.aria") as string,
+  };
+}
+
 function FlagChip({ label, term }: { label: string; term: string }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-clay-50 px-2 py-0.5 text-[10.5px] font-bold text-clay-700 ring-1 ring-clay-200">
@@ -312,19 +329,36 @@ export function FeedMatchCard({
           />
         </div>
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
-          {hasSets ? <MatchScoreTiles sets={m.sets} size={mobile ? "sm" : "md"} /> : null}
-          {!hasSets && live ? <LiveBadge label={t("badge.live")} /> : null}
-          {!hasSets && upcoming ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-ball-100 px-2 py-1 text-[10.5px] font-bold text-ball-800">
-              <CalendarClock className="h-3 w-3" aria-hidden />
-              {t("badge.upcoming")}
-            </span>
-          ) : null}
-          {!hasSets && phase === "played" && !m.walkover && !m.dsq ? (
-            <span className="max-w-[120px] text-right text-[11px] font-semibold text-ink-400">
-              {m.scoreNote ?? t("card.no_score")}
-            </span>
-          ) : null}
+          {phase === "played" ? (
+            hasSets ? (
+              <MatchScoreTiles sets={m.sets} size={mobile ? "sm" : "md"} />
+            ) : !m.walkover && !m.dsq ? (
+              <span className="max-w-[120px] text-right text-[11px] font-semibold text-ink-400">
+                {m.scoreNote ?? t("card.no_score")}
+              </span>
+            ) : null
+          ) : (
+            <LiveScoreStatus
+              id={m.id}
+              initial={m.live}
+              hasResult={false}
+              nowIso={now.toISOString()}
+              labels={feedLiveLabels(m, t)}
+              size={mobile ? "sm" : "md"}
+              fallback={
+                hasSets ? (
+                  <MatchScoreTiles sets={m.sets} size={mobile ? "sm" : "md"} />
+                ) : live ? (
+                  <LiveBadge label={t("badge.live")} />
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ball-100 px-2 py-1 text-[10.5px] font-bold text-ball-800">
+                    <CalendarClock className="h-3 w-3" aria-hidden />
+                    {t("badge.upcoming")}
+                  </span>
+                )
+              }
+            />
+          )}
         </div>
       </div>
 

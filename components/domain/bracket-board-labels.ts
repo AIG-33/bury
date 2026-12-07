@@ -14,6 +14,8 @@ export async function getBracketBoardLabels() {
     third_place: t("third_place"),
     stages: t("stages"),
     live: t("live"),
+    live_finished: t("live_finished"),
+    live_aria: t.raw("live_aria") as string,
   };
   const short: Record<PlayoffStageKey, string> = {
     final: t("short.final"),

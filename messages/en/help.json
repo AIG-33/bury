@@ -94,6 +94,14 @@
     "time_tbd": {
       "title": "Time TBD",
       "body": "Liga Tennisa assigns the time when a court frees up. The match stays under today (or the tournament start day) until the time is set."
+    },
+    "live_score": {
+      "title": "Live score",
+      "body": "The set and game score the players tap in while they play. It is not the result yet: it becomes one after the opponent confirms (friendly), the organizer records it (tournament) or Liga Tennisa publishes the score."
+    },
+    "tiebreak": {
+      "title": "Tie-break",
+      "body": "The deciding game of a set at 6:6: played to 7 points with a two-point lead. The set is recorded as 7:6, tie-break points are optional."
     }
   }
 }

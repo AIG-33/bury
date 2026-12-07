@@ -12,6 +12,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { DisplaySet } from "@/lib/tournaments/score-format";
 import { formatPlayerKey, parsePlayerKey } from "@/lib/matches/player-search";
 import { formatTournamentKey, parseTournamentKey } from "@/lib/matches/tournament-search";
+import { LiveOverlaySchema, type LiveOverlay } from "@/lib/validators/live-score";
 
 export const FEED_TZ = "Europe/Minsk";
 /** Matches per timeline chunk (each side of «now» on open, each «earlier»/«later» load). */
@@ -331,6 +332,8 @@ export type FeedMatch = {
   tournament: { name: string | null; href: string } | null;
   roundCode: string | null;
   city: string | null;
+  /** Players' live score (lib/matches/live-score.ts), attached for upcoming rows. */
+  live?: LiveOverlay | null;
 };
 
 function player(
@@ -400,6 +403,7 @@ export function normalizeFeedRow(r: MatchFeedRow): FeedMatch {
     tournament,
     roundCode: r.round_code,
     city: r.city,
+    live: null,
   };
 }
 
@@ -517,6 +521,7 @@ export const FeedMatchSchema = z.object({
   tournament: z.object({ name: z.string().nullable(), href: z.string() }).nullable(),
   roundCode: z.string().nullable(),
   city: z.string().nullable(),
+  live: LiveOverlaySchema.nullish(),
 }) satisfies z.ZodType<FeedMatch>;
 
 export const FeedChunkResponse = z.object({

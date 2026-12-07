@@ -38,6 +38,9 @@ import { computePodium } from "@/lib/tournaments/podium";
 import { Surface } from "@/components/ui/surface";
 import { initialsOf, shortNameOf } from "@/lib/mobile/format";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
+import { LiveScoreStatus } from "@/components/match/live-score-status";
+import { loadLiveOverlays } from "@/lib/matches/live-score-query";
 import { isTournamentMatchLive } from "@/lib/matches/live";
 import { loadPublicTournamentDetail, type PublicTournamentRow } from "../actions";
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
@@ -656,30 +659,34 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                   </p>
                 </div>
               ) : (
-                <TournamentMatchesByRound
-                  matches={matches}
-                  eloDeltas={eloDeltas}
-                  eloDeltaLabels={eloDeltaLabels}
-                  groups={groups.map((g) => ({ id: g.id, name: g.name }))}
-                  format={tournament.format}
-                  locale={locale}
-                  labels={{
-                    round_short: t("detail.round_short"),
-                    scheduled: t("detail.scheduled"),
-                    live: tFeed("badge.live"),
-                    winner: t("detail.winner"),
-                    countLabel: (n: number) => t("detail.matches_count", { n }),
-                    tba: t("detail.tba"),
-                    groupLabel: (name: string) => t("detail.group_label", { name }),
-                    stage_final: t("detail.stage_final"),
-                    stage_semifinal: t("detail.stage_semifinal"),
-                    stage_quarterfinal: t("detail.stage_quarterfinal"),
-                    stage_round_of_16: t("detail.stage_round_of_16"),
-                    stage_round_of_32: t("detail.stage_round_of_32"),
-                    stage_round: (n: number) => t("detail.stage_round", { n }),
-                    stageThirdPlace: t("detail.stage_third_place"),
-                  }}
-                />
+                <LiveScoresProvider>
+                  <TournamentMatchesByRound
+                    matches={matches}
+                    eloDeltas={eloDeltas}
+                    eloDeltaLabels={eloDeltaLabels}
+                    groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+                    format={tournament.format}
+                    locale={locale}
+                    labels={{
+                      round_short: t("detail.round_short"),
+                      scheduled: t("detail.scheduled"),
+                      live: tFeed("badge.live"),
+                      liveFinished: tFeed("live_score.finished_tournament"),
+                      liveAria: tFeed.raw("live_score.aria") as string,
+                      winner: t("detail.winner"),
+                      countLabel: (n: number) => t("detail.matches_count", { n }),
+                      tba: t("detail.tba"),
+                      groupLabel: (name: string) => t("detail.group_label", { name }),
+                      stage_final: t("detail.stage_final"),
+                      stage_semifinal: t("detail.stage_semifinal"),
+                      stage_quarterfinal: t("detail.stage_quarterfinal"),
+                      stage_round_of_16: t("detail.stage_round_of_16"),
+                      stage_round_of_32: t("detail.stage_round_of_32"),
+                      stage_round: (n: number) => t("detail.stage_round", { n }),
+                      stageThirdPlace: t("detail.stage_third_place"),
+                    }}
+                  />
+                </LiveScoresProvider>
               )}
             </Surface>
           </div>
@@ -910,7 +917,7 @@ type PublicMatches = NonNullable<Awaited<ReturnType<typeof loadPublicTournamentD
 
 type MatchSection = { key: string; marker: string; title: string; matches: PublicMatches };
 
-function TournamentMatchesByRound({
+async function TournamentMatchesByRound({
   matches,
   eloDeltas,
   eloDeltaLabels,
@@ -929,6 +936,8 @@ function TournamentMatchesByRound({
     round_short: string;
     scheduled: string;
     live: string;
+    liveFinished: string;
+    liveAria: string;
     winner: string;
     /** Renders e.g. "9 матчей" with proper plural form. */
     countLabel: (n: number) => string;
@@ -943,6 +952,9 @@ function TournamentMatchesByRound({
     timeZone: "Europe/Minsk",
   });
   const now = new Date();
+  const liveOverlays = await loadLiveOverlays(
+    matches.filter((m) => m.winner_id == null).map((m) => m.id),
+  );
 
   const sections: MatchSection[] = [];
   const hasStages = matches.some((m) => m.stage != null);
@@ -1060,7 +1072,20 @@ function TournamentMatchesByRound({
                     }
                     meta={
                       <>
-                        {live ? <LiveBadge label={labels.live} size="sm" /> : null}
+                        <LiveScoreStatus
+                          id={m.id}
+                          initial={liveOverlays[m.id]}
+                          hasResult={m.winner_id != null || (m.sets?.length ?? 0) > 0}
+                          nowIso={now.toISOString()}
+                          labels={{
+                            live: labels.live,
+                            finished: labels.liveFinished,
+                            scoreAria: labels.liveAria,
+                          }}
+                          variant="text"
+                          href={`/m/live/${m.id}`}
+                          fallback={live ? <LiveBadge label={labels.live} size="sm" /> : null}
+                        />
                         {dateIso ? (
                           <span className="inline-flex items-center gap-1 text-ink-500">
                             <CalendarDays className="h-3 w-3" />

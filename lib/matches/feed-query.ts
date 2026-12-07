@@ -19,6 +19,7 @@ import {
 import { eloDeltaMatchIds, withEloDeltas, withLtEloDeltas } from "@/lib/matches/elo-delta";
 import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 import { feedStatusFilter } from "@/lib/matches/live";
+import { withLiveOverlays } from "@/lib/matches/live-score-query";
 import { feedTextOrFilter } from "@/lib/matches/text-search";
 import { cursorOrFilter, mergeTimeline, type TimelineRequest } from "@/lib/matches/timeline";
 import {
@@ -146,7 +147,7 @@ export async function loadMatchTimeline(
     loadEloDeltas(deltaIds.ours, deltaIds.lt),
     loadLtEloDeltas(deltaIds.lt),
   ]);
-  const matches = withLtEloDeltas(withEloDeltas(merged, ours), league);
+  const matches = await withLiveOverlays(withLtEloDeltas(withEloDeltas(merged, ours), league));
   return {
     matches,
     total: typeof total.count === "number" ? total.count : matches.length,

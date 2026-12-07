@@ -10,6 +10,7 @@ import {
   Clock,
   Loader2,
   MessageCircle,
+  Radio,
   Trophy,
   Users,
 } from "lucide-react";
@@ -241,6 +242,12 @@ export function MatchCard({
           <Button variant="primary" size="sm" onClick={() => setShowReport(true)}>
             <Trophy className="h-3.5 w-3.5" />
             {t("report_result")}
+          </Button>
+          <Button variant="secondary" size="sm" asChild>
+            <Link href={`/m/live/${m.id}` as never}>
+              <Radio className="h-3.5 w-3.5" />
+              {t("live_score")}
+            </Link>
           </Button>
           <Button variant="danger" size="sm" onClick={handleCancel} disabled={pending}>
             {t("cancel_match")}

@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MEmptyState, MEyebrow } from "@/components/mobile/m-ui";
 import { FeedMatchCard } from "@/components/match/feed-match-card";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
 import { loadLiveMatches } from "@/lib/matches/home-query";
 
 // «Матчи сейчас»: matches being played now, then a few of the nearest upcoming
@@ -49,11 +50,13 @@ export async function HomeLiveMatches({ locale }: { locale: string }) {
           href="/m/matches"
         />
       ) : (
-        <ul className="space-y-2">
-          {matches.map((m) => (
-            <FeedMatchCard key={m.id} m={m} t={tf} timeFmt={timeFmt} now={now} variant="mobile" />
-          ))}
-        </ul>
+        <LiveScoresProvider>
+          <ul className="space-y-2">
+            {matches.map((m) => (
+              <FeedMatchCard key={m.id} m={m} t={tf} timeFmt={timeFmt} now={now} variant="mobile" />
+            ))}
+          </ul>
+        </LiveScoresProvider>
       )}
     </section>
   );

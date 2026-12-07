@@ -31,6 +31,7 @@ const KNOWN_TEMPLATES = [
   "booking_reminder_24h",
   "match_proposal",
   "match_accepted",
+  "match_result_reported",
   "tournament_application_submitted",
   "tournament_application_approved",
   "tournament_application_rejected",
@@ -164,7 +165,9 @@ export default async function MobileNotificationsPage({ params }: Props) {
       ? myMatch.detail
       : row.template === "tournament_match_scheduled" && opponent && tournament
         ? t("notifications.detail_match", { tournament, opponent })
-        : pickString(data, ["name", "tournament_name", "venue", "club_name", "court"]);
+        : row.template === "match_result_reported"
+          ? pickString(data, ["score"])
+          : pickString(data, ["name", "tournament_name", "venue", "club_name", "court"]);
     const href = notificationHref({
       template: row.template,
       payload: row.payload,

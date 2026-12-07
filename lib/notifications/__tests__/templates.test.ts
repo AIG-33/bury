@@ -98,6 +98,7 @@ describe("renderTelegram", () => {
     "match_accepted",
     "match_confirmed",
     "match_disputed",
+    "match_result_reported",
     "rating_changed",
     "season_summary",
     "club_application_submitted",
@@ -128,6 +129,26 @@ describe("renderTelegram", () => {
         expect(r!.text.length, code).toBeGreaterThan(10);
       }
     }
+  });
+
+  it("match_result_reported asks to confirm and links to the live screen", () => {
+    const friendly = renderTelegram("match_result_reported", "ru", {
+      match_id: "m1",
+      opponent_name: "Иван",
+      score: "6:4 6:3",
+    });
+    expect(friendly!.text).toContain("6:4 6:3");
+    expect(friendly!.text).toContain("/m/live/m1");
+    expect(friendly!.text).toContain("Подтверди");
+    const organizer = renderTemplate("match_result_reported", "en", {
+      match_id: "m2",
+      opponent_name: "Ivan",
+      score: "7:6",
+      match_name: "Ivan — Petr",
+      tournament_name: "Minsk Open",
+    });
+    expect(organizer.html).toContain("Minsk Open");
+    expect(organizer.html).toContain("/en/m/live/m2");
   });
 
   it("tournament_match_scheduled links to the tournament page", () => {

@@ -10,6 +10,7 @@
 // =============================================================================
 
 import type { DisplaySet } from "@/lib/tournaments/score-format";
+import type { LiveOverlay } from "@/lib/validators/live-score";
 
 export type BoardEntrant = {
   name: string;
@@ -44,6 +45,8 @@ export type BoardMatch = {
   pending: boolean;
   /** Started, no result yet — «Играют» (lib/matches/live.ts). */
   live?: boolean;
+  /** Players' live score (match_live_scores), updated in real time on the board. */
+  liveScore?: LiveOverlay | null;
 };
 
 export type BoardColumn = {
@@ -59,6 +62,8 @@ export type BoardData = {
   columns: BoardColumn[];
   thirdPlace: BoardMatch | null;
   champion: BoardEntrant[] | null;
+  /** Server render time — the live-score staleness reference. */
+  nowIso?: string;
 };
 
 const TBD_SIDE: BoardSide = { entrants: [], placeholder: "tbd", winner: false };

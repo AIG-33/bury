@@ -28,6 +28,7 @@ export type TemplateCode =
   | "match_accepted"
   | "match_confirmed"
   | "match_disputed"
+  | "match_result_reported"
   | "rating_changed"
   | "season_summary"
   | "club_application_submitted"
@@ -111,6 +112,7 @@ type Strings = {
   match_accepted: { subject: string; intro: string; cta: string; whatsappHint: string };
   match_confirmed: { subject: string; intro: string };
   match_disputed: { subject: string; intro: string };
+  match_result_reported: { subject: string; intro: string; introTournament: string; cta: string };
   rating_changed: { subject: string; intro: string; eloLabel: string; deltaLabel: string };
   season_summary: { subject: string; intro: string; cta: string };
   club_application_submitted: { subject: string; intro: string; cta: string };
@@ -203,6 +205,14 @@ const COPY: Record<Locale, Strings> = {
     match_disputed: {
       subject: "Disputed match score — coach review",
       intro: "Score for your match vs {opponent} is disputed. The coach will review.",
+    },
+    match_result_reported: {
+      subject: "Confirm the score: {score}",
+      intro:
+        "{opponent} finished your match in live scoring with the score {score}. Confirm it to update Elo, or dispute it.",
+      introTournament:
+        "{opponent} finished the match «{match}» ({tournament}) in live scoring with the score {score}. Check it and record the result.",
+      cta: "Open the match",
     },
     rating_changed: {
       subject: "Your Elo: {newElo} ({deltaSign}{delta})",
@@ -329,6 +339,14 @@ const COPY: Record<Locale, Strings> = {
     match_disputed: {
       subject: "Спорный счёт матча — нужна проверка",
       intro: "Счёт матча против {opponent} оспорен. Тренер примет решение.",
+    },
+    match_result_reported: {
+      subject: "Подтверди счёт: {score}",
+      intro:
+        "{opponent} завершил ваш матч в лайв-счёте со счётом {score}. Подтверди его, чтобы обновился Эло, или оспорь.",
+      introTournament:
+        "{opponent} завершил матч «{match}» ({tournament}) в лайв-счёте со счётом {score}. Проверь и внеси результат.",
+      cta: "Открыть матч",
     },
     rating_changed: {
       subject: "Твой Эло: {newElo} ({deltaSign}{delta})",
@@ -593,6 +611,17 @@ function tgParts(code: TemplateCode, L: Strings, payload: Payload, locale: Local
       const vars = { opponent: String(payload.opponent_name ?? "") };
       return { emoji: "⚠️", subject: t.subject, intro: fill(t.intro, vars) };
     }
+    case "match_result_reported": {
+      const t = L.match_result_reported;
+      const vars = resultReportedVars(payload);
+      return {
+        emoji: "🎾",
+        subject: fill(t.subject, vars),
+        intro: fill(vars.tournament ? t.introTournament : t.intro, vars),
+        url: resultReportedUrl(payload, locale),
+        cta: t.cta,
+      };
+    }
     case "rating_changed": {
       const t = L.rating_changed;
       const delta = Number(payload.delta ?? 0);
@@ -690,6 +719,20 @@ function tgParts(code: TemplateCode, L: Strings, payload: Payload, locale: Local
       };
     }
   }
+}
+
+function resultReportedVars(payload: Payload) {
+  return {
+    opponent: String(payload.opponent_name ?? ""),
+    score: String(payload.score ?? ""),
+    match: String(payload.match_name ?? ""),
+    tournament: payload.tournament_name ? String(payload.tournament_name) : "",
+  };
+}
+
+function resultReportedUrl(payload: Payload, locale: Locale): string {
+  const id = typeof payload.match_id === "string" ? payload.match_id : "";
+  return `${SITE}/${locale}/m/live/${encodeURIComponent(id)}`;
 }
 
 export function renderTelegram(
@@ -966,6 +1009,19 @@ export function renderTemplate(
         ftr,
       );
       return { subject: t.subject, html };
+    }
+    case "match_result_reported": {
+      const t = L.match_result_reported;
+      const vars = resultReportedVars(payload);
+      const subject = fill(t.subject, vars);
+      const html = shell(
+        subject,
+        `<h2 style="margin:0 0 12px;font-size:20px">${escape(subject)}</h2>
+         <p>${escape(fill(vars.tournament ? t.introTournament : t.intro, vars))}</p>
+         <p style="margin:18px 0">${btn(resultReportedUrl(payload, locale), t.cta)}</p>`,
+        ftr,
+      );
+      return { subject, html };
     }
     case "rating_changed": {
       const t = L.rating_changed;

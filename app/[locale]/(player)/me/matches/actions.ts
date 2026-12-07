@@ -8,6 +8,7 @@ import { recalcMatchElo } from "@/lib/rating/recalc";
 import { recalcClubRatingsForMatch } from "@/lib/rating/club-recalc";
 import { inferWinnerFromSets as inferWinner } from "@/lib/matches/score";
 import { validateMatchParticipants } from "@/lib/matches/participants";
+import { abandonLiveScoreOfMatch } from "@/lib/matches/live-score-write";
 
 // =============================================================================
 // Friendly matches — "report → confirm" flow with two-party verification.
@@ -400,6 +401,7 @@ export async function disputeFriendlyResult(
     } as never)
     .eq("id", matchId);
   if (error) return { ok: false, error: "db_error", message: error.message };
+  await abandonLiveScoreOfMatch(service, matchId, user.id);
 
   revalidatePath("/me/matches");
   return { ok: true };

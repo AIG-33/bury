@@ -31,6 +31,10 @@ function deriveFromTemplate(template: string, payload: Record<string, unknown>):
     }
     case "match_proposal":
       return "/me/find/proposals";
+    case "match_result_reported": {
+      const id = str(payload, "match_id");
+      return id ? `/m/live/${id}` : "/me/matches";
+    }
     case "match_accepted":
     case "match_confirmed":
     case "match_disputed":

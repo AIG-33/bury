@@ -18,6 +18,7 @@ export default async function MobileRecordPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("mobile");
+  const tLive = await getTranslations("liveScore");
   const supabase = await createSupabaseServerClient();
 
   const {
@@ -71,6 +72,7 @@ export default async function MobileRecordPage({ params }: Props) {
           error: t("common.error_generic"),
           minus: t("record.minus"),
           plus: t("record.plus"),
+          live_cta: tLive("record_live_cta"),
         }}
       />
       <MTabBar labels={getMobileTabLabels(t)} playLabels={getMobilePlayLabels(t)} authed />

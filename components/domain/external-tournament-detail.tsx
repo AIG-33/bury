@@ -12,6 +12,8 @@ import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { LiveBadge } from "@/components/match/live-badge";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
+import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
 import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
 import {
   lookupEloBefore,
@@ -21,6 +23,8 @@ import {
 } from "@/lib/matches/elo-delta";
 import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 import { isLiveAt } from "@/lib/matches/live";
+import { loadLiveOverlays } from "@/lib/matches/live-score-query";
+import type { LiveOverlay } from "@/lib/validators/live-score";
 import { BracketBoard } from "@/components/domain/bracket-board";
 import { getBracketBoardLabels } from "@/components/domain/bracket-board-labels";
 import { groupExternalMatchesByRound, roundOfSize } from "@/lib/external-tournaments/rounds";
@@ -123,6 +127,7 @@ function MatchCard({
   eloDeltas,
   now,
   liveLabel,
+  liveScore,
 }: {
   match: ExternalMatchRow;
   players: Record<string, ExternalTournamentPlayer>;
@@ -132,6 +137,7 @@ function MatchCard({
   eloDeltas: Omit<MatchDeltas, "matchId">;
   now: Date;
   liveLabel: string;
+  liveScore: { labels: LiveStatusLabels; overlays: Record<string, LiveOverlay> };
 }) {
   const deltas: MatchDeltas = { matchId: match.id, ...eloDeltas };
   const sides = [
@@ -183,12 +189,31 @@ function MatchCard({
               <HelpTooltip term="retired" />
             </span>
           ) : null}
-          {live ? <LiveBadge label={liveLabel} /> : null}
-          {!score && !live ? (
-            <span className="text-[11px] font-semibold text-ink-400">
-              {match.score_text ?? t("detail.no_score")}
-            </span>
-          ) : null}
+          {ltHasResult(match) ? (
+            !score ? (
+              <span className="text-[11px] font-semibold text-ink-400">
+                {match.score_text ?? t("detail.no_score")}
+              </span>
+            ) : null
+          ) : (
+            <LiveScoreStatus
+              id={match.id}
+              initial={liveScore.overlays[match.id]}
+              hasResult={false}
+              nowIso={now.toISOString()}
+              labels={liveScore.labels}
+              size={mobile ? "sm" : "md"}
+              fallback={
+                live ? (
+                  <LiveBadge label={liveLabel} />
+                ) : (
+                  <span className="text-[11px] font-semibold text-ink-400">
+                    {match.score_text ?? t("detail.no_score")}
+                  </span>
+                )
+              }
+            />
+          )}
         </div>
       </div>
       {match.played_at ? (
@@ -224,12 +249,16 @@ function toBoardEntrants(
     }));
 }
 
+function ltHasResult(m: ExternalMatchRow): boolean {
+  return (
+    m.winner_side != null ||
+    (m.score != null && (m.score.sets.length > 0 || m.score.walkover || m.score.retired))
+  );
+}
+
 /** «Играют»: the slot time has passed and the league has no result yet. */
 function isLtMatchLive(m: ExternalMatchRow, now: Date): boolean {
-  const hasResult =
-    m.winner_side != null ||
-    (m.score != null && (m.score.sets.length > 0 || m.score.walkover || m.score.retired));
-  return isLiveAt(m.played_at, { hasResult }, now);
+  return isLiveAt(m.played_at, { hasResult: ltHasResult(m) }, now);
 }
 
 function toBoardMatch(
@@ -237,6 +266,7 @@ function toBoardMatch(
   players: Record<string, ExternalTournamentPlayer>,
   now: Date,
   ratings: BoardRatings,
+  liveScores: Record<string, LiveOverlay>,
 ): BoardMatch {
   const side = (n: 1 | 2) => ({
     entrants: toBoardEntrants(
@@ -258,6 +288,7 @@ function toBoardMatch(
     note: m.score ? null : m.score_text,
     pending: false,
     live: isLtMatchLive(m, now),
+    liveScore: liveScores[m.id] ?? null,
   };
 }
 
@@ -281,9 +312,10 @@ export async function ExternalTournamentDetailView({
   const mobile = variant === "mobile";
   const { tournament: row, matches, players } = detail;
   const ratedIds = ratedExternalMatchIds(matches);
-  const [ours, league] = await Promise.all([
+  const [ours, league, liveOverlays] = await Promise.all([
     loadEloDeltas([], ratedIds),
     loadLtEloDeltas(ratedIds),
+    loadLiveOverlays(matches.filter((m) => !ltHasResult(m)).map((m) => m.id)),
   ]);
   const eloDeltas: Omit<MatchDeltas, "matchId"> = {
     ours,
@@ -306,6 +338,14 @@ export async function ExternalTournamentDetailView({
   const lt = row.registration_url;
   const now = new Date();
   const liveLabel = tFeed("badge.live");
+  const liveScore = {
+    labels: {
+      live: liveLabel,
+      finished: tFeed("live_score.finished_lt"),
+      scoreAria: tFeed.raw("live_score.aria") as string,
+    },
+    overlays: liveOverlays,
+  };
 
   const dayFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -371,7 +411,7 @@ export async function ExternalTournamentDetailView({
         short: boardCopy.shortQualification,
         kind: "qualification",
         slots: bracket.qualification.map((m) =>
-          m ? toBoardMatch(m, players, now, boardRatings) : null,
+          m ? toBoardMatch(m, players, now, boardRatings, liveOverlays) : null,
         ),
       });
     }
@@ -384,15 +424,18 @@ export async function ExternalTournamentDetailView({
           ? boardCopy.shortRoundOf(size)
           : boardCopy.short[r.round as "final" | "semifinal" | "quarterfinal"],
         kind: "main",
-        slots: r.slots.map((m) => (m ? toBoardMatch(m, players, now, boardRatings) : null)),
+        slots: r.slots.map((m) =>
+          m ? toBoardMatch(m, players, now, boardRatings, liveOverlays) : null,
+        ),
       });
     }
     board = {
       columns: fillPendingSlots(columns),
       thirdPlace: bracket.thirdPlace
-        ? toBoardMatch(bracket.thirdPlace, players, now, boardRatings)
+        ? toBoardMatch(bracket.thirdPlace, players, now, boardRatings, liveOverlays)
         : null,
       champion: winnerIds ? toBoardEntrants(winnerIds, players) : null,
+      nowIso: now.toISOString(),
     };
   }
   const hasWalkover = matches.some((m) => m.score?.walkover);
@@ -401,37 +444,40 @@ export async function ExternalTournamentDetailView({
   const cardRadius = mobile ? "rounded-[20px]" : "rounded-xl2";
 
   const roundList = (
-    <section className={mobile ? "space-y-4" : "space-y-6"}>
-      {rounds.map(({ round, matches: list }) => (
-        <div key={round}>
-          <h2
-            className={`mb-2.5 flex items-baseline gap-2 font-display font-extrabold text-grass-900 ${
-              mobile ? "text-[14px]" : "text-[17px]"
-            }`}
-          >
-            {roundLabel(round)}
-            <span className="font-mono text-xs font-bold tabular-nums text-ink-400">
-              ·&nbsp;{list.length}
-            </span>
-          </h2>
-          <ul className={mobile ? "space-y-2" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
-            {list.map((m) => (
-              <MatchCard
-                key={m.id}
-                match={m}
-                players={players}
-                t={t}
-                timeFmt={timeFmt}
-                mobile={mobile}
-                eloDeltas={eloDeltas}
-                now={now}
-                liveLabel={liveLabel}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
+    <LiveScoresProvider initial={liveOverlays}>
+      <section className={mobile ? "space-y-4" : "space-y-6"}>
+        {rounds.map(({ round, matches: list }) => (
+          <div key={round}>
+            <h2
+              className={`mb-2.5 flex items-baseline gap-2 font-display font-extrabold text-grass-900 ${
+                mobile ? "text-[14px]" : "text-[17px]"
+              }`}
+            >
+              {roundLabel(round)}
+              <span className="font-mono text-xs font-bold tabular-nums text-ink-400">
+                ·&nbsp;{list.length}
+              </span>
+            </h2>
+            <ul className={mobile ? "space-y-2" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
+              {list.map((m) => (
+                <MatchCard
+                  key={m.id}
+                  match={m}
+                  players={players}
+                  t={t}
+                  timeFmt={timeFmt}
+                  mobile={mobile}
+                  eloDeltas={eloDeltas}
+                  now={now}
+                  liveLabel={liveLabel}
+                  liveScore={liveScore}
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </LiveScoresProvider>
   );
 
   return (
@@ -639,12 +685,17 @@ export async function ExternalTournamentDetailView({
                       eloDeltas={eloDeltas}
                       now={now}
                       liveLabel={liveLabel}
+                      liveScore={liveScore}
                     />
                   ))}
                 </ul>
               </div>
             )}
-            <BracketBoard data={board} labels={boardCopy.labels} size={variant} />
+            <BracketBoard
+              data={board}
+              labels={{ ...boardCopy.labels, live_finished: liveScore.labels.finished }}
+              size={variant}
+            />
             {hasWalkover || hasRetired ? (
               <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-semibold text-ink-500">
                 {hasWalkover ? (

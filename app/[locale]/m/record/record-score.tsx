@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/routing";
-import { Minus, Plus, Trophy, X } from "lucide-react";
+import { Minus, Plus, Radio, Trophy, X } from "lucide-react";
 import {
   loadOpponentOptions,
   quickRegisterMatch,
   type OpponentOption,
 } from "@/app/[locale]/(player)/me/matches/actions";
+import { startLiveFriendly } from "@/app/[locale]/m/live/actions";
+import type { LiveFormatPreset } from "@/lib/matches/live-score";
 import { computeMatchEloDelta } from "@/lib/rating/elo";
 import { inferWinnerFromSets, hasAnyGames, type SetScore } from "@/lib/matches/score";
 import { MAvatar, MCtaBar, MEyebrow } from "@/components/mobile/m-ui";
@@ -43,6 +45,7 @@ type Labels = {
   error: string;
   minus: string;
   plus: string;
+  live_cta: string;
 };
 
 type Props = {
@@ -56,6 +59,11 @@ const SET_COUNT: Record<Format, number> = { two: 2, three: 3, proset: 1 };
 // 11 games allows tiebreak sets to 10 (11:9, 11:10) and champion's tiebreaks
 // recorded as a set (10:8); the server accepts up to 20 per side anyway.
 const MAX_GAMES: Record<Format, number> = { two: 11, three: 11, proset: 11 };
+const LIVE_PRESET: Record<Format, LiveFormatPreset> = {
+  two: "two_sets_stb",
+  three: "three_sets",
+  proset: "pro_set",
+};
 
 export function RecordScore({ me, labels }: Props) {
   const router = useRouter();
@@ -70,6 +78,7 @@ export function RecordScore({ me, labels }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [livePending, startLive] = useTransition();
 
   const visibleSets = sets.slice(0, SET_COUNT[format]);
 
@@ -99,7 +108,20 @@ export function RecordScore({ me, labels }: Props) {
     );
   };
 
-  const canSave = !!opponent && !!winner && !pending;
+  const canSave = !!opponent && !!winner && !pending && !livePending;
+
+  const startLiveScore = () => {
+    if (!opponent) return;
+    setError(null);
+    startLive(async () => {
+      const res = await startLiveFriendly({
+        opponent_id: opponent.id,
+        preset: LIVE_PRESET[format],
+      });
+      if (res.ok) router.push(`/m/live/${res.data.subject_id}` as never);
+      else setError(labels.error);
+    });
+  };
 
   const submit = () => {
     if (!opponent || !winner) return;
@@ -164,7 +186,7 @@ export function RecordScore({ me, labels }: Props) {
 
       <div
         className="mx-auto w-full max-w-[430px] flex-1 px-[18px] pt-4"
-        style={{ paddingBottom: "calc(max(env(safe-area-inset-bottom), 12px) + 168px)" }}
+        style={{ paddingBottom: "calc(max(env(safe-area-inset-bottom), 12px) + 226px)" }}
       >
         {/* ---- You vs opponent ---- */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2.5">
@@ -324,6 +346,15 @@ export function RecordScore({ me, labels }: Props) {
           className="flex h-[50px] w-full items-center justify-center rounded-[15px] bg-pt-primary font-display text-[15px] font-extrabold text-white shadow-[0_10px_22px_rgba(28,122,70,0.32)] transition-opacity active:opacity-85 disabled:opacity-50"
         >
           {pending ? labels.saving : labels.save}
+        </button>
+        <button
+          type="button"
+          disabled={!opponent || pending || livePending}
+          onClick={startLiveScore}
+          className="mt-2 flex h-[48px] w-full items-center justify-center gap-2 rounded-[15px] border border-clay-300 bg-white font-display text-[14px] font-extrabold text-clay-600 transition-opacity active:opacity-85 disabled:opacity-50"
+        >
+          <Radio className="h-[17px] w-[17px]" strokeWidth={2.2} />
+          {livePending ? labels.saving : labels.live_cta}
         </button>
       </MCtaBar>
 
