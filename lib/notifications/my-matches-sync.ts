@@ -247,15 +247,21 @@ export async function notifyLtMatchEvents(
 
   const matchIds = matches.map((m) => m.id);
   const ltDelta = new Map<string, number>();
+  const ltBefore = new Map<string, number>();
   const ptDelta = new Map<string, number>();
   for (const ids of chunks(matchIds)) {
     const [lt, pt] = await Promise.all([
       service
         .from("external_player_elo_history")
-        .select("external_player_id, external_match_id, delta")
+        .select("external_player_id, external_match_id, delta, elo_after")
         .eq("source", "match")
         .in("external_match_id", ids) as unknown as Promise<
-        Db<{ external_player_id: string; external_match_id: string; delta: number | null }>
+        Db<{
+          external_player_id: string;
+          external_match_id: string;
+          delta: number | null;
+          elo_after: number | null;
+        }>
       >,
       service
         .from("rating_history")
@@ -264,8 +270,12 @@ export async function notifyLtMatchEvents(
         Db<{ player_id: string; external_match_id: string; delta: number }>
       >,
     ]);
-    for (const r of lt.data ?? [])
-      if (r.delta != null) ltDelta.set(`${r.external_player_id}:${r.external_match_id}`, r.delta);
+    for (const r of lt.data ?? []) {
+      if (r.delta == null) continue;
+      const key = `${r.external_player_id}:${r.external_match_id}`;
+      ltDelta.set(key, r.delta);
+      if (r.elo_after != null) ltBefore.set(key, r.elo_after - r.delta);
+    }
     for (const r of pt.data ?? []) ptDelta.set(`${r.player_id}:${r.external_match_id}`, r.delta);
   }
 
@@ -289,6 +299,8 @@ export async function notifyLtMatchEvents(
         const us = lp ? extToUs.get(lp.externalId) : undefined;
         if (!lp || !us) continue;
         const partnerUuid = ids.find((v) => v && v !== uuid) ?? null;
+        const opponentUuids = other.filter((v): v is string => !!v && ltPlayerByUuid.has(v));
+        const before = (v: string | null) => (v ? (ltBefore.get(`${v}:${m.id}`) ?? null) : null);
         pms.push({
           source: "lt",
           matchId: m.id,
@@ -298,9 +310,7 @@ export async function notifyLtMatchEvents(
           tournamentName: m.tournament?.name ?? null,
           tournamentRef: m.tournament?.external_id ?? null,
           round: m.round,
-          opponents: other
-            .map((v) => (v ? ltPlayerByUuid.get(v)?.name : null))
-            .filter((v): v is string => !!v),
+          opponents: opponentUuids.map((v) => ltPlayerByUuid.get(v)?.name ?? "—"),
           partner: partnerUuid ? (ltPlayerByUuid.get(partnerUuid)?.name ?? null) : null,
           startsAt: m.played_at,
           changedAt: m.updated_at,
@@ -311,6 +321,11 @@ export async function notifyLtMatchEvents(
           walkover,
           ltDelta: ltDelta.get(`${uuid}:${m.id}`) ?? null,
           ptDelta: ptDelta.get(`${us.playerId}:${m.id}`) ?? null,
+          ratings: {
+            me: before(uuid),
+            partner: before(partnerUuid),
+            opponents: opponentUuids.map(before),
+          },
         });
       }
     });
@@ -398,16 +413,21 @@ export async function notifyPtMatchEvents(
       : Promise.resolve({ data: [], error: null } as Db<{ id: string; name: string }>),
     service
       .from("rating_history")
-      .select("player_id, match_id, delta")
+      .select("player_id, match_id, delta, old_elo")
       .eq("reason", "match")
       .in(
         "match_id",
         matches.map((m) => m.id),
-      ) as unknown as Promise<Db<{ player_id: string; match_id: string; delta: number }>>,
+      ) as unknown as Promise<
+      Db<{ player_id: string; match_id: string; delta: number; old_elo: number }>
+    >,
   ]);
   const nameOf = new Map((profiles.data ?? []).map((p) => [p.id, p.display_name ?? "—"]));
   const tName = new Map((tournaments.data ?? []).map((t) => [t.id, t.name]));
   const delta = new Map((history.data ?? []).map((h) => [`${h.player_id}:${h.match_id}`, h.delta]));
+  const eloBefore = new Map(
+    (history.data ?? []).map((h) => [`${h.player_id}:${h.match_id}`, h.old_elo]),
+  );
 
   const pms: ParticipantMatch[] = [];
   for (const m of matches) {
@@ -432,6 +452,8 @@ export async function notifyPtMatchEvents(
       for (const id of ids) {
         if (!id) continue;
         const partner = ids.find((v) => v && v !== id) ?? null;
+        const opponentIds = other.filter((v): v is string => !!v);
+        const before = (v: string | null) => (v ? (eloBefore.get(`${v}:${m.id}`) ?? null) : null);
         pms.push({
           source: "pt",
           matchId: m.id,
@@ -441,7 +463,7 @@ export async function notifyPtMatchEvents(
           tournamentName: m.tournament_id ? (tName.get(m.tournament_id) ?? null) : null,
           tournamentRef: m.tournament_id,
           round: m.stage === "group" ? "group" : null,
-          opponents: other.filter((v): v is string => !!v).map((v) => nameOf.get(v) ?? "—"),
+          opponents: opponentIds.map((v) => nameOf.get(v) ?? "—"),
           partner: partner ? (nameOf.get(partner) ?? null) : null,
           startsAt: m.scheduled_at,
           changedAt: m.updated_at,
@@ -451,6 +473,7 @@ export async function notifyPtMatchEvents(
           walkover: m.outcome.startsWith("walkover"),
           ltDelta: null,
           ptDelta: delta.get(`${id}:${m.id}`) ?? null,
+          ratings: { me: before(id), partner: before(partner), opponents: opponentIds.map(before) },
         });
       }
     });

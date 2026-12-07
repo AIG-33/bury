@@ -4,7 +4,13 @@
  */
 
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
-import { MyMatchPayload, signedDelta, type MyMatchTemplate } from "./my-matches";
+import {
+  MyMatchPayload,
+  payloadLineup,
+  signedDelta,
+  type MyMatchLineup,
+  type MyMatchTemplate,
+} from "./my-matches";
 
 type Locale = "ru" | "en";
 
@@ -17,6 +23,7 @@ const COPY = {
     result: "Результат матча",
     elo: "Эло Лиги тенниса",
     vs: "Соперник: {opponent}",
+    you: "Вы",
     with_partner: "в паре с {partner}",
     time_tbd: "время уточняется",
     date_tbd: "дата и время уточняются",
@@ -43,6 +50,7 @@ const COPY = {
     result: "Match result",
     elo: "Liga Tennisa Elo",
     vs: "Opponent: {opponent}",
+    you: "You",
     with_partner: "partnering {partner}",
     time_tbd: "time TBD",
     date_tbd: "date and time TBD",
@@ -108,6 +116,22 @@ function eloLine(p: MyMatchPayload, locale: Locale): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+function rated(name: string, elo: number | null): string {
+  return elo == null ? name : `${name} (${elo})`;
+}
+
+/** «Вы (1513) / Партнёр (1500) — Иванов (1490) / Петров (1482)». */
+export function lineupLine(l: MyMatchLineup, locale: Locale): string {
+  const mine = [
+    rated(COPY[locale].you, l.me),
+    l.partner ? rated(l.partner.name, l.partner.elo) : null,
+  ]
+    .filter(Boolean)
+    .join(" / ");
+  const theirs = l.opponents.map((o) => rated(o.name, o.elo)).join(" / ") || "—";
+  return `${mine} — ${theirs}`;
+}
+
 /** Null when the payload doesn't parse (legacy / foreign rows). */
 export function myMatchMessage(
   code: MyMatchTemplate,
@@ -152,15 +176,19 @@ export function myMatchMessage(
   }
 
   const elo = eloLine(p, locale);
+  const rated = payloadLineup(p);
+  const lineup = rated ? lineupLine(rated, locale) : null;
+  const who = lineup ?? vs;
+  const whoShort = lineup ?? p.opponent_name;
   if (code === "my_match_result") {
     const verdict = p.won == null ? c.result : p.won ? c.won : c.lost;
     const subject = [verdict, p.score].filter(Boolean).join(" ");
     return {
       emoji: p.won ? "🏆" : "🎾",
       subject,
-      intro: [vs, ...place].join(" · "),
+      intro: [who, ...place].join(" · "),
       extra: elo,
-      detail: [p.opponent_name, elo, place[0]].filter(Boolean).join(" · "),
+      detail: [whoShort, elo, place[0]].filter(Boolean).join(" · "),
       path,
       cta,
     };
@@ -170,9 +198,9 @@ export function myMatchMessage(
   return {
     emoji: p.lt_delta != null && p.lt_delta < 0 ? "📉" : "📈",
     subject: head,
-    intro: [vs, ...place].join(" · "),
+    intro: [who, ...place].join(" · "),
     extra: elo,
-    detail: [p.opponent_name, elo].filter(Boolean).join(" · "),
+    detail: [whoShort, elo].filter(Boolean).join(" · "),
     path,
     cta,
   };

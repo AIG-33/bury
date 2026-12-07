@@ -3,13 +3,14 @@ import {
   LT_DELTA_WAIT_MS,
   decideMyMatchEvents,
   eloKey,
+  payloadLineup,
   resultKey,
   schedKey,
   scoreFor,
   signedDelta,
   type ParticipantMatch,
 } from "../my-matches";
-import { myMatchMessage, roundName } from "../my-match-copy";
+import { lineupLine, myMatchMessage, roundName } from "../my-match-copy";
 import { renderTelegram, renderTemplate } from "../templates";
 
 const SINCE = "2026-12-01T00:00:00.000Z";
@@ -127,6 +128,49 @@ describe("decideMyMatchEvents — results and Elo", () => {
     expect(ev.payload).toMatchObject({ pt_delta: -6, lt_delta: null });
     expect(ev.linkUrl).toBe("/me/matches");
   });
+
+  it("carries ratings at match time, aligned with the names", () => {
+    const doubles = {
+      ...played,
+      ltDelta: 12,
+      partner: "Олег Сидоров",
+      opponents: ["Иван Петров", "Пётр Иванов"],
+      ratings: { me: 1513, partner: null, opponents: [1490, null] },
+    };
+    const [ev] = decide(doubles);
+    expect(ev.payload).toMatchObject({
+      my_elo: 1513,
+      partner_elo: null,
+      opponent1_name: "Иван Петров",
+      opponent1_elo: 1490,
+      opponent2_name: "Пётр Иванов",
+      opponent2_elo: null,
+    });
+    expect(payloadLineup(ev.payload)).toEqual({
+      me: 1513,
+      partner: { name: "Олег Сидоров", elo: null },
+      opponents: [
+        { name: "Иван Петров", elo: 1490 },
+        { name: "Пётр Иванов", elo: null },
+      ],
+    });
+    const later = new Date(Date.parse(played.resultAt as string) + LT_DELTA_WAIT_MS);
+    const [elo] = decide(doubles, [resultKey(played)], later);
+    expect(elo.payload.my_elo).toBe(1513);
+  });
+
+  it("omits the lineup when no rating is known, and keeps the dedup keys", () => {
+    const unknown = {
+      ...played,
+      ltDelta: 12,
+      ratings: { me: null, partner: null, opponents: [null] },
+    };
+    const [ev] = decide(unknown);
+    expect(payloadLineup(ev.payload)).toBeNull();
+    expect(ev.payload).not.toHaveProperty("my_elo");
+    expect(ev.keys).toEqual([resultKey(played), eloKey(played)]);
+    expect(decide(unknown, [resultKey(played), eloKey(played)])).toEqual([]);
+  });
 });
 
 describe("copy", () => {
@@ -175,5 +219,48 @@ describe("copy", () => {
     const mail = renderTemplate("my_match_elo", "en", payload);
     expect(mail.subject).toBe("Liga Tennisa Elo: +12");
     expect(myMatchMessage("my_match_result", "ru", { bogus: true })).toBeNull();
+  });
+
+  const rated = {
+    ...payload,
+    source: "pt",
+    tournament_name: null,
+    tournament_ref: null,
+    round: null,
+    lt_delta: null,
+    pt_delta: 11,
+    my_elo: 1513,
+    partner_elo: null,
+    opponent1_name: "Иван Петров",
+    opponent1_elo: 1490,
+  };
+
+  it("shows ratings at match time in every channel", () => {
+    const msg = myMatchMessage("my_match_result", "ru", rated);
+    expect(msg?.intro).toBe("Вы (1513) — Иван Петров (1490)");
+    expect(msg?.detail).toBe("Вы (1513) — Иван Петров (1490) · PlayTennis +11");
+    expect(myMatchMessage("my_match_result", "en", rated)?.intro).toBe(
+      "You (1513) — Иван Петров (1490)",
+    );
+    expect(renderTelegram("my_match_result", "ru", rated)?.text).toContain("Вы (1513)");
+    expect(renderTemplate("my_match_result", "en", rated).html).toContain("You (1513)");
+  });
+
+  it("formats doubles with unknown ratings as bare names", () => {
+    const lineup = {
+      me: null,
+      partner: { name: "Олег", elo: 1500 },
+      opponents: [
+        { name: "А", elo: 1490 },
+        { name: "Б", elo: null },
+      ],
+    };
+    expect(lineupLine(lineup, "ru")).toBe("Вы / Олег (1500) — А (1490) / Б");
+  });
+
+  it("renders old payloads without a lineup as before", () => {
+    expect(myMatchMessage("my_match_result", "ru", payload)?.intro).toBe(
+      "Соперник: Иван Петров · Minsk Open · Полуфинал",
+    );
   });
 });

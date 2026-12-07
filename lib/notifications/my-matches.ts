@@ -64,7 +64,28 @@ export type ParticipantMatch = {
   walkover: boolean;
   ltDelta: number | null;
   ptDelta: number | null;
+  /**
+   * Ratings at match time (before it): PlayTennis Elo for our matches, the
+   * league's Elo for LT matches (known only for attributed changes).
+   */
+  ratings?: MatchRatings;
 };
+
+export type MatchRatings = {
+  me: number | null;
+  partner: number | null;
+  /** Aligned with `opponents`. */
+  opponents: Array<number | null>;
+};
+
+/** Who played whom with ratings at match time (rebuilt from the flat payload). */
+export type MyMatchLineup = {
+  me: number | null;
+  partner: { name: string; elo: number | null } | null;
+  opponents: Array<{ name: string; elo: number | null }>;
+};
+
+const elo = z.number().int().nullable().optional();
 
 export const MyMatchPayload = z.object({
   source: z.enum(["lt", "pt"]),
@@ -82,8 +103,32 @@ export const MyMatchPayload = z.object({
   score: z.string().nullable().optional(),
   lt_delta: z.number().int().nullable().optional(),
   pt_delta: z.number().int().nullable().optional(),
+  /**
+   * Ratings at match time, result / Elo events only. Flat because payloads
+   * hold primitives only; set together by withLineup().
+   */
+  my_elo: elo,
+  partner_elo: elo,
+  opponent1_name: z.string().optional(),
+  opponent1_elo: elo,
+  opponent2_name: z.string().optional(),
+  opponent2_elo: elo,
 });
 export type MyMatchPayload = z.infer<typeof MyMatchPayload>;
+
+/** Null for payloads without ratings (scheduling, or sent before they existed). */
+export function payloadLineup(p: MyMatchPayload): MyMatchLineup | null {
+  if (p.opponent1_name == null) return null;
+  const opponents = [
+    { name: p.opponent1_name, elo: p.opponent1_elo ?? null },
+    ...(p.opponent2_name != null ? [{ name: p.opponent2_name, elo: p.opponent2_elo ?? null }] : []),
+  ];
+  return {
+    me: p.my_elo ?? null,
+    partner: p.partner_name ? { name: p.partner_name, elo: p.partner_elo ?? null } : null,
+    opponents,
+  };
+}
 
 export type MyMatchEvent = {
   recipientId: string;
@@ -131,6 +176,22 @@ function basePayload(m: ParticipantMatch): MyMatchPayload {
     round: m.round,
     opponent_name: m.opponents.join(" / ") || "—",
     partner_name: m.partner,
+  };
+}
+
+/** Unchanged when no rating at match time is known for anyone in the match. */
+function withLineup(payload: MyMatchPayload, m: ParticipantMatch): MyMatchPayload {
+  const r = m.ratings;
+  const [o1, o2] = m.opponents;
+  if (!r || o1 == null) return payload;
+  if (r.me == null && r.partner == null && r.opponents.every((v) => v == null)) return payload;
+  return {
+    ...payload,
+    my_elo: r.me,
+    partner_elo: m.partner ? r.partner : null,
+    opponent1_name: o1,
+    opponent1_elo: r.opponents[0] ?? null,
+    ...(o2 != null ? { opponent2_name: o2, opponent2_elo: r.opponents[1] ?? null } : {}),
   };
 }
 
@@ -189,13 +250,16 @@ export function decideMyMatchEvents(
           recipientId: m.recipientId,
           template: "my_match_result",
           keys: m.source === "lt" && m.ltDelta == null && !m.walkover ? [rKey] : [rKey, eKey],
-          payload: {
-            ...basePayload(m),
-            won,
-            score: scoreFor(m),
-            lt_delta: m.source === "lt" ? m.ltDelta : null,
-            pt_delta: m.ptDelta,
-          },
+          payload: withLineup(
+            {
+              ...basePayload(m),
+              won,
+              score: scoreFor(m),
+              lt_delta: m.source === "lt" ? m.ltDelta : null,
+              pt_delta: m.ptDelta,
+            },
+            m,
+          ),
           linkUrl: link,
         });
       }
@@ -204,7 +268,7 @@ export function decideMyMatchEvents(
         recipientId: m.recipientId,
         template: "my_match_elo",
         keys: [eKey],
-        payload: { ...basePayload(m), lt_delta: m.ltDelta, pt_delta: m.ptDelta },
+        payload: withLineup({ ...basePayload(m), lt_delta: m.ltDelta, pt_delta: m.ptDelta }, m),
         linkUrl: link,
       });
     }
