@@ -9,7 +9,7 @@ import type { LtCardMatch, LtPlayerCard } from "@/lib/external-tournaments/playe
 import type { LtDiscipline } from "@/lib/external-tournaments/lt-elo";
 import type { RatingMatchRow } from "@/lib/rating/history";
 import type { HistoryPerson } from "@/lib/rating/history-matches";
-import { lastEloMove, ltMoveRow, type EloMove } from "@/lib/rating/last-move";
+import { ltLastMove, type EloMove } from "@/lib/rating/last-move";
 import { DEFAULT_FEED_FILTERS, feedQueryString } from "@/lib/matches/feed";
 import { formatPlayerKey } from "@/lib/matches/player-search";
 
@@ -191,8 +191,10 @@ export function ltEloTiles(
   card: Pick<LtPlayerCard, "player" | "series">,
 ): Record<LtDiscipline, LtEloTile> {
   const move = (d: LtDiscipline) =>
-    lastEloMove(
-      card.series[d].map((p) => ltMoveRow({ delta: p.delta, observed_at: p.at, source: p.source })),
+    ltLastMove(
+      d === "singles" ? card.player.lt_elo_diff : card.player.lt_doubles_elo_diff,
+      card.player.lt_elo_checked_at,
+      card.series[d].map((p) => ({ delta: p.delta, observed_at: p.at, source: p.source })),
     );
   return {
     singles: { elo: card.player.lt_elo, move: move("singles") },

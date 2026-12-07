@@ -6,13 +6,12 @@ import { z } from "zod";
 // The league's public player page carries, per discipline, the Elo, the place
 // in the ranking and `difference*Elo` — the change after the player's last
 // match in that discipline. There is no public history, so we keep our own
-// archive of observations and attribute a change to a match only when that is
-// unambiguous:
-//   * the Elo moved since the previous snapshot,
-//   * exactly one new played-out result of the player in that discipline was
-//     seen by our sync since that snapshot, and
-//   * the league's own `difference*Elo` equals the observed move (±1 for
-//     rounding).
+// archive of observations and attribute a change to a match when:
+//   * decideLtElo: the Elo moved, exactly one new result was seen since the
+//     previous snapshot and `difference*Elo` equals the move (±1), or
+//   * attributeLeagueDiff: the league visibly rated the player's latest
+//     result and `difference*Elo` fits it — the move itself may differ, as
+//     the league also shifts ratings between matches.
 // Anything else is archived as a plain snapshot (delta without a match).
 // =============================================================================
 
@@ -136,6 +135,81 @@ export function decideLtElo(input: {
     return { kind: "match", elo: reading.elo, delta: reading.diff, matchId: fresh[0].matchId };
   }
   return { kind: "snapshot", elo: reading.elo, delta: change };
+}
+
+/** The player's latest stored played-out result in one discipline. */
+export type LtLatestResult = {
+  matchId: string;
+  playedAt: string | null;
+  seenAt: string | null;
+  won: boolean | null;
+  walkover: boolean;
+};
+
+/**
+ * `difference*Elo` belongs to the player's latest match once the league has
+ * rated it — even when the observed move differs: the league also shifts
+ * ratings between matches (seen: +12 with no match played), so a move rarely
+ * equals the diff exactly. The diff is that match's change when:
+ *   * the match is the player's latest played-out result and has no delta yet,
+ *   * the diff's sign agrees with the result (a win never costs Elo),
+ *   * the league visibly rated something after the result appeared: the Elo
+ *     differs from the last observation taken before it (eloBefore), and
+ *   * the diff is not just the previous match's change still on display —
+ *     unless the move itself confirms it.
+ * Not zero-sum (opponents' changes differ), so nothing is inferred across sides.
+ */
+export function attributeLeagueDiff(input: {
+  reading: LtEloReading;
+  latest: LtLatestResult | null;
+  alreadyAttributed: boolean;
+  eloBefore: number | null;
+  previousDelta: number | null;
+}): { matchId: string; delta: number } | null {
+  const { reading, latest } = input;
+  const diff = reading.diff;
+  if (!latest || latest.walkover || latest.won == null || input.alreadyAttributed) return null;
+  if (reading.elo == null || diff == null || diff === 0) return null;
+  if (latest.won !== diff > 0) return null;
+  if (input.eloBefore == null || input.eloBefore === reading.elo) return null;
+  const moveConfirms = Math.abs(reading.elo - input.eloBefore - diff) <= ROUNDING_SLACK;
+  if (!moveConfirms && input.previousDelta === diff) return null;
+  return { matchId: latest.matchId, delta: diff };
+}
+
+/**
+ * Last Elo we saw before a result could have been rated (history rows are
+ * written on change only, so the newest row before `at` holds the value then).
+ */
+export function eloObservedBefore(
+  rows: ReadonlyArray<{ elo_after: number; observed_at: string }>,
+  at: string | null,
+): number | null {
+  const atMs = at ? Date.parse(at) : Number.NaN;
+  if (!Number.isFinite(atMs)) return null;
+  let best: { elo: number; t: number } | null = null;
+  for (const r of rows) {
+    const t = Date.parse(r.observed_at);
+    if (t < atMs && (!best || t > best.t)) best = { elo: r.elo_after, t };
+  }
+  return best?.elo ?? null;
+}
+
+/** Newest played-out result (by play time, then first seen) of the given ones. */
+export function latestResult<T extends { playedAt: string | null; seenAt: string | null }>(
+  rows: readonly T[],
+): T | null {
+  const ts = (v: string | null) => (v ? Date.parse(v) : Number.NEGATIVE_INFINITY);
+  let best: T | null = null;
+  for (const r of rows) {
+    if (
+      !best ||
+      ts(r.playedAt) > ts(best.playedAt) ||
+      (ts(r.playedAt) === ts(best.playedAt) && ts(r.seenAt) > ts(best.seenAt))
+    )
+      best = r;
+  }
+  return best;
 }
 
 /**

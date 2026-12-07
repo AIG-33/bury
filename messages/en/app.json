@@ -5193,7 +5193,7 @@
       "chart_title": "Rating chart",
       "matches_title": "Played matches",
       "pt_matches_note": "Every match counted in your PlayTennis rating, with the PlayTennis Elo change.",
-      "lt_matches_note": "Your Liga Tennisa matches with the league Elo change (when the league showed it).",
+      "lt_matches_note": "Your Liga Tennisa matches with the league Elo change. «—» means the league did not show a change for that match.",
       "empty_title": "No rated matches yet",
       "pt_empty_body": "Play and record a score — the match shows up here with its Elo change.",
       "pt_empty_cta": "Record a score",
@@ -5211,6 +5211,8 @@
       "source_pt": "PlayTennis",
       "source_lt": "Liga Tennisa",
       "delta_aria": "Elo change: {delta}",
+      "delta_unknown_lt": "Liga Tennisa did not show the Elo change for this match",
+      "delta_unknown_pt": "The match did not change the PlayTennis rating",
       "to_lt": "Liga Tennisa Elo",
       "to_pt": "PlayTennis Elo",
       "lt_chart_empty": "League history builds up from linking on — points appear after your next matches."

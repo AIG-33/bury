@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  attributeLeagueDiff,
   buildLtEloSeries,
   decideLtElo,
+  eloObservedBefore,
+  latestResult,
   freshResults,
   ltRecord,
   parseLtPlayerElo,
@@ -322,5 +325,100 @@ describe("stampResultSeen", () => {
       ["empty", null],
       ["legacy", null],
     ]);
+  });
+});
+
+describe("attributeLeagueDiff", () => {
+  // Real case (player 2220): 1722 before the loss to 1956 on 2026-12-05, 1710
+  // after, while the league shows −5 for that match — it also moved the
+  // rating by −7 on its own.
+  const kirovskyLoss = {
+    matchId: "m-kirovsky",
+    playedAt: "2026-12-05T17:00:00Z",
+    seenAt: "2026-12-05T21:15:36Z",
+    won: false,
+    walkover: false,
+  };
+  const base = {
+    reading: { elo: 1710, diff: -5, rank: 30 },
+    latest: kirovskyLoss,
+    alreadyAttributed: false,
+    eloBefore: 1722,
+    previousDelta: 22,
+  };
+
+  it("gives the league diff to the latest result although the move differs", () => {
+    expect(attributeLeagueDiff(base)).toEqual({ matchId: "m-kirovsky", delta: -5 });
+  });
+
+  it("works for the winner too (not zero-sum: +10 against −5)", () => {
+    expect(
+      attributeLeagueDiff({
+        ...base,
+        reading: { elo: 1693, diff: 10, rank: 19 },
+        latest: { ...kirovskyLoss, won: true },
+        eloBefore: 1671,
+        previousDelta: 18,
+      }),
+    ).toEqual({ matchId: "m-kirovsky", delta: 10 });
+  });
+
+  it("refuses a diff whose sign contradicts the result", () => {
+    expect(attributeLeagueDiff({ ...base, reading: { ...base.reading, diff: 7 } })).toBeNull();
+  });
+
+  it("refuses when the league has not visibly rated anything since the result", () => {
+    expect(attributeLeagueDiff({ ...base, eloBefore: 1710 })).toBeNull();
+    expect(attributeLeagueDiff({ ...base, eloBefore: null })).toBeNull();
+  });
+
+  it("refuses the previous match's diff still on display, unless the move confirms it", () => {
+    expect(attributeLeagueDiff({ ...base, previousDelta: -5 })).toBeNull();
+    expect(attributeLeagueDiff({ ...base, previousDelta: -5, eloBefore: 1715 })).toEqual({
+      matchId: "m-kirovsky",
+      delta: -5,
+    });
+  });
+
+  it("skips attributed, walkover, unknown-result and diff-less matches", () => {
+    expect(attributeLeagueDiff({ ...base, alreadyAttributed: true })).toBeNull();
+    expect(
+      attributeLeagueDiff({ ...base, latest: { ...kirovskyLoss, walkover: true } }),
+    ).toBeNull();
+    expect(attributeLeagueDiff({ ...base, latest: { ...kirovskyLoss, won: null } })).toBeNull();
+    expect(attributeLeagueDiff({ ...base, reading: { ...base.reading, diff: null } })).toBeNull();
+    expect(attributeLeagueDiff({ ...base, reading: { ...base.reading, diff: 0 } })).toBeNull();
+    expect(attributeLeagueDiff({ ...base, latest: null })).toBeNull();
+  });
+});
+
+describe("eloObservedBefore", () => {
+  const rows = [
+    { elo_after: 1703, observed_at: "2026-12-04T08:39:19Z" },
+    { elo_after: 1722, observed_at: "2026-12-04T21:15:41Z" },
+    { elo_after: 1710, observed_at: "2026-12-05T21:15:43Z" },
+  ];
+
+  it("returns the value in force right before the moment, in any input order", () => {
+    expect(eloObservedBefore([...rows].reverse(), "2026-12-05T21:15:36Z")).toBe(1722);
+    expect(eloObservedBefore(rows, "2026-12-04T21:15:35Z")).toBe(1703);
+  });
+
+  it("is null without an earlier observation or a moment", () => {
+    expect(eloObservedBefore(rows, "2026-12-01T00:00:00Z")).toBeNull();
+    expect(eloObservedBefore(rows, null)).toBeNull();
+  });
+});
+
+describe("latestResult", () => {
+  it("orders by play time, then by when the result was seen; undated rows sink", () => {
+    const rows = [
+      { id: "a", playedAt: "2026-12-04T18:00:00Z", seenAt: "2026-12-04T21:15:00Z" },
+      { id: "b", playedAt: "2026-12-05T17:00:00Z", seenAt: "2026-12-05T21:15:00Z" },
+      { id: "c", playedAt: "2026-12-05T17:00:00Z", seenAt: "2026-12-06T00:15:00Z" },
+      { id: "d", playedAt: null, seenAt: "2026-12-07T00:00:00Z" },
+    ];
+    expect(latestResult(rows)?.id).toBe("c");
+    expect(latestResult([])).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastEloMove, ltMoveRow } from "../last-move";
+import { lastEloMove, ltLastMove, ltMoveRow } from "../last-move";
 
 describe("lastEloMove", () => {
   it("returns null without match changes", () => {
@@ -24,8 +24,28 @@ describe("lastEloMove", () => {
     expect(lastEloMove([{ delta: 0, at, fromMatch: true }])?.trend).toBe("flat");
   });
 
-  it("treats a league snapshot with a delta as LT's last-match change", () => {
-    expect(ltMoveRow({ delta: 9, observed_at: "x", source: "snapshot" }).fromMatch).toBe(true);
-    expect(ltMoveRow({ delta: null, observed_at: "x", source: "snapshot" }).fromMatch).toBe(false);
+  it("counts only attributed league rows: a snapshot move includes league recalculations", () => {
+    expect(ltMoveRow({ delta: 9, observed_at: "x", source: "match" }).fromMatch).toBe(true);
+    expect(ltMoveRow({ delta: -12, observed_at: "x", source: "snapshot" }).fromMatch).toBe(false);
+  });
+});
+
+describe("ltLastMove", () => {
+  const rows = [
+    { delta: 22, observed_at: "2026-12-04T08:39:00Z", source: "match" as const },
+    { delta: -12, observed_at: "2026-12-05T21:15:00Z", source: "snapshot" as const },
+  ];
+
+  it("shows the league's own «after the last match» number when read", () => {
+    expect(ltLastMove(-5, "2026-12-06T18:16:00Z", rows)).toEqual({
+      delta: -5,
+      at: "2026-12-06T18:16:00Z",
+      trend: "down",
+    });
+  });
+
+  it("falls back to the newest attributed match, never a snapshot move", () => {
+    expect(ltLastMove(null, "2026-12-06T18:16:00Z", rows)?.delta).toBe(22);
+    expect(ltLastMove(undefined, null, [rows[1]])).toBeNull();
   });
 });

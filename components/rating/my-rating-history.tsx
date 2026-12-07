@@ -54,6 +54,7 @@ function MatchRow({
   dateFmt,
   showSource,
   atMatch,
+  unknownDelta,
 }: {
   m: HistoryMatch;
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
@@ -61,6 +62,8 @@ function MatchRow({
   showSource: boolean;
   /** Hint of the numbers: rating at match time. */
   atMatch: string;
+  /** Hint of «—»: this ladder's change of the match is not known. */
+  unknownDelta: string;
 }) {
   return (
     <li className="list-none rounded-[15px] border border-[rgba(20,60,30,0.07)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
@@ -115,6 +118,14 @@ function MatchRow({
                 delta={m.delta}
                 aria={t("ratingHistory.delta_aria", { delta: signed(m.delta) })}
               />
+            ) : m.won != null && m.note !== "walkover" ? (
+              <span
+                title={unknownDelta}
+                aria-label={unknownDelta}
+                className="font-mono text-[12px] font-bold leading-none text-ink-300"
+              >
+                —
+              </span>
             ) : null}
             {m.note ? (
               <span className="text-[10.5px] font-bold text-ink-500">
@@ -283,6 +294,11 @@ export async function MyRatingHistory({
                 dateFmt={dateFmt}
                 showSource={ladder === "pt"}
                 atMatch={tp("at_match")}
+                unknownDelta={
+                  ladder === "lt"
+                    ? t("ratingHistory.delta_unknown_lt")
+                    : t("ratingHistory.delta_unknown_pt")
+                }
               />
             ))}
           </ul>

@@ -26,6 +26,8 @@ const LtPlayerRow = z.object({
   lt_rank: z.number().int().nullable(),
   lt_doubles_rank: z.number().int().nullable(),
   lt_elo_checked_at: z.string().nullable(),
+  lt_elo_diff: z.number().int().nullable().optional(),
+  lt_doubles_elo_diff: z.number().int().nullable().optional(),
 });
 
 const LtMatchRow = z.object({
@@ -79,7 +81,7 @@ export type LtPlayerCard = {
 };
 
 const PLAYER_COLUMNS =
-  "id, external_id, display_name, profile_url, lt_elo, lt_doubles_elo, lt_rank, lt_doubles_rank, lt_elo_checked_at";
+  "id, external_id, display_name, profile_url, lt_elo, lt_doubles_elo, lt_rank, lt_doubles_rank, lt_elo_checked_at, lt_elo_diff, lt_doubles_elo_diff";
 const MATCH_COLUMNS =
   "id, played_at, side1_player1_id, side1_player2_id, side2_player1_id, side2_player2_id, score_text, score, winner_side, tournament:external_tournaments(external_id, name, starts_on)";
 const MATCH_LIMIT = 400;

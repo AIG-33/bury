@@ -25,11 +25,30 @@ export function lastEloMove(rows: readonly EloMoveRow[]): EloMove | null {
   return { delta, at: best.at, trend: delta > 0 ? "up" : delta < 0 ? "down" : "flat" };
 }
 
-/** League history row → move row: a snapshot with a delta is LT's own «after the last match». */
+/**
+ * League history row → move row. Only attributed rows are a match's change: a
+ * snapshot's delta is the move between two reads, league recalculations included.
+ */
 export function ltMoveRow(r: {
   delta: number | null;
   observed_at: string;
   source: "match" | "snapshot";
 }): EloMoveRow {
-  return { delta: r.delta, at: r.observed_at, fromMatch: r.delta != null };
+  return { delta: r.delta, at: r.observed_at, fromMatch: r.source === "match" };
+}
+
+/**
+ * LT «after the last match»: the league's own number from the latest read
+ * (external_players.lt_*_diff); players not read since it is stored fall back
+ * to our newest attributed match.
+ */
+export function ltLastMove(
+  leagueDiff: number | null | undefined,
+  checkedAt: string | null | undefined,
+  rows: ReadonlyArray<{ delta: number | null; observed_at: string; source: "match" | "snapshot" }>,
+): EloMove | null {
+  if (leagueDiff != null && checkedAt) {
+    return lastEloMove([{ delta: leagueDiff, at: checkedAt, fromMatch: true }]);
+  }
+  return lastEloMove(rows.map(ltMoveRow));
 }

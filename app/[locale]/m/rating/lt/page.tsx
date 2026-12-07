@@ -7,7 +7,7 @@ import { MyRatingHistory } from "@/components/rating/my-rating-history";
 import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
 import { ltHistoryMatches } from "@/lib/rating/history-matches";
 import { withHistoryRatings } from "@/lib/rating/at-match-query";
-import { lastEloMove, ltMoveRow } from "@/lib/rating/last-move";
+import { ltLastMove } from "@/lib/rating/last-move";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMobilePlayLabels, getMobileTabLabels } from "../../tab-labels";
 
@@ -72,8 +72,10 @@ export default async function MobileLtRatingPage({ params, searchParams }: Props
           locale={locale}
           discipline={discipline}
           elo={discipline === "singles" ? card.player.lt_elo : card.player.lt_doubles_elo}
-          move={lastEloMove(
-            series.map((p) => ltMoveRow({ delta: p.delta, observed_at: p.at, source: p.source })),
+          move={ltLastMove(
+            discipline === "singles" ? card.player.lt_elo_diff : card.player.lt_doubles_elo_diff,
+            card.player.lt_elo_checked_at,
+            series.map((p) => ({ delta: p.delta, observed_at: p.at, source: p.source })),
           )}
           matches={matches}
           chart={<LtEloChartBlock card={card} locale={locale} />}

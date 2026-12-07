@@ -1,5 +1,5 @@
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-import { lastEloMove, ltMoveRow, type EloMove } from "@/lib/rating/last-move";
+import { lastEloMove, ltLastMove, type EloMove } from "@/lib/rating/last-move";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -29,7 +29,7 @@ export async function loadPtHomeElo(
 
 /**
  * League singles Elo of the linked Liga Tennisa account (null when not
- * linked) + LT's own «after the last match» change from our archive.
+ * linked) + LT's own «after the last match» change.
  */
 export async function loadLtHomeElo(
   supabase: ServerClient,
@@ -44,17 +44,24 @@ export async function loadLtHomeElo(
   if (!link) return null;
   const { data: player } = (await supabase
     .from("external_players")
-    .select("id, lt_elo")
+    .select("id, lt_elo, lt_elo_diff, lt_elo_checked_at")
     .eq("source", "liga_tennisa")
     .eq("external_id", link.external_id)
-    .maybeSingle()) as { data: { id: string; lt_elo: number | null } | null };
+    .maybeSingle()) as {
+    data: {
+      id: string;
+      lt_elo: number | null;
+      lt_elo_diff: number | null;
+      lt_elo_checked_at: string | null;
+    } | null;
+  };
   if (!player) return { externalId: link.external_id, elo: link.external_elo, move: null };
   const { data: hist } = (await supabase
     .from("external_player_elo_history")
     .select("delta, observed_at, source")
     .eq("external_player_id", player.id)
     .eq("discipline", "singles")
-    .not("delta", "is", null)
+    .eq("source", "match")
     .order("observed_at", { ascending: false })
     .limit(1)) as {
     data: Array<{ delta: number | null; observed_at: string; source: "match" | "snapshot" }> | null;
@@ -62,6 +69,6 @@ export async function loadLtHomeElo(
   return {
     externalId: link.external_id,
     elo: player.lt_elo ?? link.external_elo,
-    move: lastEloMove((hist ?? []).map(ltMoveRow)),
+    move: ltLastMove(player.lt_elo_diff, player.lt_elo_checked_at, hist ?? []),
   };
 }
