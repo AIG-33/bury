@@ -12,6 +12,9 @@ import type { FeedMatch } from "@/lib/matches/feed";
 //
 // LT cards additionally carry the league's own change (`ltEloDelta`, any LT
 // player) observed from its player pages — see lib/external-tournaments/lt-elo.ts.
+//
+// Both sources also give the rating AT MATCH TIME (before the match):
+// rating_history.old_elo for ours, elo_after − delta for the league's.
 // =============================================================================
 
 export type EloDeltaRow = {
@@ -19,29 +22,63 @@ export type EloDeltaRow = {
   external_match_id?: string | null;
   player_id: string;
   delta: number | null;
+  /** Rating right before the match (rating_history.old_elo). */
+  old_elo?: number | null;
 };
 
-export type EloDeltaMap = ReadonlyMap<string, number>;
+/** One player's rating in one match: change and the rating before it. */
+export type EloChange = { delta: number; before: number | null };
+
+export type EloDeltaMap = ReadonlyMap<string, EloChange>;
 
 const key = (matchId: string, playerId: string) => `${matchId}:${playerId}`;
 
-/** match × player → non-zero delta. */
+const finiteInt = (v: number | null | undefined): number | null =>
+  v != null && Number.isFinite(v) ? Math.round(v) : null;
+
+/** Kept when it moved the rating or tells the rating at match time. */
+function change(delta: number | null | undefined, before: number | null): EloChange | null {
+  const d = finiteInt(delta);
+  if (d == null || (d === 0 && before == null)) return null;
+  return { delta: d, before };
+}
+
+/** match × player → change (with the pre-match rating when known). */
 export function eloDeltaMap(rows: readonly EloDeltaRow[] | null | undefined): EloDeltaMap {
-  const map = new Map<string, number>();
+  const map = new Map<string, EloChange>();
   for (const r of rows ?? []) {
     const matchId = r.match_id ?? r.external_match_id;
-    if (!matchId || r.delta == null || !Number.isFinite(r.delta) || r.delta === 0) continue;
-    map.set(key(matchId, r.player_id), Math.round(r.delta));
+    const c = matchId ? change(r.delta, finiteInt(r.old_elo)) : null;
+    if (matchId && c) map.set(key(matchId, r.player_id), c);
   }
   return map;
 }
 
+export function lookupEloChange(
+  map: EloDeltaMap,
+  matchId: string,
+  playerId: string | null | undefined,
+): EloChange | null {
+  return playerId ? (map.get(key(matchId, playerId)) ?? null) : null;
+}
+
+/** Non-zero change, else null. */
 export function lookupEloDelta(
   map: EloDeltaMap,
   matchId: string,
   playerId: string | null | undefined,
 ): number | null {
-  return playerId ? (map.get(key(matchId, playerId)) ?? null) : null;
+  const d = lookupEloChange(map, matchId, playerId)?.delta;
+  return d ? d : null;
+}
+
+/** Rating at match time (before the match), else null. */
+export function lookupEloBefore(
+  map: EloDeltaMap,
+  matchId: string,
+  playerId: string | null | undefined,
+): number | null {
+  return lookupEloChange(map, matchId, playerId)?.before ?? null;
 }
 
 const ratedFeedMatch = (m: FeedMatch) => m.status === "played" && !m.walkover;
@@ -85,7 +122,11 @@ export function withEloDeltas(matches: FeedMatch[], map: EloDeltaMap): FeedMatch
       ? {
           ...m,
           sides: m.sides.map((side) =>
-            side.map((p) => ({ ...p, eloDelta: lookupEloDelta(map, m.id, p.ourId) })),
+            side.map((p) => ({
+              ...p,
+              eloDelta: lookupEloDelta(map, m.id, p.ourId),
+              eloBefore: lookupEloBefore(map, m.id, p.ourId),
+            })),
           ) as FeedMatch["sides"],
         }
       : m,
@@ -96,14 +137,18 @@ export type LtEloDeltaRow = {
   external_match_id: string;
   player_lt_id: string;
   delta: number | null;
+  /** League Elo right after the match (external_player_elo_history.elo_after). */
+  elo_after?: number | null;
 };
 
-/** match × LT player id → league Elo change (`external_match_lt_elo`). */
+/** match × LT player id → league Elo change (`external_match_lt_elo`), before = after − delta. */
 export function ltEloDeltaMap(rows: readonly LtEloDeltaRow[] | null | undefined): EloDeltaMap {
-  const map = new Map<string, number>();
+  const map = new Map<string, EloChange>();
   for (const r of rows ?? []) {
-    if (r.delta == null || !Number.isFinite(r.delta) || r.delta === 0) continue;
-    map.set(key(r.external_match_id, r.player_lt_id), Math.round(r.delta));
+    const d = finiteInt(r.delta);
+    const after = finiteInt(r.elo_after);
+    const c = change(d, after != null && d != null ? after - d : null);
+    if (c) map.set(key(r.external_match_id, r.player_lt_id), c);
   }
   return map;
 }
@@ -116,7 +161,11 @@ export function withLtEloDeltas(matches: FeedMatch[], map: EloDeltaMap): FeedMat
       ? {
           ...m,
           sides: m.sides.map((side) =>
-            side.map((p) => ({ ...p, ltEloDelta: lookupEloDelta(map, m.id, p.ltId) })),
+            side.map((p) => ({
+              ...p,
+              ltEloDelta: lookupEloDelta(map, m.id, p.ltId),
+              ltEloBefore: lookupEloBefore(map, m.id, p.ltId),
+            })),
           ) as FeedMatch["sides"],
         }
       : m,
@@ -135,4 +184,10 @@ export function formatEloDelta(delta: number | null | undefined): EloDeltaView |
   if (n === 0) return null;
   const signed = n > 0 ? `+${n}` : `\u2212${Math.abs(n)}`;
   return { text: `(${signed})`, tone: n > 0 ? "up" : "down", signed };
+}
+
+/** Rating after the match from the pre-match rating and the change (null when unknown). */
+export function eloAfter(before: number | null | undefined, delta: number | null | undefined) {
+  if (before == null || !Number.isFinite(before)) return null;
+  return Math.round(before + (delta != null && Number.isFinite(delta) ? delta : 0));
 }

@@ -156,6 +156,50 @@ export async function loadMatchTimeline(
   };
 }
 
+const BY_ID_BATCH = 150;
+
+/**
+ * Feed rows by id (PlayTennis and Liga Tennisa alike) with every player's
+ * Elo change and rating at match time attached. Missing / private ids are
+ * simply absent from the result.
+ */
+export async function loadFeedMatchesByIds(
+  ids: readonly string[],
+): Promise<Map<string, FeedMatch>> {
+  const unique = [...new Set(ids)];
+  const out = new Map<string, FeedMatch>();
+  if (unique.length === 0) return out;
+  const supabase = createSupabaseAnonClient();
+  const results = await Promise.all(
+    Array.from(
+      { length: Math.ceil(unique.length / BY_ID_BATCH) },
+      (_, i) =>
+        supabase
+          .from("public_match_feed_search")
+          .select(MATCH_FEED_COLUMNS)
+          .in(
+            "id",
+            unique.slice(i * BY_ID_BATCH, (i + 1) * BY_ID_BATCH),
+          ) as unknown as Promise<Rows>,
+    ),
+  );
+  const rows: FeedMatch[] = [];
+  for (const r of results) {
+    if (r.error) {
+      console.warn("[match-feed] by-id load failed", { message: r.error.message });
+      continue;
+    }
+    rows.push(...parseFeedRows(r.data));
+  }
+  const deltaIds = eloDeltaMatchIds(rows);
+  const [ours, league] = await Promise.all([
+    loadEloDeltas(deltaIds.ours, deltaIds.lt),
+    loadLtEloDeltas(deltaIds.lt),
+  ]);
+  for (const m of withLtEloDeltas(withEloDeltas(rows, ours), league)) out.set(m.id, m);
+  return out;
+}
+
 /** City options for the filter, busiest first. */
 export async function loadMatchFeedCities(): Promise<string[]> {
   const supabase = await createSupabaseServerClient();

@@ -21,6 +21,7 @@ import {
   type MyMatch,
 } from "@/lib/rating/my-matches";
 import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
+import { withMyMatchRatings } from "@/lib/rating/at-match-query";
 import {
   chartSummary,
   ladderMatches,
@@ -174,8 +175,12 @@ export default async function MobileProfilePage({ params }: Props) {
   };
 
   const nowMs = new Date().getTime();
-  const ptMatches = [...ptRows(ptSingles), ...ptRows(ptDoubles)];
-  const ltMatches = lt?.matches ?? [];
+  const rated = await withMyMatchRatings(
+    [...ptRows(ptSingles), ...ptRows(ptDoubles), ...(lt?.matches ?? [])],
+    { ourId: user.id, ltId: lt?.card.player.external_id },
+  );
+  const ptMatches = rated.filter((m) => m.source === "pt");
+  const ltMatches = rated.filter((m) => m.source === "lt");
   const dateFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",

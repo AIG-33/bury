@@ -18,6 +18,10 @@ export type BoardEntrant = {
   external: boolean;
   /** Link to the PlayTennis profile shown as a small badge next to an external name. */
   badgeHref: string | null;
+  /** Rating at match time (before it); not shown on pending cards or the champion. */
+  elo?: number | null;
+  /** Hint of that number, e.g. «Рейтинг на момент матча». */
+  eloTitle?: string;
 };
 
 export type BoardSide = {

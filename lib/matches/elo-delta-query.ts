@@ -34,7 +34,7 @@ export async function loadEloDeltas(
       ({ column, ids }) =>
         supabase
           .from("rating_history")
-          .select("match_id, external_match_id, player_id, delta")
+          .select("match_id, external_match_id, player_id, delta, old_elo")
           .eq("reason", "match")
           .in(column, ids) as unknown as Promise<{
           data: EloDeltaRow[] | null;
@@ -64,7 +64,7 @@ export async function loadLtEloDeltas(externalMatchIds: readonly string[]): Prom
       (_, i) =>
         supabase
           .from("external_match_lt_elo")
-          .select("external_match_id, player_lt_id, delta")
+          .select("external_match_id, player_lt_id, delta, elo_after")
           .in("external_match_id", ids.slice(i * BATCH, (i + 1) * BATCH)) as unknown as Promise<{
           data: LtEloDeltaRow[] | null;
           error: { message: string } | null;

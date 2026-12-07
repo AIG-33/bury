@@ -9,7 +9,12 @@ import type { LtDiscipline } from "@/lib/external-tournaments/lt-elo";
 import type { RatingLtMatchRow, RatingMatchRow } from "@/lib/rating/history";
 import { viewerSets } from "@/lib/rating/my-matches";
 
-export type HistoryPerson = { name: string; href: string | null };
+export type HistoryPerson = {
+  name: string;
+  href: string | null;
+  /** Rating at match time on the list's ladder (see lib/rating/at-match.ts). */
+  elo?: number | null;
+};
 
 export type HistoryMatch = {
   id: string;
@@ -23,6 +28,8 @@ export type HistoryMatch = {
   sets: Array<{ p1: number; p2: number }>;
   note: "walkover" | "retired" | null;
   delta: number | null;
+  /** The viewer's rating on this ladder right before the match. */
+  before?: number | null;
 };
 
 const byNewest = (a: HistoryMatch, b: HistoryMatch) =>
@@ -41,7 +48,11 @@ export function ptHistoryMatches(
       playedAt: m.played_at,
       won: m.i_am_winner,
       opponents: [
-        { name: m.opponent.display_name ?? "—", href: `/players/${m.opponent.id}` },
+        {
+          name: m.opponent.display_name ?? "—",
+          href: `/players/${m.opponent.id}`,
+          elo: m.opponent_elo_before ?? null,
+        },
         ...(m.opponent_partner_name ? [{ name: m.opponent_partner_name, href: null }] : []),
       ],
       partner: m.my_partner_name,
@@ -52,6 +63,7 @@ export function ptHistoryMatches(
       sets: viewerSets(m.sets, m.is_p1),
       note: null,
       delta: m.delta,
+      before: m.new_elo != null && m.delta != null ? m.new_elo - m.delta : null,
     }));
   const lt: HistoryMatch[] = league.map((m) => ({
     id: m.id,
@@ -74,6 +86,7 @@ export function ptHistoryMatches(
     ),
     note: null,
     delta: m.delta,
+    before: m.new_elo - m.delta,
   }));
   return [...own, ...lt].sort(byNewest);
 }
@@ -98,6 +111,7 @@ export function ltHistoryMatches(
       sets: m.side === 1 ? m.sets : m.sets.map((s) => ({ p1: s.p2, p2: s.p1 })),
       note: m.walkover ? ("walkover" as const) : m.retired ? ("retired" as const) : null,
       delta: m.ltDelta,
+      before: m.ltBefore ?? null,
     }))
     .sort(byNewest);
 }

@@ -3,6 +3,7 @@ import { CalendarDays, Trophy, Users } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MyMatchRow } from "@/components/rating/my-match-row";
 import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
+import { withMyMatchRatings } from "@/lib/rating/at-match-query";
 import { MContent, MEmptyState, MSegment, MStickyHeader } from "@/components/mobile/m-ui";
 import {
   MFilterChips,
@@ -102,11 +103,16 @@ export default async function MobileMatchesPage({ params, searchParams }: Props)
       const row = myMatchFromPt(m, "mobile");
       return row ? [row] : [];
     });
-  let matches = mergeMyMatches(
-    ptRows(singlesTab?.recentMatches),
-    ptRows(doublesTab?.recentMatches),
-    ltMatches?.matches ?? [],
-  );
+  let matches = user
+    ? await withMyMatchRatings(
+        mergeMyMatches(
+          ptRows(singlesTab?.recentMatches),
+          ptRows(doublesTab?.recentMatches),
+          ltMatches?.matches ?? [],
+        ),
+        { ourId: user.id, ltId: ltMatches?.card.player.external_id },
+      )
+    : [];
 
   // -- Filters ---------------------------------------------------------------
   const q = sp.q?.trim().toLowerCase() ?? "";

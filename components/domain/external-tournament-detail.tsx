@@ -13,7 +13,12 @@ import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { LiveBadge } from "@/components/match/live-badge";
 import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
-import { lookupEloDelta, ratedExternalMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
+import {
+  lookupEloBefore,
+  lookupEloDelta,
+  ratedExternalMatchIds,
+  type EloDeltaMap,
+} from "@/lib/matches/elo-delta";
 import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 import { isLiveAt } from "@/lib/matches/live";
 import { BracketBoard } from "@/components/domain/bracket-board";
@@ -85,7 +90,9 @@ function PlayerLinks({
           {deltas ? (
             <PlayerEloDeltas
               league={lookupEloDelta(deltas.league, deltas.matchId, p.external_id)}
+              leagueBefore={lookupEloBefore(deltas.league, deltas.matchId, p.external_id)}
               ours={lookupEloDelta(deltas.ours, deltas.matchId, p.our_player_id)}
+              oursBefore={lookupEloBefore(deltas.ours, deltas.matchId, p.our_player_id)}
               isLt
               labels={deltas.labels}
             />
@@ -195,9 +202,14 @@ function MatchCard({
   );
 }
 
+/** League Elo at match time for bracket names (attributed matches only). */
+type BoardRatings = { league: EloDeltaMap; title: string };
+
 function toBoardEntrants(
   ids: Array<string | null>,
   players: Record<string, ExternalTournamentPlayer>,
+  matchId?: string,
+  ratings?: BoardRatings,
 ): BoardEntrant[] {
   return ids
     .map((id) => (id ? players[id] : undefined))
@@ -207,6 +219,8 @@ function toBoardEntrants(
       href: ltPlayerHref(p),
       external: false,
       badgeHref: p.our_player_id ? `/players/${p.our_player_id}` : null,
+      elo: ratings && matchId ? lookupEloBefore(ratings.league, matchId, p.external_id) : null,
+      eloTitle: ratings?.title,
     }));
 }
 
@@ -222,11 +236,14 @@ function toBoardMatch(
   m: ExternalMatchRow,
   players: Record<string, ExternalTournamentPlayer>,
   now: Date,
+  ratings: BoardRatings,
 ): BoardMatch {
   const side = (n: 1 | 2) => ({
     entrants: toBoardEntrants(
       n === 1 ? [m.side1_player1_id, m.side1_player2_id] : [m.side2_player1_id, m.side2_player2_id],
       players,
+      m.id,
+      ratings,
     ),
     placeholder: "tbd" as const,
     winner: m.winner_side === n,
@@ -275,14 +292,17 @@ export async function ExternalTournamentDetailView({
       pt: {
         aria: (delta) => tFeed("card.pt_elo_delta_aria", { delta }),
         hint: tFeed("card.elo_delta_hint"),
+        atMatch: (before, after) => tFeed("card.elo_at_match", { before, after }),
       },
       lt: {
         aria: (delta) => tFeed("card.lt_elo_delta_aria", { delta }),
         hint: tFeed("card.lt_elo_delta_hint"),
+        atMatch: (before, after) => tFeed("card.lt_elo_at_match", { before, after }),
       },
       ptShort: tFeed("card.pt_short"),
     },
   };
+  const boardRatings: BoardRatings = { league, title: tFeed("card.lt_at_match_short") };
   const lt = row.registration_url;
   const now = new Date();
   const liveLabel = tFeed("badge.live");
@@ -350,7 +370,9 @@ export async function ExternalTournamentDetailView({
         title: roundLabel("qualification"),
         short: boardCopy.shortQualification,
         kind: "qualification",
-        slots: bracket.qualification.map((m) => (m ? toBoardMatch(m, players, now) : null)),
+        slots: bracket.qualification.map((m) =>
+          m ? toBoardMatch(m, players, now, boardRatings) : null,
+        ),
       });
     }
     for (const r of bracket.rounds) {
@@ -362,12 +384,14 @@ export async function ExternalTournamentDetailView({
           ? boardCopy.shortRoundOf(size)
           : boardCopy.short[r.round as "final" | "semifinal" | "quarterfinal"],
         kind: "main",
-        slots: r.slots.map((m) => (m ? toBoardMatch(m, players, now) : null)),
+        slots: r.slots.map((m) => (m ? toBoardMatch(m, players, now, boardRatings) : null)),
       });
     }
     board = {
       columns: fillPendingSlots(columns),
-      thirdPlace: bracket.thirdPlace ? toBoardMatch(bracket.thirdPlace, players, now) : null,
+      thirdPlace: bracket.thirdPlace
+        ? toBoardMatch(bracket.thirdPlace, players, now, boardRatings)
+        : null,
       champion: winnerIds ? toBoardEntrants(winnerIds, players) : null,
     };
   }

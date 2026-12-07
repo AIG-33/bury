@@ -12,7 +12,9 @@ function player(name: string, ourId: string | null = null): FeedPlayer {
     externalUrl: null,
     ltId: null,
     eloDelta: null,
+    eloBefore: null,
     ltEloDelta: null,
+    ltEloBefore: null,
   } as FeedPlayer;
 }
 

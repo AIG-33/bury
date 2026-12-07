@@ -13,7 +13,7 @@ export async function loadPublicEloHistory(
   const { data, error } = await supabase
     .from("rating_history")
     .select(
-      "id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id, source",
+      "id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id, external_match_id, source",
     )
     .eq("player_id", playerId)
     .eq("discipline", discipline)

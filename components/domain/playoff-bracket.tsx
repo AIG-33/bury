@@ -7,6 +7,9 @@ import {
   type BoardSide,
 } from "@/lib/brackets/board";
 import { isTournamentMatchLive } from "@/lib/matches/live";
+import { getTranslations } from "next-intl/server";
+import { lookupEloBefore, ratedOutcomeMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
+import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import {
   playoffStageKey,
   playoffStageTitle,
@@ -43,14 +46,28 @@ export type PlayoffBracketLabels = PlayoffStageLabels & {
   bye: string;
 };
 
-function toBoardMatch(m: BracketViewMatch, now: Date): BoardMatch {
+/** Our Elo at match time next to bracket names. */
+type BoardRatings = { map: EloDeltaMap; title: string };
+
+function toBoardMatch(m: BracketViewMatch, now: Date, ratings: BoardRatings): BoardMatch {
   const isBye =
     (m.outcome === "walkover_p1" || m.outcome === "walkover_p2") &&
     (m.p1_id == null || m.p2_id == null) &&
     (!m.sets || m.sets.length === 0);
   const side = (id: string | null, name: string | null): BoardSide => ({
     entrants:
-      id && name ? [{ name, href: `/players/${id}`, external: false, badgeHref: null }] : [],
+      id && name
+        ? [
+            {
+              name,
+              href: `/players/${id}`,
+              external: false,
+              badgeHref: null,
+              elo: lookupEloBefore(ratings.map, m.id, id),
+              eloTitle: ratings.title,
+            },
+          ]
+        : [],
     placeholder: isBye ? "bye" : "tbd",
     winner: m.winner_id != null && id != null && m.winner_id === id,
   });
@@ -83,7 +100,12 @@ export async function PlayoffBracketView({
 }) {
   const main = matches.filter((m) => m.stage !== "third_place" && m.round != null && m.round > 0);
   if (main.length === 0) return null;
-  const board = await getBracketBoardLabels();
+  const [board, tFeed, eloMap] = await Promise.all([
+    getBracketBoardLabels(),
+    getTranslations("matchFeed"),
+    loadEloDeltas(ratedOutcomeMatchIds(matches)),
+  ]);
+  const ratings: BoardRatings = { map: eloMap, title: tFeed("card.at_match_short") };
   const now = new Date();
   const maxRound = Math.max(...main.map((m) => m.round as number));
 
@@ -99,7 +121,7 @@ export async function PlayoffBracketView({
       const want = (m.bracket_position ?? 0) - 1;
       const at =
         want >= 0 && want < slots.length && slots[want] == null ? want : slots.indexOf(null);
-      if (at >= 0) slots[at] = toBoardMatch(m, now);
+      if (at >= 0) slots[at] = toBoardMatch(m, now, ratings);
     }
     const key = playoffStageKey(round, maxRound);
     columns.push({
@@ -120,7 +142,7 @@ export async function PlayoffBracketView({
       size={size}
       data={{
         columns: filled,
-        thirdPlace: thirdPlace ? toBoardMatch(thirdPlace, now) : null,
+        thirdPlace: thirdPlace ? toBoardMatch(thirdPlace, now, ratings) : null,
         champion: champion && champion.length > 0 ? champion : null,
       }}
       labels={{

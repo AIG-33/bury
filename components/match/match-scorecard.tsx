@@ -40,9 +40,15 @@ export type ScorecardPlayer = {
   isWinner: boolean;
   /** Our Elo change in this match; shown as «(+12)» / «(−12)» after the name. */
   eloDelta?: number | null;
+  /** Our Elo right before the match, shown muted before the change. */
+  eloBefore?: number | null;
 };
 
-export type EloDeltaLabels = { aria: (signed: string) => string; hint: string };
+export type EloDeltaLabels = {
+  aria: (signed: string) => string;
+  hint: string;
+  atMatch?: (before: number, after: number) => string;
+};
 
 export type MatchScorecardProps = {
   /** Anything that should appear above the player rows: chips, date, badges. */
@@ -80,9 +86,7 @@ export function MatchScorecard({
     <li
       className={[
         "lift-on-hover relative h-full overflow-hidden rounded-xl2 border border-ink-200/70 bg-white p-2 transition-shadow duration-300 hover:shadow-[0_8px_24px_-14px_rgba(15,27,20,0.18)]",
-        accent === "tournament"
-          ? "hover:border-ball-200"
-          : "hover:border-grass-200",
+        accent === "tournament" ? "hover:border-ball-200" : "hover:border-grass-200",
         className ?? "",
       ].join(" ")}
     >
@@ -157,8 +161,8 @@ function PlayerRow({
       className={
         "h-9 w-9 shrink-0 rounded-full object-cover ring-2 transition group-hover/row:scale-[1.04] " +
         (player.isWinner
-          ? "ring-grass-400 shadow-[0_4px_12px_-6px_rgba(31,138,76,0.55)]"
-          : "ring-white shadow-[0_3px_10px_-6px_rgba(15,27,20,0.25)]")
+          ? "shadow-[0_4px_12px_-6px_rgba(31,138,76,0.55)] ring-grass-400"
+          : "shadow-[0_3px_10px_-6px_rgba(15,27,20,0.25)] ring-white")
       }
     />
   ) : (
@@ -166,8 +170,8 @@ function PlayerRow({
       className={
         "grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-sm font-bold ring-2 transition group-hover/row:scale-[1.04] " +
         (player.isWinner
-          ? "bg-grass-100 text-grass-900 ring-grass-400 shadow-[0_4px_12px_-6px_rgba(31,138,76,0.55)]"
-          : "bg-ink-100 text-ink-700 ring-white shadow-[0_3px_10px_-6px_rgba(15,27,20,0.25)]")
+          ? "bg-grass-100 text-grass-900 shadow-[0_4px_12px_-6px_rgba(31,138,76,0.55)] ring-grass-400"
+          : "bg-ink-100 text-ink-700 shadow-[0_3px_10px_-6px_rgba(15,27,20,0.25)] ring-white")
       }
     >
       {initial}
@@ -189,15 +193,14 @@ function PlayerRow({
         {eloDeltaLabels ? (
           <EloDeltaBadge
             delta={player.eloDelta}
+            before={player.eloBefore}
             aria={eloDeltaLabels.aria}
             hint={eloDeltaLabels.hint}
+            atMatch={eloDeltaLabels.atMatch}
           />
         ) : null}
         {player.isWinner && (
-          <Trophy
-            className="h-3 w-3 shrink-0 text-grass-600"
-            aria-label={winnerLabel}
-          />
+          <Trophy className="h-3 w-3 shrink-0 text-grass-600" aria-label={winnerLabel} />
         )}
       </span>
       {player.partnerName && (
@@ -234,9 +237,7 @@ function PlayerRow({
           {inner}
         </Link>
       ) : (
-        <div className="group/row flex min-w-0 flex-1 items-center gap-2">
-          {inner}
-        </div>
+        <div className="group/row flex min-w-0 flex-1 items-center gap-2">{inner}</div>
       )}
     </div>
   );

@@ -1,5 +1,9 @@
 import { Link } from "@/i18n/routing";
-import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
+import {
+  PlayerEloDeltas,
+  RatingAtMatch,
+  type PlayerEloDeltaLabels,
+} from "@/components/match/elo-delta-badge";
 import { mobilePersonHref, type MyMatch } from "@/lib/rating/my-matches";
 
 export type MyMatchRowLabels = {
@@ -12,6 +16,8 @@ export type MyMatchRowLabels = {
   walkover: string;
   retired: string;
   noScore: string;
+  /** Hint of the opponents' numbers: rating at match time. */
+  atMatch: string;
   deltas: PlayerEloDeltaLabels;
 };
 
@@ -64,6 +70,7 @@ export function MyMatchRow({
                 ) : (
                   p.name
                 )}
+                <RatingAtMatch elo={p.elo} title={labels.atMatch} className="font-medium" />
               </span>
             );
           })}
@@ -89,7 +96,15 @@ export function MyMatchRow({
         <span className="font-mono text-[13.5px] font-bold tabular-nums text-ink-700">
           {score || note || labels.noScore}
         </span>
-        <PlayerEloDeltas league={m.ltDelta} ours={m.ptDelta} isLt={isLt} labels={labels.deltas} />
+        <PlayerEloDeltas
+          league={m.ltDelta}
+          leagueBefore={m.ltBefore}
+          ours={m.ptDelta}
+          oursBefore={m.ptBefore}
+          isLt={isLt}
+          labels={labels.deltas}
+          stack
+        />
       </div>
     </li>
   );

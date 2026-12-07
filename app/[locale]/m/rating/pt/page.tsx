@@ -5,6 +5,9 @@ import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MyRatingHistory } from "@/components/rating/my-rating-history";
 import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
 import { loadMyRatingTab } from "@/lib/rating/history";
+import { getChartPointCopy } from "@/components/rating/chart-point-copy";
+import { loadPtChartPointInfo } from "@/lib/rating/chart-points-query";
+import { withHistoryRatings } from "@/lib/rating/at-match-query";
 import { ptHistoryMatches } from "@/lib/rating/history-matches";
 import { lastEloMove } from "@/lib/rating/last-move";
 import { getMobilePlayLabels, getMobileTabLabels } from "../../tab-labels";
@@ -31,6 +34,17 @@ export default async function MobilePtRatingPage({ params, searchParams }: Props
   const tr = await getTranslations("rating");
   const discipline = d === "doubles" ? "doubles" : "singles";
   const data = await loadMyRatingTab(discipline, { historyLimit: 200, matchesLimit: 100 });
+  const [pointInfo, pointCopy, matches] = data
+    ? await Promise.all([
+        loadPtChartPointInfo(data.playerId, data.history),
+        getChartPointCopy(),
+        withHistoryRatings(
+          ptHistoryMatches(data.recentMatches, data.ltMatches),
+          { ourId: data.playerId },
+          "pt",
+        ),
+      ])
+    : [undefined, undefined, []];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -58,7 +72,7 @@ export default async function MobilePtRatingPage({ params, searchParams }: Props
                   fromMatch: h.reason === "match",
                 })),
               )}
-              matches={ptHistoryMatches(data.recentMatches, data.ltMatches)}
+              matches={matches}
               chart={
                 <EloChart
                   history={data.history}
@@ -74,6 +88,8 @@ export default async function MobilePtRatingPage({ params, searchParams }: Props
                     reason_import: tr("history.reasons.external_import"),
                     source_lt: tr("history.source_lt"),
                   }}
+                  pointInfo={pointInfo}
+                  pointCopy={pointCopy}
                 />
               }
             />

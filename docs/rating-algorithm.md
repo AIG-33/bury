@@ -51,18 +51,18 @@ Default JSON shape:
 
 ### Default question set (10 questions; admin can edit any time)
 
-| # | code | type | options & weights |
-|---|---|---|---|
-| 1 | `years_played` | number | weight = `experience_per_year * value` |
-| 2 | `frequency_per_week` | single_choice | rare(0): 0; 1–2(1): +30; 3+(2): +80 |
-| 3 | `had_coach` | single_choice | no: 0; yes_amateur: +30; yes_pro: +120 |
-| 4 | `tournaments_played` | number | weight = `tournaments_bonus_per_5 * floor(value/5)` |
-| 5 | `best_result` | single_choice | none: 0; club_top8: +50; club_winner: +120; regional: +200; national: +350 |
-| 6 | `serve_self_eval` | scale (1–10) | weight = `(value - 5) * 15` |
-| 7 | `forehand_self_eval` | scale (1–10) | weight = `(value - 5) * 12` |
-| 8 | `backhand_self_eval` | scale (1–10) | weight = `(value - 5) * 12` |
-| 9 | `movement_self_eval` | scale (1–10) | weight = `(value - 5) * 10` |
-| 10 | `current_self_estimate` | single_choice | beginner: -100; intermediate: 0; advanced: +200; expert: +400 |
+| #   | code                    | type          | options & weights                                                          |
+| --- | ----------------------- | ------------- | -------------------------------------------------------------------------- |
+| 1   | `years_played`          | number        | weight = `experience_per_year * value`                                     |
+| 2   | `frequency_per_week`    | single_choice | rare(0): 0; 1–2(1): +30; 3+(2): +80                                        |
+| 3   | `had_coach`             | single_choice | no: 0; yes_amateur: +30; yes_pro: +120                                     |
+| 4   | `tournaments_played`    | number        | weight = `tournaments_bonus_per_5 * floor(value/5)`                        |
+| 5   | `best_result`           | single_choice | none: 0; club_top8: +50; club_winner: +120; regional: +200; national: +350 |
+| 6   | `serve_self_eval`       | scale (1–10)  | weight = `(value - 5) * 15`                                                |
+| 7   | `forehand_self_eval`    | scale (1–10)  | weight = `(value - 5) * 12`                                                |
+| 8   | `backhand_self_eval`    | scale (1–10)  | weight = `(value - 5) * 12`                                                |
+| 9   | `movement_self_eval`    | scale (1–10)  | weight = `(value - 5) * 10`                                                |
+| 10  | `current_self_estimate` | single_choice | beginner: -100; intermediate: 0; advanced: +200; expert: +400              |
 
 ### Algorithm
 
@@ -77,6 +77,7 @@ return round(elo)
 ### Honesty correction
 
 Players naturally over-estimate. Defense:
+
 - First `provisional_until_n_matches` rated matches use `K = 60` (very high).
 - After: `K = 32` for next `intermediate_until_n_matches − provisional_until_n_matches` matches.
 - Then `K = 20`.
@@ -93,6 +94,7 @@ delta(a)       = K * multiplier * (S - expected(a, b))
 ```
 
 Where:
+
 - `K` from §2 (depends on `rated_matches_count`)
 - `multiplier` from `multipliers` block (friendly/tournament/final)
 - `S = 1` if A won, `0` if A lost (no draws in tennis)
@@ -222,10 +224,10 @@ Engine: Postgres `recalc_ratings_full(p_trigger, p_force, p_dry_run)` (migration
 
 **Which matches count.**
 
-| Source | Rated | Skipped |
-|---|---|---|
-| PlayTennis | `completed`, `retired_*`, `dsq_*` with a winner and both sides (doubles: all 4 distinct) | walkovers, auto-byes, pending/cancelled |
-| Liga Tennisa | winner known, ≥1 real set, every player known | no result, W/O, no score, One Point Slam "1-0" formats, missing player, player on both sides |
+| Source       | Rated                                                                                    | Skipped                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| PlayTennis   | `completed`, `retired_*`, `dsq_*` with a winner and both sides (doubles: all 4 distinct) | walkovers, auto-byes, pending/cancelled                                                      |
+| Liga Tennisa | winner known, ≥1 real set, every player known                                            | no result, W/O, no score, One Point Slam "1-0" formats, missing player, player on both sides |
 
 Doubles feed the doubles ladder (team = average), singles the singles ladder. LT `final` round uses the `tournament_final` multiplier, everything else `tournament`.
 
@@ -234,6 +236,7 @@ Doubles feed the doubles ladder (team = average), singles the singles ladder. LT
 **Order.** `ts` (ours: `played_at`; LT: `played_at`, else tournament start 12:00 Minsk), then tie key (round/stage + bracket slot/position), then id — byte order. Deterministic and idempotent.
 
 **Seeds.**
+
 - Profile: `current_elo − Σ recorded match deltas` and `rated_matches_count − #match rows` — quiz / LT-import seeds, manual adjustments and pre-history match counts survive. A never-touched ladder (1000, no history) of a linked player starts at the LT level seed instead.
 - Shadow: level of the player's first levelled LT event — Rookies 1000, Satellite 1150, Futures 1350, Challenger 1600, Masters 1700, Supreme 1850; 1250 when only seen in unlevelled events (team cups). Calibrated on LT ratings of linked players; on production data it predicts LT results better than a flat 1000 (accuracy 60.1% vs 54.1%, log-loss 0.656 vs 0.711).
 - History rows of deleted PlayTennis matches keep their delta at their original time.
@@ -241,3 +244,18 @@ Doubles feed the doubles ladder (team = average), singles the singles ladder. LT
 **When it runs.** After every LT cron sync (`stats.ratings` in `external_sync_runs`), on LT link/unlink, and from `/admin/rating` («Полный пересчёт», dry-run preview first). It skips itself when the input fingerprint (config + seeds + ordered events) equals the last applied run. The incremental per-match recalc stays for instant feedback on confirm; the next replay re-places back-dated matches exactly. Every call is journaled in `rating_recalc_runs`. ~0.8 s on ~4.7k rated events.
 
 **Output.** `rating_history` rows with `source = 'liga_tennisa'` + `external_match_id` for LT matches (minimal diff, unchanged rows keep their ids), updated `profiles` Elo/count/status, rebuilt shadow table. No notifications (our matches don't send rating notifications either).
+
+## 9. Rating at match time
+
+Every place that shows a result also shows each player's rating **before** the match (muted «1513») next to the change («(+12)»), so old results read with the ratings of their day.
+
+| Ladder       | Source                                                                                                                                                                                                                                                                                                              | Coverage                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PlayTennis   | `rating_history.old_elo` / `new_elo` per player × rated match (`match_id` for ours, `external_match_id` for LT matches of linked players). Written by the per-match recalc on confirm and rewritten by every `recalc_ratings_full()` replay, so it is always the replayed value. Singles / doubles by `discipline`. | All rated history: ours since 2026-05, LT matches of linked players since 2024-04.                                                                                            |
+| Liga Tennisa | `external_player_elo_history` rows with `source = 'match'`: before = `elo_after − delta`, exposed per (LT match, LT player id) by the view `external_match_lt_elo` (migration `20261207110000`).                                                                                                                    | Attributed changes only (one new result between two observations), from 2026-12-04. Earlier LT matches have no league rating at match time — the league publishes no history. |
+
+Not shown: shadow ratings of unlinked LT players (`external_player_ratings`) — they stay a hidden calculation input. Walkovers carry no rating (not rated).
+
+Code: `lib/matches/elo-delta.ts` (`EloChange = { delta, before }`, lookups), feed rows (`FeedPlayer.eloBefore` / `ltEloBefore`), `lib/rating/at-match.ts` (own match lists), badge `components/match/elo-delta-badge.tsx`.
+
+**Chart tooltips.** A tapped point of the PT chart names its match (`lib/rating/chart-points.ts`): result, opponents with their rating at match time, score viewer first, event («Лига тенниса» + tournament, or friendly). Rows without a match say why (start rating / adjustment, deleted match). On the league chart an attributed point names its match; a plain snapshot lists the player's played matches between the previous observation and this one (up to 4), and the first observation is marked as the start of the archive.

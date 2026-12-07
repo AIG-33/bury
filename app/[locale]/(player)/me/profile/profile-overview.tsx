@@ -1,7 +1,7 @@
 import { Link } from "@/i18n/routing";
 import { ArrowRight, Award, Flame, Medal, ShieldCheck, Trophy } from "lucide-react";
 import { EmptyState } from "@/components/help/empty-state";
-import { PlayerEloDeltas } from "@/components/match/elo-delta-badge";
+import { PlayerEloDeltas, RatingAtMatch } from "@/components/match/elo-delta-badge";
 import type { MyMatchRowLabels } from "@/components/rating/my-match-row";
 import type { EloPoint } from "@/lib/rating/history";
 import type { MyMatch } from "@/lib/rating/my-matches";
@@ -190,7 +190,16 @@ function MatchRow({
 }) {
   const isLt = m.source === "lt";
   const score = m.sets.map((s) => `${s.p1}–${s.p2}`).join(" ");
-  const opponent = m.opponents.map((p) => p.name).join(" / ") || "—";
+  const opponent =
+    m.opponents.length === 0
+      ? "—"
+      : m.opponents.map((p, i) => (
+          <span key={`${p.name}-${i}`}>
+            {i > 0 ? " / " : null}
+            {p.name}
+            <RatingAtMatch elo={p.elo} title={rowLabels.atMatch} />
+          </span>
+        ));
   const href = m.opponents[0]?.href ?? null;
 
   return (
@@ -242,7 +251,14 @@ function MatchRow({
         </span>
       )}
 
-      <PlayerEloDeltas league={m.ltDelta} ours={m.ptDelta} isLt={isLt} labels={rowLabels.deltas} />
+      <PlayerEloDeltas
+        league={m.ltDelta}
+        leagueBefore={m.ltBefore}
+        ours={m.ptDelta}
+        oursBefore={m.ptBefore}
+        isLt={isLt}
+        labels={rowLabels.deltas}
+      />
     </li>
   );
 }

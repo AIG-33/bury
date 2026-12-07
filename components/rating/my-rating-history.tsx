@@ -4,6 +4,7 @@ import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { MEmptyState, MSegment } from "@/components/mobile/m-ui";
+import { RatingAtMatch } from "@/components/match/elo-delta-badge";
 import type { HistoryMatch, HistoryPerson } from "@/lib/rating/history-matches";
 import type { EloMove } from "@/lib/rating/last-move";
 
@@ -52,11 +53,14 @@ function MatchRow({
   t,
   dateFmt,
   showSource,
+  atMatch,
 }: {
   m: HistoryMatch;
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
   dateFmt: Intl.DateTimeFormat;
   showSource: boolean;
+  /** Hint of the numbers: rating at match time. */
+  atMatch: string;
 }) {
   return (
     <li className="list-none rounded-[15px] border border-[rgba(20,60,30,0.07)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
@@ -98,6 +102,14 @@ function MatchRow({
                 {m.won ? t("ratingHistory.won") : t("ratingHistory.lost")}
               </span>
             ) : null}
+            {m.before != null ? (
+              <span
+                title={atMatch}
+                className="font-mono text-[11.5px] font-semibold tabular-nums text-ink-400"
+              >
+                {m.before}
+              </span>
+            ) : null}
             {m.delta != null ? (
               <DeltaPill
                 delta={m.delta}
@@ -127,6 +139,7 @@ function MatchRow({
                   ) : (
                     p.name
                   )}
+                  <RatingAtMatch elo={p.elo} title={atMatch} className="font-medium" />
                 </span>
               );
             })}
@@ -165,6 +178,7 @@ export async function MyRatingHistory({
   matches: HistoryMatch[];
 }) {
   const t = await getTranslations("mobile");
+  const tp = await getTranslations("rating.point");
   const base = `/m/rating/${ladder}`;
   const dateFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -268,6 +282,7 @@ export async function MyRatingHistory({
                 t={t}
                 dateFmt={dateFmt}
                 showSource={ladder === "pt"}
+                atMatch={tp("at_match")}
               />
             ))}
           </ul>

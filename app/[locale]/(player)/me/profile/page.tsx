@@ -16,6 +16,7 @@ import { loadMyRatingTab } from "@/lib/rating/history";
 import { ltEloTiles, mergeMyMatches, myMatchFromPt } from "@/lib/rating/my-matches";
 import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
+import { withMyMatchRatings } from "@/lib/rating/at-match-query";
 import { WEEKDAYS, TIME_SLOTS } from "@/lib/profile/schema";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -51,14 +52,17 @@ export default async function ProfilePage({ params }: Props) {
     getMyMatchRowLabels(),
   ]);
   const ltTiles = ltMatches ? ltEloTiles(ltMatches.card) : null;
-  const recentMatches = mergeMyMatches(
-    [...(ratingTab?.recentMatches ?? []), ...(ratingTabDoubles?.recentMatches ?? [])].flatMap(
-      (m) => {
-        const row = myMatchFromPt(m, "web");
-        return row ? [row] : [];
-      },
+  const recentMatches = await withMyMatchRatings(
+    mergeMyMatches(
+      [...(ratingTab?.recentMatches ?? []), ...(ratingTabDoubles?.recentMatches ?? [])].flatMap(
+        (m) => {
+          const row = myMatchFromPt(m, "web");
+          return row ? [row] : [];
+        },
+      ),
+      ltMatches?.matches ?? [],
     ),
-    ltMatches?.matches ?? [],
+    { ourId: profile.id, ltId: ltMatches?.card.player.external_id },
   );
   const tTg = await getTranslations("telegramLink");
 

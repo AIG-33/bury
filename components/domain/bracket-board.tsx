@@ -290,6 +290,7 @@ function MatchCard({
         <SideRow
           side={match.sides[0]}
           decided={match.decided}
+          showElo={!match.pending}
           labels={labels}
           size={size}
           retired={loserRetired && !match.sides[0].winner}
@@ -298,6 +299,7 @@ function MatchCard({
         <SideRow
           side={match.sides[1]}
           decided={match.decided}
+          showElo={!match.pending}
           labels={labels}
           size={size}
           retired={loserRetired && !match.sides[1].winner}
@@ -323,12 +325,14 @@ function MatchCard({
 function SideRow({
   side,
   decided,
+  showElo,
   labels,
   size,
   retired,
 }: {
   side: BoardSide;
   decided: boolean;
+  showElo: boolean;
   labels: BracketBoardLabels;
   size: Size;
   retired: boolean;
@@ -352,7 +356,7 @@ function SideRow({
         {side.entrants.length === 0 ? (
           <span className="truncate">{side.placeholder === "bye" ? labels.bye : labels.tbd}</span>
         ) : (
-          side.entrants.map((e, i) => <EntrantName key={i} entrant={e} />)
+          side.entrants.map((e, i) => <EntrantName key={i} entrant={e} showElo={showElo} />)
         )}
       </span>
       {retired && (
@@ -364,7 +368,7 @@ function SideRow({
   );
 }
 
-function EntrantName({ entrant }: { entrant: BoardEntrant }) {
+function EntrantName({ entrant, showElo = false }: { entrant: BoardEntrant; showElo?: boolean }) {
   const cls = "truncate underline-offset-2 hover:underline";
   return (
     <span className="flex min-w-0 items-center gap-1">
@@ -397,6 +401,14 @@ function EntrantName({ entrant }: { entrant: BoardEntrant }) {
           <UserRound className="h-[10px] w-[10px]" strokeWidth={2.4} aria-hidden />
         </Link>
       )}
+      {showElo && entrant.elo != null ? (
+        <span
+          title={entrant.eloTitle}
+          className="shrink-0 font-mono text-[10px] font-semibold not-italic tabular-nums text-ink-400"
+        >
+          {entrant.elo}
+        </span>
+      ) : null}
     </span>
   );
 }

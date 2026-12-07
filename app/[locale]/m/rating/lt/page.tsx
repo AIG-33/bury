@@ -6,6 +6,7 @@ import { LtEloChartBlock } from "@/components/domain/lt-player-card";
 import { MyRatingHistory } from "@/components/rating/my-rating-history";
 import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
 import { ltHistoryMatches } from "@/lib/rating/history-matches";
+import { withHistoryRatings } from "@/lib/rating/at-match-query";
 import { lastEloMove, ltMoveRow } from "@/lib/rating/last-move";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMobilePlayLabels, getMobileTabLabels } from "../../tab-labels";
@@ -58,6 +59,11 @@ export default async function MobileLtRatingPage({ params, searchParams }: Props
     );
   } else {
     const series = card.series[discipline];
+    const matches = await withHistoryRatings(
+      ltHistoryMatches(card.matches, discipline),
+      { ltId: card.player.external_id, ourId: user.id },
+      "lt",
+    );
     body = (
       <>
         <p className="mb-3 text-[12.5px] text-ink-500">{t("ratingHistory.lt_subtitle")}</p>
@@ -69,7 +75,7 @@ export default async function MobileLtRatingPage({ params, searchParams }: Props
           move={lastEloMove(
             series.map((p) => ltMoveRow({ delta: p.delta, observed_at: p.at, source: p.source })),
           )}
-          matches={ltHistoryMatches(card.matches, discipline)}
+          matches={matches}
           chart={<LtEloChartBlock card={card} locale={locale} />}
         />
       </>

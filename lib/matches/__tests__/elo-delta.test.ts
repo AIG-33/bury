@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  eloAfter,
   eloDeltaMap,
   eloDeltaMatchIds,
   formatEloDelta,
+  lookupEloBefore,
+  lookupEloChange,
   lookupEloDelta,
   ratedExternalMatchIds,
   ratedOutcomeMatchIds,
@@ -19,7 +22,9 @@ const p = (ourId: string | null, name = "X", ltId: string | null = null): FeedPl
   externalUrl: null,
   ltId,
   eloDelta: null,
+  eloBefore: null,
   ltEloDelta: null,
+  ltEloBefore: null,
 });
 
 const match = (over: Partial<FeedMatch>): FeedMatch => ({
@@ -174,5 +179,58 @@ describe("league Elo deltas on LT cards", () => {
     expect(wo.sides[0][0].ltEloDelta).toBeNull();
     const [ours] = withLtEloDeltas([{ ...lt, source: "playtennis" }], map);
     expect(ours.sides[0][0].ltEloDelta).toBeNull();
+  });
+});
+
+describe("rating at match time", () => {
+  it("keeps the pre-match rating, also for a zero change", () => {
+    const map = eloDeltaMap([
+      { match_id: "m1", player_id: "a", delta: 12, old_elo: 1513 },
+      { match_id: "m1", player_id: "b", delta: 0, old_elo: 1490 },
+      { match_id: "m2", player_id: "a", delta: 0, old_elo: null },
+    ]);
+    expect(lookupEloChange(map, "m1", "a")).toEqual({ delta: 12, before: 1513 });
+    expect(lookupEloDelta(map, "m1", "b")).toBeNull();
+    expect(lookupEloBefore(map, "m1", "b")).toBe(1490);
+    expect(lookupEloBefore(map, "m2", "a")).toBeNull();
+    expect(map.size).toBe(2);
+  });
+
+  it("derives the league's pre-match Elo as after − delta", () => {
+    const map = ltEloDeltaMap([
+      { external_match_id: "e1", player_lt_id: "10", delta: 7, elo_after: 1607 },
+      { external_match_id: "e1", player_lt_id: "20", delta: -5, elo_after: null },
+    ]);
+    expect(lookupEloChange(map, "e1", "10")).toEqual({ delta: 7, before: 1600 });
+    expect(lookupEloChange(map, "e1", "20")).toEqual({ delta: -5, before: null });
+  });
+
+  it("copies both ratings onto feed players", () => {
+    const lt = match({
+      id: "e1",
+      source: "liga_tennisa",
+      sides: [[p("our-1", "Linked", "10")], [p(null, "Unlinked", "20")]],
+    });
+    const ours = eloDeltaMap([
+      { match_id: null, external_match_id: "e1", player_id: "our-1", delta: 9, old_elo: 1420 },
+    ]);
+    const league = ltEloDeltaMap([
+      { external_match_id: "e1", player_lt_id: "10", delta: 7, elo_after: 1607 },
+      { external_match_id: "e1", player_lt_id: "20", delta: -7, elo_after: 1593 },
+    ]);
+    const [out] = withLtEloDeltas(withEloDeltas([lt], ours), league);
+    expect(out.sides[0][0]).toMatchObject({
+      eloDelta: 9,
+      eloBefore: 1420,
+      ltEloDelta: 7,
+      ltEloBefore: 1600,
+    });
+    expect(out.sides[1][0]).toMatchObject({ eloBefore: null, ltEloBefore: 1600 });
+  });
+
+  it("eloAfter adds the change to the pre-match rating", () => {
+    expect(eloAfter(1513, 12)).toBe(1525);
+    expect(eloAfter(1513, null)).toBe(1513);
+    expect(eloAfter(null, 12)).toBeNull();
   });
 });

@@ -12,6 +12,8 @@ import {
   Legend,
 } from "recharts";
 import type { ExternalEloPoint as StoredEloPoint } from "@/lib/rating/external/history";
+import type { ChartPointInfoMap } from "@/lib/rating/chart-points";
+import { ChartPointMatches, type ChartPointCopy } from "@/components/rating/chart-point-matches";
 
 /** Linked-account refreshes (external_rating_history) or league snapshots of any LT player. */
 export type ExternalEloPoint = Omit<StoredEloPoint, "reason"> & {
@@ -36,6 +38,16 @@ type Props = {
     reason_lt_match?: string;
     reason_lt_snapshot?: string;
   };
+  /** Match(es) behind each point, keyed by point id (see lib/rating/chart-points.ts). */
+  pointInfo?: ChartPointInfoMap;
+  pointCopy?: ChartPointCopy;
+};
+
+type SeriesMeta = {
+  id: string;
+  delta: number;
+  reason: ExternalEloPoint["reason"];
+  calibrating: boolean;
 };
 
 type ChartRow = {
@@ -43,11 +55,13 @@ type ChartRow = {
    *  multi-series points aligned even when their counts differ. */
   ts: number;
   label: string;
+  /** Full date for the tooltip. */
+  date: string;
   singles?: number;
   doubles?: number;
   /** Per-series metadata used by the tooltip. */
-  metaSingles?: { delta: number; reason: ExternalEloPoint["reason"]; calibrating: boolean };
-  metaDoubles?: { delta: number; reason: ExternalEloPoint["reason"]; calibrating: boolean };
+  metaSingles?: SeriesMeta;
+  metaDoubles?: SeriesMeta;
 };
 
 /**
@@ -60,19 +74,10 @@ type ChartRow = {
  * Empty / one-point states are handled with an inline empty card so the
  * chart container never collapses to 0 px.
  */
-export function ExternalEloChart({
-  singles,
-  doubles,
-  locale,
-  copy,
-}: Props) {
+export function ExternalEloChart({ singles, doubles, locale, copy, pointInfo, pointCopy }: Props) {
   const [showDoubles, setShowDoubles] = useState(true);
 
-  const data = useMemo(() => buildSeries(singles, doubles, locale), [
-    singles,
-    doubles,
-    locale,
-  ]);
+  const data = useMemo(() => buildSeries(singles, doubles, locale), [singles, doubles, locale]);
 
   if (singles.length === 0 && doubles.length === 0) {
     return (
@@ -89,10 +94,9 @@ export function ExternalEloChart({
     );
   }
 
-  const allElos = data.flatMap((d) => [
-    d.singles ?? Number.POSITIVE_INFINITY,
-    d.doubles ?? Number.POSITIVE_INFINITY,
-  ]).filter((n) => Number.isFinite(n));
+  const allElos = data
+    .flatMap((d) => [d.singles ?? Number.POSITIVE_INFINITY, d.doubles ?? Number.POSITIVE_INFINITY])
+    .filter((n) => Number.isFinite(n));
   const minE = allElos.length > 0 ? Math.min(...allElos) : 0;
   const maxE = allElos.length > 0 ? Math.max(...allElos) : 0;
   const pad = Math.max(20, Math.round((maxE - minE) * 0.15));
@@ -136,17 +140,21 @@ export function ExternalEloChart({
             }}
           />
           <Tooltip
+            wrapperStyle={{ zIndex: 30 }}
+            allowEscapeViewBox={{ x: false, y: true }}
             content={({ active, payload }) => {
               if (!active || !payload || payload.length === 0) return null;
               const row = payload[0].payload as ChartRow;
               return (
-                <div className="rounded-lg border border-ink-100 bg-white px-3 py-2 text-xs shadow-card">
-                  <div className="font-semibold text-ink-900">{row.label}</div>
+                <div className="max-w-[250px] rounded-lg border border-ink-100 bg-white px-3 py-2 text-xs shadow-card">
+                  <div className="font-semibold text-ink-900">{row.date}</div>
                   {row.singles != null && (
                     <SeriesLine
                       label={copy.singles_label}
                       elo={row.singles}
                       meta={row.metaSingles}
+                      pointInfo={pointInfo}
+                      pointCopy={pointCopy}
                       colorClass="text-grass-700"
                       copy={copy}
                       reasonLabel={reasonLabel}
@@ -157,6 +165,8 @@ export function ExternalEloChart({
                       label={copy.doubles_label}
                       elo={row.doubles}
                       meta={row.metaDoubles}
+                      pointInfo={pointInfo}
+                      pointCopy={pointCopy}
                       colorClass="text-hard-cobalt"
                       copy={copy}
                       reasonLabel={reasonLabel}
@@ -216,6 +226,12 @@ function buildSeries(
   locale: "ru" | "en",
 ): ChartRow[] {
   const fmt = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short" });
+  const full = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Europe/Minsk",
+  });
   const map = new Map<number, ChartRow>();
 
   const upsert = (point: ExternalEloPoint) => {
@@ -224,10 +240,12 @@ function buildSeries(
     const row: ChartRow = existing ?? {
       ts,
       label: fmt.format(new Date(ts)),
+      date: full.format(new Date(ts)),
     };
     if (point.discipline === "singles") {
       row.singles = point.new_elo;
       row.metaSingles = {
+        id: point.id,
         delta: point.delta,
         reason: point.reason,
         calibrating: point.is_calibrating,
@@ -235,6 +253,7 @@ function buildSeries(
     } else {
       row.doubles = point.new_elo;
       row.metaDoubles = {
+        id: point.id,
         delta: point.delta,
         reason: point.reason,
         calibrating: point.is_calibrating,
@@ -253,6 +272,8 @@ function SeriesLine({
   label,
   elo,
   meta,
+  pointInfo,
+  pointCopy,
   colorClass,
   copy,
   reasonLabel,
@@ -260,6 +281,8 @@ function SeriesLine({
   label: string;
   elo: number;
   meta: ChartRow["metaSingles"];
+  pointInfo?: ChartPointInfoMap;
+  pointCopy?: ChartPointCopy;
   colorClass: string;
   copy: Props["copy"];
   reasonLabel: (r: ExternalEloPoint["reason"]) => string;
@@ -267,24 +290,23 @@ function SeriesLine({
   const positive = (meta?.delta ?? 0) >= 0;
   return (
     <div className="mt-1.5">
-      <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-ink-500">
+      <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-500">
         {label}
         {meta?.calibrating && (
           <span className="ml-1 text-ball-700">· {copy.calibrating_label}</span>
         )}
       </div>
-      <div className={["mt-0.5 font-mono text-base font-bold", colorClass].join(" ")}>
-        {elo}
-      </div>
+      <div className={["mt-0.5 font-mono text-base font-bold", colorClass].join(" ")}>{elo}</div>
       {meta && meta.delta !== 0 && (
         <div className={positive ? "text-grass-700" : "text-clay-700"}>
           {positive ? "+" : ""}
           {meta.delta} {copy.delta}
         </div>
       )}
-      {meta && (
-        <div className="mt-0.5 text-ink-500">{reasonLabel(meta.reason)}</div>
-      )}
+      {meta && <div className="mt-0.5 text-ink-500">{reasonLabel(meta.reason)}</div>}
+      {meta && pointCopy ? (
+        <ChartPointMatches info={pointInfo?.[meta.id]} copy={pointCopy} />
+      ) : null}
     </div>
   );
 }

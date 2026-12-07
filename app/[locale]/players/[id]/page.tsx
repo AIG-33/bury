@@ -23,12 +23,14 @@ import { getCountryName } from "@/lib/geo/countries";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { LtCardMatchRow, LtEloChartBlock } from "@/components/domain/lt-player-card";
 import { loadLtCardForProfile } from "@/lib/external-tournaments/player-card";
-import { ratedExternalMatchIds, lookupEloDelta } from "@/lib/matches/elo-delta";
+import { ratedExternalMatchIds, lookupEloBefore, lookupEloDelta } from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { loadPublicEloHistory } from "@/lib/rating/public-elo-history";
 import { LIGA_TENNISA_CLUB_SLUG } from "@/lib/clubs/liga-tennisa";
 import { ltClubFeedHref, newestFirst } from "@/lib/rating/my-matches";
 import { EloChart } from "@/app/[locale]/(player)/me/rating/elo-chart";
+import { getChartPointCopy } from "@/components/rating/chart-point-copy";
+import { loadPtChartPointInfo } from "@/lib/rating/chart-points-query";
 
 type Props = { params: Promise<{ locale: string; id: string }> };
 
@@ -118,6 +120,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
   const eloDeltaLabels = {
     aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
     hint: tFeed("card.elo_delta_hint"),
+    atMatch: (before: number, after: number) => tFeed("card.elo_at_match", { before, after }),
   };
   const [profile, playerClubs, supabase, ltCard] = await Promise.all([
     loadPublicPlayerProfile(id),
@@ -147,6 +150,10 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
         ),
       ])
     : [[], null];
+  const [ptPointInfo, pointCopy] =
+    ptHistory.length > 0
+      ? await Promise.all([loadPtChartPointInfo(id, ptHistory), getChartPointCopy()])
+      : [undefined, undefined];
 
   // Liga Tennisa reads as one more club: its matches join ours in one list.
   const recentEntries = newestFirst(
@@ -378,6 +385,8 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                   reason_import: tRating("history.reasons.external_import"),
                   source_lt: tRating("history.source_lt"),
                 }}
+                pointInfo={ptPointInfo}
+                pointCopy={pointCopy}
               />
             </div>
             <div>
@@ -574,6 +583,7 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                     dateFmt={fmtDate}
                     mobile={false}
                     ptDelta={ltPtDeltas ? lookupEloDelta(ltPtDeltas, e.m.id, id) : null}
+                    ptBefore={ltPtDeltas ? lookupEloBefore(ltPtDeltas, e.m.id, id) : null}
                     clubLabel={tLt("club_label")}
                   />
                 );
@@ -605,7 +615,11 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                         ) : (
                           <span className="font-semibold">{m.opponent.name ?? "—"}</span>
                         )}{" "}
-                        <EloDeltaBadge delta={m.opponent.elo_delta} {...eloDeltaLabels} />
+                        <EloDeltaBadge
+                          delta={m.opponent.elo_delta}
+                          before={m.opponent.elo_before}
+                          {...eloDeltaLabels}
+                        />
                       </p>
                       {(m.venue_name || m.venue_city) && (
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-500">
@@ -638,7 +652,11 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
                           : m.won === false
                             ? t("detail.recent.result_loss")
                             : t("detail.recent.result_unknown")}{" "}
-                        <EloDeltaBadge delta={m.elo_delta} {...eloDeltaLabels} />
+                        <EloDeltaBadge
+                          delta={m.elo_delta}
+                          before={m.elo_before}
+                          {...eloDeltaLabels}
+                        />
                       </p>
                     </div>
                   </div>

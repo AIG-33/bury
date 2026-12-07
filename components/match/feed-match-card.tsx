@@ -125,10 +125,12 @@ function deltaLabels(t: MatchFeedT, isLt: boolean): PlayerEloDeltaLabels {
       aria: (delta) =>
         isLt ? t("card.pt_elo_delta_aria", { delta }) : t("card.elo_delta_aria", { delta }),
       hint: t("card.elo_delta_hint"),
+      atMatch: (before, after) => t("card.elo_at_match", { before, after }),
     },
     lt: {
       aria: (delta) => t("card.lt_elo_delta_aria", { delta }),
       hint: t("card.lt_elo_delta_hint"),
+      atMatch: (before, after) => t("card.lt_elo_at_match", { before, after }),
     },
     ptShort: t("card.pt_short"),
   };
@@ -191,7 +193,9 @@ function SideRow({
             />
             <PlayerEloDeltas
               league={p.ltEloDelta}
+              leagueBefore={p.ltEloBefore}
               ours={p.eloDelta}
+              oursBefore={p.eloBefore}
               isLt={isLt}
               labels={deltaLabels(t, isLt)}
             />

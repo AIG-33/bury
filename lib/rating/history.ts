@@ -25,6 +25,7 @@ export type EloPoint = {
   multiplier: number;
   reason: "match" | "manual_adjustment" | "onboarding" | "seasonal_decay" | "external_import";
   match_id: string | null;
+  external_match_id: string | null;
   source: "playtennis" | "liga_tennisa";
 };
 
@@ -60,6 +61,8 @@ export type RatingMatchRow = {
     avatar_url: string | null;
     current_elo: number;
   };
+  /** The opponent's Elo on this ladder right before the match. */
+  opponent_elo_before?: number | null;
   tournament_id: string | null;
   tournament_name: string | null;
   /** null when no rating_history row was attached (e.g. cancelled match). */
@@ -92,6 +95,7 @@ export type RatingLtMatchRow = {
 };
 
 export type RatingTabPayload = {
+  playerId: string;
   discipline: RatingDiscipline;
   hero: EloHero;
   history: EloPoint[];
@@ -130,7 +134,7 @@ export async function loadMyRatingTab(
     supabase
       .from("rating_history")
       .select(
-        "id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id, source",
+        "id, created_at, old_elo, new_elo, delta, k_factor, multiplier, reason, match_id, external_match_id, source",
       )
       .eq("player_id", user.id)
       .eq("discipline", discipline)
@@ -263,22 +267,24 @@ export async function loadMyRatingTab(
     for (const t of data ?? []) tournamentNameById.set(t.id, t.name);
   }
 
-  // Pull rating_history rows for this player keyed by match_id so we can
-  // attach the actual Elo delta to each match card.
+  // rating_history rows of every participant keyed by match × player: the
+  // viewer's delta + the opponent's rating at match time.
   const matchIds = matchRows.map((m) => m.id);
-  const eloByMatch = new Map<string, { delta: number; new_elo: number }>();
+  const eloByMatch = new Map<string, { delta: number; new_elo: number; old_elo: number }>();
+  const eloKey = (matchId: string, playerId: string) => `${matchId}:${playerId}`;
   if (matchIds.length > 0) {
     const { data } = (await supabase
       .from("rating_history")
-      .select("match_id, delta, new_elo, created_at")
-      .eq("player_id", user.id)
+      .select("match_id, player_id, delta, old_elo, new_elo, created_at")
       .eq("reason", "match")
       .eq("discipline", discipline)
       .in("match_id", matchIds)
       .order("created_at", { ascending: false })) as {
       data: Array<{
         match_id: string | null;
+        player_id: string;
         delta: number;
+        old_elo: number;
         new_elo: number;
         created_at: string;
       }> | null;
@@ -286,8 +292,10 @@ export async function loadMyRatingTab(
     // If there are duplicates (shouldn't be, but defensively), keep the
     // most recent one — the query returns newest first so first wins.
     for (const r of data ?? []) {
-      if (!r.match_id || eloByMatch.has(r.match_id)) continue;
-      eloByMatch.set(r.match_id, { delta: r.delta, new_elo: r.new_elo });
+      if (!r.match_id) continue;
+      const k = eloKey(r.match_id, r.player_id);
+      if (eloByMatch.has(k)) continue;
+      eloByMatch.set(k, { delta: r.delta, new_elo: r.new_elo, old_elo: r.old_elo });
     }
   }
 
@@ -302,7 +310,7 @@ export async function loadMyRatingTab(
     const opponentPartnerId = isP1 ? m.p2_partner_id : m.p1_partner_id;
     const iAmWinner =
       m.winner_side == null ? null : (m.winner_side === "p1") === isP1 ? true : false;
-    const elo = eloByMatch.get(m.id);
+    const elo = eloByMatch.get(eloKey(m.id, user.id));
     return [
       {
         id: m.id,
@@ -317,6 +325,7 @@ export async function loadMyRatingTab(
         outcome: m.outcome,
         sets: m.sets,
         opponent,
+        opponent_elo_before: eloByMatch.get(eloKey(m.id, otherId))?.old_elo ?? null,
         tournament_id: m.tournament_id,
         tournament_name: m.tournament_id ? (tournamentNameById.get(m.tournament_id) ?? null) : null,
         delta: elo?.delta ?? null,
@@ -328,6 +337,7 @@ export async function loadMyRatingTab(
   const ltMatches = await loadLtMatchRows(supabase, user.id, discipline, matchesLimit);
 
   return {
+    playerId: user.id,
     discipline,
     hero,
     history,

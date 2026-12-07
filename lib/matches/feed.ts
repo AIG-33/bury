@@ -303,8 +303,12 @@ export type FeedPlayer = {
   ltId: string | null;
   /** Our (PlayTennis) Elo change in this match, see lib/matches/elo-delta.ts. */
   eloDelta: number | null;
+  /** Our Elo at match time (before it). */
+  eloBefore: number | null;
   /** The league's own Elo change in this match (LT matches), see lib/external-tournaments/lt-elo.ts. */
   ltEloDelta: number | null;
+  /** The league's Elo at match time (before it), known only for attributed changes. */
+  ltEloBefore: number | null;
 };
 
 export type FeedMatch = {
@@ -346,7 +350,9 @@ function player(
     externalUrl,
     ltId,
     eloDelta: null,
+    eloBefore: null,
     ltEloDelta: null,
+    ltEloBefore: null,
   };
 }
 
@@ -480,7 +486,9 @@ const FeedPlayerSchema = z.object({
   externalUrl: z.string().nullable(),
   ltId: z.string().nullable(),
   eloDelta: z.number().int().nullable(),
+  eloBefore: z.number().int().nullable(),
   ltEloDelta: z.number().int().nullable(),
+  ltEloBefore: z.number().int().nullable(),
 });
 
 /** Wire shape of FeedMatch (client-side validation of /api/matches/feed). */

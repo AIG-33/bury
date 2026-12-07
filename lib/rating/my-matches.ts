@@ -32,6 +32,9 @@ export type MyMatch = {
   ptDelta: number | null;
   /** The league's own change (LT matches only). */
   ltDelta: number | null;
+  /** The viewer's ratings right before the match (see lib/rating/at-match.ts). */
+  ptBefore?: number | null;
+  ltBefore?: number | null;
 };
 
 export type MyMatchSurface = "web" | "mobile";
@@ -66,7 +69,11 @@ export function myMatchFromPt(m: RatingMatchRow, surface: MyMatchSurface): MyMat
     won: m.i_am_winner,
     isDoubles: m.is_doubles,
     opponents: [
-      { name: m.opponent.display_name ?? "—", href: `/players/${m.opponent.id}` },
+      {
+        name: m.opponent.display_name ?? "—",
+        href: `/players/${m.opponent.id}`,
+        elo: m.opponent_elo_before ?? null,
+      },
       ...(m.opponent_partner_name ? [{ name: m.opponent_partner_name, href: null }] : []),
     ],
     partner: m.my_partner_name,
@@ -82,6 +89,7 @@ export function myMatchFromPt(m: RatingMatchRow, surface: MyMatchSurface): MyMat
     note: null,
     ptDelta: m.delta,
     ltDelta: null,
+    ptBefore: m.new_elo != null && m.delta != null ? m.new_elo - m.delta : null,
   };
 }
 
@@ -111,6 +119,7 @@ export function myMatchFromLt(
     note: m.walkover ? "walkover" : m.retired ? "retired" : null,
     ptDelta,
     ltDelta: m.ltDelta,
+    ltBefore: m.ltBefore ?? null,
   };
 }
 

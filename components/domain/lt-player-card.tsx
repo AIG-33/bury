@@ -3,8 +3,10 @@ import { ExternalLink, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
-import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
+import { EloDeltaBadge, RatingAtMatch } from "@/components/match/elo-delta-badge";
 import { ExternalEloChart, type ExternalEloPoint } from "@/components/rating/external-elo-chart";
+import { getChartPointCopy } from "@/components/rating/chart-point-copy";
+import { loadLtChartPointInfo, ltChartPointId } from "@/lib/rating/chart-points-query";
 import type {
   LtCardMatch,
   LtCardPerson,
@@ -19,7 +21,7 @@ const LT_GRADIENT = "linear-gradient(150deg,#0B132B 0%,#1C2541 55%,#3A506B 100%)
 
 function toChartPoints(points: LtEloPoint[], discipline: LtDiscipline): ExternalEloPoint[] {
   return points.map((p, i) => ({
-    id: `${discipline}-${i}`,
+    id: ltChartPointId(discipline, i),
     created_at: p.at,
     old_elo: null,
     new_elo: p.elo,
@@ -34,7 +36,11 @@ function toChartPoints(points: LtEloPoint[], discipline: LtDiscipline): External
 
 /** League Elo chart (singles + doubles); before two points: «collecting since …». */
 export async function LtEloChartBlock({ card, locale }: { card: LtPlayerCard; locale: string }) {
-  const t = await getTranslations("ltPlayer");
+  const [t, pointInfo, pointCopy] = await Promise.all([
+    getTranslations("ltPlayer"),
+    loadLtChartPointInfo(card),
+    getChartPointCopy(),
+  ]);
   const day = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
@@ -63,6 +69,8 @@ export async function LtEloChartBlock({ card, locale }: { card: LtPlayerCard; lo
         reason_lt_match: t("reason_match"),
         reason_lt_snapshot: t("reason_snapshot"),
       }}
+      pointInfo={pointInfo}
+      pointCopy={pointCopy}
     />
   );
 }
@@ -101,17 +109,27 @@ export function LtEloNumbers({
   );
 }
 
-function PersonLink({ p }: { p: LtCardPerson }) {
-  if (!p.href) return <span>{p.name}</span>;
+function PersonLink({ p, atMatch }: { p: LtCardPerson; atMatch?: string }) {
+  const elo = <RatingAtMatch elo={p.elo} title={atMatch} className="font-medium" />;
+  if (!p.href)
+    return (
+      <span>
+        {p.name}
+        {elo}
+      </span>
+    );
   return (
-    <Link
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      href={p.href as any}
-      rel={p.href.startsWith("/players/lt/") ? "nofollow" : undefined}
-      className="underline-offset-2 hover:text-[#3B5BDB] hover:underline"
-    >
-      {p.name}
-    </Link>
+    <>
+      <Link
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        href={p.href as any}
+        rel={p.href.startsWith("/players/lt/") ? "nofollow" : undefined}
+        className="underline-offset-2 hover:text-[#3B5BDB] hover:underline"
+      >
+        {p.name}
+      </Link>
+      {elo}
+    </>
   );
 }
 
@@ -122,6 +140,7 @@ export function LtCardMatchRow({
   dateFmt,
   mobile,
   ptDelta,
+  ptBefore,
   clubLabel,
 }: {
   m: LtCardMatch;
@@ -130,6 +149,8 @@ export function LtCardMatchRow({
   mobile: boolean;
   /** Our own change for a linked player (secondary «PT +16» pill). */
   ptDelta?: number | null;
+  /** Their PlayTennis rating at match time. */
+  ptBefore?: number | null;
   /** «Лига тенниса» chip when the row sits among PlayTennis matches. */
   clubLabel?: string;
 }) {
@@ -168,7 +189,7 @@ export function LtCardMatchRow({
       </div>
       <div className="mt-1.5 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {won || lost ? (
               <span
                 className={`rounded-full px-1.5 py-px text-[10.5px] font-extrabold ${
@@ -180,13 +201,17 @@ export function LtCardMatchRow({
             ) : null}
             <EloDeltaBadge
               delta={m.ltDelta}
+              before={m.ltBefore}
               aria={(delta) => t("lt_delta_aria", { delta })}
               hint={t("lt_delta_hint")}
+              atMatch={(before, after) => t("lt_at_match", { before, after })}
             />
             <EloDeltaBadge
               delta={ptDelta}
+              before={ptBefore}
               aria={(delta) => t("pt_delta_aria", { delta })}
               hint={t("pt_delta_hint")}
+              atMatch={(before, after) => t("pt_at_match", { before, after })}
               variant="pill"
               label={t("pt_short")}
             />
@@ -202,7 +227,7 @@ export function LtCardMatchRow({
             {m.opponents.map((p, i) => (
               <span key={`${p.name}-${i}`} className="font-bold">
                 {i > 0 ? " / " : null}
-                <PersonLink p={p} />
+                <PersonLink p={p} atMatch={t("at_match")} />
               </span>
             ))}
           </p>

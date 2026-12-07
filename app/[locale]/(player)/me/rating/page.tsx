@@ -29,6 +29,8 @@ import { LevelBadge } from "@/components/rating/level-badge";
 import { RatingDisplay } from "@/components/rating/rating-display";
 import { ExternalEloChart } from "@/components/rating/external-elo-chart";
 import { EloChart } from "./elo-chart";
+import { getChartPointCopy } from "@/components/rating/chart-point-copy";
+import { loadPtChartPointInfo } from "@/lib/rating/chart-points-query";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -48,8 +50,12 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
   const data = await loadMyRatingTab(discipline);
   if (!data) redirect(`/${locale}/login`);
 
-  const externalRating = await loadMyExternalRating();
-  const externalTimeline = await loadMyExternalRatingTimeline();
+  const [externalRating, externalTimeline, pointInfo, pointCopy] = await Promise.all([
+    loadMyExternalRating(),
+    loadMyExternalRatingTimeline(),
+    loadPtChartPointInfo(data.playerId, data.history),
+    getChartPointCopy(),
+  ]);
 
   const { hero, history, recentMatches, ltMatches, needs_onboarding_quiz } = data;
   const matchList = [
@@ -281,6 +287,8 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
               reason_import: t("history.reasons.external_import"),
               source_lt: t("history.source_lt"),
             }}
+            pointInfo={pointInfo}
+            pointCopy={pointCopy}
           />
         </section>
 
@@ -358,6 +366,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
                     lost: t("matches.lost"),
                     no_change: t("matches.no_change"),
                     new_elo_label: t("matches.new_elo_label"),
+                    at_match: t("point.at_match"),
                     with_partner: t("matches.with_partner"),
                     lt_badge: t("matches.lt_badge"),
                   }}
@@ -373,6 +382,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
                     cancelled: t("matches.cancelled"),
                     no_change: t("matches.no_change"),
                     new_elo_label: t("matches.new_elo_label"),
+                    at_match: t("point.at_match"),
                     tournament_generic: t("matches.tournament_generic"),
                     with_partner: t("matches.with_partner"),
                   }}
@@ -433,6 +443,7 @@ function MatchListRow({
     cancelled: string;
     no_change: string;
     new_elo_label: string;
+    at_match: string;
     tournament_generic: string;
     /** "с {partner}" line for doubles rows. */
     with_partner: string;
@@ -489,9 +500,11 @@ function MatchListRow({
                 <span className="text-ink-600"> / {m.opponent_partner_name}</span>
               )}
             </p>
-            <span className="font-mono text-xs tabular-nums text-ink-500">
-              {m.opponent.current_elo}
-            </span>
+            {m.opponent_elo_before != null ? (
+              <span title={copy.at_match} className="font-mono text-xs tabular-nums text-ink-500">
+                {m.opponent_elo_before}
+              </span>
+            ) : null}
 
             {isCancelled ? (
               <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-medium text-ink-700">
@@ -553,6 +566,7 @@ function MatchListRow({
           newElo={m.new_elo}
           noChangeLabel={copy.no_change}
           newEloLabel={copy.new_elo_label}
+          atMatch={copy.at_match}
         />
       </div>
     </li>
@@ -571,6 +585,7 @@ function LtMatchListRow({
     lost: string;
     no_change: string;
     new_elo_label: string;
+    at_match: string;
     with_partner: string;
     lt_badge: string;
   };
@@ -674,6 +689,7 @@ function LtMatchListRow({
           newElo={m.new_elo}
           noChangeLabel={copy.no_change}
           newEloLabel={copy.new_elo_label}
+          atMatch={copy.at_match}
         />
       </div>
     </li>
@@ -685,11 +701,13 @@ function EloChange({
   newElo,
   noChangeLabel,
   newEloLabel,
+  atMatch,
 }: {
   delta: number | null;
   newElo: number | null;
   noChangeLabel: string;
   newEloLabel: string;
+  atMatch: string;
 }) {
   if (delta == null || newElo == null) {
     return (
@@ -724,8 +742,8 @@ function EloChange({
         )}
         {positive ? `+${delta}` : delta}
       </span>
-      <span className="font-mono text-[11px] tabular-nums text-ink-500">
-        {newEloLabel} {newElo}
+      <span title={atMatch} className="font-mono text-[11px] tabular-nums text-ink-500">
+        {newEloLabel} {newElo - delta} → {newElo}
       </span>
     </div>
   );

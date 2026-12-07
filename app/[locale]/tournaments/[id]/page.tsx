@@ -24,7 +24,12 @@ import { buildRoomTheme } from "@/lib/tournaments/branding";
 import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { RatingDisplay } from "@/components/rating/rating-display";
 import { MatchScorecard, type EloDeltaLabels } from "@/components/match/match-scorecard";
-import { lookupEloDelta, ratedOutcomeMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
+import {
+  lookupEloBefore,
+  lookupEloDelta,
+  ratedOutcomeMatchIds,
+  type EloDeltaMap,
+} from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
 import { playoffStageTitle, type PlayoffStageLabels } from "@/lib/tournaments/round-names";
@@ -94,6 +99,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   const eloDeltaLabels = {
     aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
     hint: tFeed("card.elo_delta_hint"),
+    atMatch: (before: number, after: number) => tFeed("card.elo_at_match", { before, after }),
   };
   const hasGroups = groups.length > 0;
 
@@ -1077,6 +1083,7 @@ function TournamentMatchesByRound({
                       isCoach: m.p1_is_coach,
                       isWinner: m.winner_id != null && m.winner_id === m.p1_id,
                       eloDelta: lookupEloDelta(eloDeltas, m.id, m.p1_id),
+                      eloBefore: lookupEloBefore(eloDeltas, m.id, m.p1_id),
                     }}
                     p2={{
                       id: m.p2_id,
@@ -1085,6 +1092,7 @@ function TournamentMatchesByRound({
                       isCoach: m.p2_is_coach,
                       isWinner: m.winner_id != null && m.winner_id === m.p2_id,
                       eloDelta: lookupEloDelta(eloDeltas, m.id, m.p2_id),
+                      eloBefore: lookupEloBefore(eloDeltas, m.id, m.p2_id),
                     }}
                   />
                 );

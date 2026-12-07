@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { lookupEloDelta } from "@/lib/matches/elo-delta";
+import { lookupEloBefore, lookupEloDelta } from "@/lib/matches/elo-delta";
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TIME_SLOTS, WEEKDAYS } from "@/lib/profile/schema";
@@ -34,11 +34,14 @@ export type PublicPlayerProfile = PublicPlayerCard & {
     score_for_player: string;
     /** Our Elo change of this player / the opponent in the match (null → not rated). */
     elo_delta: number | null;
+    /** Our Elo of this player / the opponent right before the match. */
+    elo_before: number | null;
     opponent: {
       id: string | null;
       name: string | null;
       avatar_url: string | null;
       elo_delta: number | null;
+      elo_before: number | null;
     };
     venue_name: string | null;
     venue_city: string | null;
@@ -109,8 +112,7 @@ export async function loadPublicPlayers(input: PublicFiltersInput): Promise<Publ
   const supabase = await createSupabaseServerClient();
 
   // The active discipline decides which Elo column filters/sorts the list.
-  const eloColumn =
-    filters.discipline === "doubles" ? "current_elo_doubles" : "current_elo";
+  const eloColumn = filters.discipline === "doubles" ? "current_elo_doubles" : "current_elo";
 
   let q = supabase
     .from("public_player_directory")
@@ -322,6 +324,7 @@ export async function loadPublicPlayerProfile(
         const opponent = {
           ...opponentBase,
           elo_delta: lookupEloDelta(eloDeltas, m.id, opponentBase.id),
+          elo_before: lookupEloBefore(eloDeltas, m.id, opponentBase.id),
         };
         const won =
           m.winner_side == null
@@ -347,6 +350,7 @@ export async function loadPublicPlayerProfile(
           sets: m.sets,
           score_for_player,
           elo_delta: lookupEloDelta(eloDeltas, m.id, row.id),
+          elo_before: lookupEloBefore(eloDeltas, m.id, row.id),
           opponent,
           venue_name: m.venue_name,
           venue_city: m.venue_city,

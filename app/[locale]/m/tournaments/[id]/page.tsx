@@ -38,6 +38,7 @@ import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 import type { EloDeltaLabels } from "@/components/match/match-scorecard";
 import {
   eloDeltaMap,
+  lookupEloBefore,
   lookupEloDelta,
   ratedOutcomeMatchIds,
   type EloDeltaMap,
@@ -90,6 +91,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   const eloDeltaLabels: EloDeltaLabels = {
     aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
     hint: tFeed("card.elo_delta_hint"),
+    atMatch: (before: number, after: number) => tFeed("card.elo_at_match", { before, after }),
   };
 
   // Elimination tree for the visual bracket: hybrid playoff (+ 3rd-place
@@ -783,6 +785,7 @@ function DrawList({
                       />
                       <EloDeltaBadge
                         delta={lookupEloDelta(eloDeltas, m.id, m.p1_id)}
+                        before={lookupEloBefore(eloDeltas, m.id, m.p1_id)}
                         {...eloDeltaLabels}
                       />
                     </div>
@@ -794,6 +797,7 @@ function DrawList({
                       />
                       <EloDeltaBadge
                         delta={lookupEloDelta(eloDeltas, m.id, m.p2_id)}
+                        before={lookupEloBefore(eloDeltas, m.id, m.p2_id)}
                         {...eloDeltaLabels}
                       />
                     </div>

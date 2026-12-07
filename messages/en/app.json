@@ -1703,6 +1703,24 @@
       "bullet2": "You get a personalised starting Elo (~800–2200).",
       "bullet3": "Matches will still fine-tune your rating — the quiz just gets you to your level faster.",
       "cta": "Take the quiz"
+    },
+    "point": {
+      "won": "Won",
+      "lost": "Lost",
+      "vs": "vs",
+      "with_partner": "with",
+      "friendly": "Friendly match",
+      "lt_club": "Liga Tennisa",
+      "walkover": "W/O",
+      "at_match": "Numbers next to names are ratings at match time",
+      "period": "Change not tied to a single match. Played in this period:",
+      "notes": {
+        "no_match": "Not tied to a match",
+        "deleted": "The match was deleted — the rating change stays in the history",
+        "baseline": "First observation of the league rating — the history starts here",
+        "unattributed": "Change not tied to a match: we have no played matches in this period",
+        "not_found": "Match not found in the feed"
+      }
     }
   },
   "find": {
@@ -5804,7 +5822,11 @@
       "lt_elo_delta_hint": "Rating change according to Liga Tennisa",
       "pt_elo_delta_aria": "PlayTennis Elo {delta}",
       "pt_short": "PT",
-      "lt_card": "{name} — Liga Tennisa player card"
+      "lt_card": "{name} — Liga Tennisa player card",
+      "elo_at_match": "PlayTennis Elo at match time: {before} → {after}",
+      "lt_elo_at_match": "Liga Tennisa Elo at match time: {before} → {after}",
+      "at_match_short": "PlayTennis rating at match time",
+      "lt_at_match_short": "Liga Tennisa rating at match time"
     },
     "load_more": "Show more",
     "shown": "Showing {shown, number} of {total, number}",
@@ -5903,6 +5925,9 @@
     "club_label": "Liga Tennisa",
     "my_record": "{wins}–{losses} in matches",
     "my_next_match": "Match scheduled",
-    "club_lt_note": "Liga Tennisa tournaments and rating"
+    "club_lt_note": "Liga Tennisa tournaments and rating",
+    "lt_at_match": "Liga Tennisa Elo at match time: {before} → {after}",
+    "pt_at_match": "PlayTennis Elo at match time: {before} → {after}",
+    "at_match": "Liga Tennisa rating at match time"
   }
 }

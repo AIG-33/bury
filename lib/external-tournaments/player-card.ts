@@ -9,6 +9,8 @@ import {
   type LtEloPoint,
 } from "@/lib/external-tournaments/lt-elo";
 import { ExternalMatchScore } from "@/lib/validators/external-tournaments";
+import { lookupEloBefore } from "@/lib/matches/elo-delta";
+import { loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 
 // Our mirror card of a Liga Tennisa player (/players/lt/[externalId]): the
 // league Elo we observed, its archive, and the player's mirrored matches.
@@ -41,7 +43,12 @@ const LtMatchRow = z.object({
     .nullable(),
 });
 
-export type LtCardPerson = { name: string; href: string | null };
+export type LtCardPerson = {
+  name: string;
+  href: string | null;
+  /** League Elo at match time (attributed matches only). */
+  elo?: number | null;
+};
 
 export type LtCardMatch = {
   id: string;
@@ -57,6 +64,8 @@ export type LtCardMatch = {
   retired: boolean;
   scoreText: string | null;
   ltDelta: number | null;
+  /** The card player's league Elo right before the match (attributed matches only). */
+  ltBefore?: number | null;
 };
 
 export type LtPlayerCard = {
@@ -130,6 +139,9 @@ export const loadLtPlayerCard = cache(async function loadLtPlayerCard(
       ),
     ),
   ];
+  const leagueAtMatch = await loadLtEloDeltas(
+    rows.filter((m) => m.winner_side != null && !m.score?.walkover).map((m) => m.id),
+  );
   const people = new Map<string, { name: string; external_id: string }>();
   for (let i = 0; i < otherIds.length; i += 200) {
     const { data } = (await supabase
@@ -153,19 +165,29 @@ export const loadLtPlayerCard = cache(async function loadLtPlayerCard(
     };
     for (const l of data ?? []) linkedByExt.set(l.external_id, l.player_id);
   }
-  const person = (id: string | null): LtCardPerson | null => {
+  const person = (id: string | null, matchId: string): LtCardPerson | null => {
     if (!id) return null;
     const p = people.get(id);
     if (!p) return null;
     const ours = linkedByExt.get(p.external_id);
-    return { name: p.name, href: ours ? `/players/${ours}` : `/players/lt/${p.external_id}` };
+    return {
+      name: p.name,
+      href: ours ? `/players/${ours}` : `/players/lt/${p.external_id}`,
+      elo: lookupEloBefore(leagueAtMatch, matchId, p.external_id),
+    };
   };
 
   const historyRows = history.data ?? [];
-  const deltaByMatch = new Map(
+  const changeByMatch = new Map(
     historyRows
       .filter((h) => h.source === "match" && h.external_match_id && h.delta != null)
-      .map((h) => [h.external_match_id as string, h.delta as number] as const),
+      .map(
+        (h) =>
+          [
+            h.external_match_id as string,
+            { delta: h.delta as number, before: h.elo_after - (h.delta as number) },
+          ] as const,
+      ),
   );
 
   const matches: LtCardMatch[] = rows
@@ -189,14 +211,15 @@ export const loadLtPlayerCard = cache(async function loadLtPlayerCard(
           : null,
         discipline: m.side1_player2_id || m.side2_player2_id ? "doubles" : "singles",
         side,
-        partner: person(mine.find((id) => id && id !== player.id) ?? null),
-        opponents: theirs.map(person).filter((p): p is LtCardPerson => p != null),
+        partner: person(mine.find((id) => id && id !== player.id) ?? null, m.id),
+        opponents: theirs.map((id) => person(id, m.id)).filter((p): p is LtCardPerson => p != null),
         winnerSide: m.winner_side,
         sets: m.score?.sets ?? [],
         walkover: m.score?.walkover ?? false,
         retired: m.score?.retired ?? false,
         scoreText: m.score ? null : m.score_text,
-        ltDelta: deltaByMatch.get(m.id) ?? null,
+        ltDelta: changeByMatch.get(m.id)?.delta ?? null,
+        ltBefore: changeByMatch.get(m.id)?.before ?? null,
       };
     });
 
