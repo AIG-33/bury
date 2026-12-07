@@ -16,14 +16,16 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 // Dark hero per redesign spec §4.1: brand gradient + lime corner glow,
 // slogan, lime + glass CTAs, pulsing "live now" badge.
+// Motion is transform-only: SSR HTML must not carry opacity:0, otherwise the
+// <h1> is invisible to crawlers and LCP waits for hydration.
 export function LandingHero({ primaryCtaHref, primaryCtaLabel, liveCount }: Props) {
   const t = useTranslations("landing.hero");
   return (
     <section className="page-shell !pb-0 !pt-4 md:!pt-6">
       <motion.div
         className="hero-dark px-5 py-10 sm:px-8 md:px-12 md:py-14"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: 10 }}
+        animate={{ y: 0 }}
         transition={{ duration: 0.5, ease: EASE }}
       >
         <div className="relative">

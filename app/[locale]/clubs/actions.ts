@@ -464,6 +464,22 @@ export async function loadClubRatingBoard(
   };
 }
 
+/** Signals for `isClubRatingIndexable`, counted across both disciplines. */
+export async function loadClubRatingIndexSignals(
+  clubId: string,
+): Promise<{ enabled: boolean; ratedEntries: number }> {
+  const supabase = await createSupabaseServerClient();
+  const [{ data: settings }, { count }] = await Promise.all([
+    supabase.from("club_rating_settings").select("enabled").eq("club_id", clubId).maybeSingle(),
+    supabase
+      .from("club_member_ratings")
+      .select("player_id", { count: "exact", head: true })
+      .eq("club_id", clubId),
+  ]);
+  const enabled = (settings as { enabled: boolean } | null)?.enabled ?? true;
+  return { enabled, ratedEntries: count ?? 0 };
+}
+
 export type ClubTournamentRow = {
   id: string;
   name: string;

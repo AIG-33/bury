@@ -10,8 +10,9 @@ import { ClubRatingTable } from "@/components/clubs/club-rating-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Surface } from "@/components/ui/surface";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
+import { isClubRatingIndexable } from "@/lib/seo/indexability";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { loadClubBySlug, loadClubRatingBoard } from "../../actions";
+import { loadClubBySlug, loadClubRatingBoard, loadClubRatingIndexSignals } from "../../actions";
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>;
@@ -23,11 +24,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: "clubRating" });
   const res = await loadClubBySlug(slug);
   if (!res.ok) return { title: t("title") };
+  const signals = await loadClubRatingIndexSignals(res.club.id);
   return buildPageMetadata({
     locale,
     path: `/clubs/${slug}/rating`,
     title: `${res.club.name} — ${t("title")}`,
     description: t("meta_description", { club: res.club.name }),
+    index: isClubRatingIndexable(signals),
   });
 }
 
@@ -40,8 +43,7 @@ export default async function ClubRatingPage({ params, searchParams }: Props) {
   const tNav = await getTranslations("nav");
   const tCrumb = await getTranslations("breadcrumbs");
 
-  const discipline: "singles" | "doubles" =
-    sp.discipline === "doubles" ? "doubles" : "singles";
+  const discipline: "singles" | "doubles" = sp.discipline === "doubles" ? "doubles" : "singles";
 
   const res = await loadClubBySlug(slug);
   if (!res.ok) notFound();
@@ -80,10 +82,7 @@ export default async function ClubRatingPage({ params, searchParams }: Props) {
 
       <Surface variant="card">
         {accent && (
-          <div
-            className="mb-4 -mt-1 h-1.5 w-16 rounded-full"
-            style={{ backgroundColor: accent }}
-          />
+          <div className="-mt-1 mb-4 h-1.5 w-16 rounded-full" style={{ backgroundColor: accent }} />
         )}
         <div className="flex flex-wrap items-start gap-4">
           <ClubLogo url={club.logo_url} name={club.name} size="lg" />

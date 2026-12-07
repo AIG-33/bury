@@ -1,5 +1,5 @@
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
-import { isPlayerProfileIndexable } from "./indexability";
+import { isClubRatingIndexable, isPlayerProfileIndexable } from "./indexability";
 import { LOCALES, SITE_URL } from "./site";
 
 export type SitemapEntry = {
@@ -63,38 +63,41 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
       openMatchesRes,
       playersRes,
       externalRatingsRes,
+      clubRatingRowsRes,
+      clubRatingSettingsRes,
     ] = await Promise.all([
-        supabase
-          .from("tournaments")
-          .select("id, updated_at")
-          .eq("privacy", "public")
-          .in("status", ["registration", "in_progress", "finished"])
-          .limit(2000),
-        supabase.from("venues").select("id, updated_at").eq("country", "BY").limit(500),
-        supabase.from("clubs").select("slug, updated_at").limit(500),
-        supabase.from("public_coach_directory").select("id").limit(500),
-        supabase
-          .from("open_matches")
-          .select("id, updated_at")
-          .in("status", ["open", "filled"])
-          .gte("starts_at", now.toISOString())
-          .limit(500),
-        supabase
-          .from("public_player_directory")
-          .select("id, last_match_at, rated_matches_count, rated_matches_count_doubles")
-          .order("current_elo", { ascending: false })
-          .limit(1000),
-        supabase
-          .from("external_ratings")
-          .select("player_id")
-          .eq("source", "liga_tennisa")
-          .limit(5000),
-      ]);
+      supabase
+        .from("tournaments")
+        .select("id, updated_at")
+        .eq("privacy", "public")
+        .in("status", ["registration", "in_progress", "finished"])
+        .limit(2000),
+      supabase.from("venues").select("id, updated_at").eq("country", "BY").limit(500),
+      supabase.from("clubs").select("id, slug, updated_at").limit(500),
+      supabase.from("public_coach_directory").select("id").limit(500),
+      supabase
+        .from("open_matches")
+        .select("id, updated_at")
+        .in("status", ["open", "filled"])
+        .gte("starts_at", now.toISOString())
+        .limit(500),
+      supabase
+        .from("public_player_directory")
+        .select("id, last_match_at, rated_matches_count, rated_matches_count_doubles")
+        .order("current_elo", { ascending: false })
+        .limit(1000),
+      supabase
+        .from("external_ratings")
+        .select("player_id")
+        .eq("source", "liga_tennisa")
+        .limit(5000),
+      supabase.from("club_member_ratings").select("club_id").limit(10000),
+      supabase.from("club_rating_settings").select("club_id, enabled").limit(500),
+    ]);
 
     type DatedPath = { path: string; lastModified: Date };
 
-    const toDate = (value: string | null | undefined): Date =>
-      value ? new Date(value) : now;
+    const toDate = (value: string | null | undefined): Date => (value ? new Date(value) : now);
 
     const pushPaths = (
       paths: DatedPath[],
@@ -109,7 +112,7 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
     };
 
     type IdRow = { id: string; updated_at?: string | null };
-    type SlugRow = { slug: string; updated_at?: string | null };
+    type ClubRow = { id: string; slug: string; updated_at?: string | null };
     type PlayerRow = {
       id: string;
       last_match_at: string | null;
@@ -125,15 +128,31 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
       path: `/venues/${r.id}`,
       lastModified: toDate(r.updated_at),
     }));
-    const clubRows = (clubsRes.data ?? []) as SlugRow[];
+    const clubRows = (clubsRes.data ?? []) as ClubRow[];
     const clubPaths = clubRows.map((r) => ({
       path: `/clubs/${r.slug}`,
       lastModified: toDate(r.updated_at),
     }));
-    const clubRatingPaths = clubRows.map((r) => ({
-      path: `/clubs/${r.slug}/rating`,
-      lastModified: toDate(r.updated_at),
-    }));
+    const ratedEntriesByClub = new Map<string, number>();
+    for (const { club_id } of (clubRatingRowsRes.data ?? []) as Array<{ club_id: string }>) {
+      ratedEntriesByClub.set(club_id, (ratedEntriesByClub.get(club_id) ?? 0) + 1);
+    }
+    const disabledRatingClubs = new Set(
+      ((clubRatingSettingsRes.data ?? []) as Array<{ club_id: string; enabled: boolean }>)
+        .filter((r) => !r.enabled)
+        .map((r) => r.club_id),
+    );
+    const clubRatingPaths = clubRows
+      .filter((r) =>
+        isClubRatingIndexable({
+          enabled: !disabledRatingClubs.has(r.id),
+          ratedEntries: ratedEntriesByClub.get(r.id) ?? 0,
+        }),
+      )
+      .map((r) => ({
+        path: `/clubs/${r.slug}/rating`,
+        lastModified: toDate(r.updated_at),
+      }));
     const coachPaths = ((coachesRes.data ?? []) as IdRow[]).map((r) => ({
       path: `/coaches/${r.id}`,
       lastModified: now,
@@ -150,9 +169,9 @@ export async function loadSitemapEntries(): Promise<SitemapEntry[]> {
         isPlayerProfileIndexable({ ...r, hasExternalRating: ratedExternally.has(r.id) }),
       )
       .map((r) => ({
-      path: `/players/${r.id}`,
-      lastModified: toDate(r.last_match_at),
-    }));
+        path: `/players/${r.id}`,
+        lastModified: toDate(r.last_match_at),
+      }));
 
     pushPaths(tournamentPaths, 0.75, "weekly");
     pushPaths(venuePaths, 0.7, "monthly");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlayerProfileIndexable } from "../indexability";
+import { isClubRatingIndexable, isPlayerProfileIndexable } from "../indexability";
 
 describe("isPlayerProfileIndexable", () => {
   it("rejects an empty profile", () => {
@@ -47,5 +47,19 @@ describe("isPlayerProfileIndexable", () => {
         hasExternalRating: true,
       }),
     ).toBe(true);
+  });
+});
+
+describe("isClubRatingIndexable", () => {
+  it("rejects an enabled ladder with no rated players", () => {
+    expect(isClubRatingIndexable({ enabled: true, ratedEntries: 0 })).toBe(false);
+  });
+
+  it("rejects a disabled ladder even with ratings", () => {
+    expect(isClubRatingIndexable({ enabled: false, ratedEntries: 12 })).toBe(false);
+  });
+
+  it("accepts an enabled ladder with rated players", () => {
+    expect(isClubRatingIndexable({ enabled: true, ratedEntries: 1 })).toBe(true);
   });
 });

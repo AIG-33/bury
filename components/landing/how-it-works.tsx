@@ -29,8 +29,8 @@ export function HowItWorks() {
         <p className="label-eyebrow">{t("eyebrow")}</p>
         <motion.h2
           className="section-title mt-2"
-          initial={{ opacity: 0, y: 10 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
+          initial={{ y: 10 }}
+          animate={inView ? { y: 0 } : {}}
           transition={{ duration: 0.4, ease: "easeOut" }}
         >
           {t("title")}
@@ -43,8 +43,8 @@ export function HowItWorks() {
               <motion.li
                 key={id}
                 className="flex flex-col gap-4 rounded-xl2 border border-[rgba(20,60,30,0.07)] bg-white p-5 shadow-card"
-                initial={{ opacity: 0, y: 10 }}
-                animate={inView ? { opacity: 1, y: 0 } : {}}
+                initial={{ y: 10 }}
+                animate={inView ? { y: 0 } : {}}
                 transition={{ duration: 0.4, delay: 0.05 + i * 0.05, ease: "easeOut" }}
               >
                 <div className="flex items-center justify-between">
@@ -55,7 +55,7 @@ export function HowItWorks() {
                   >
                     <Icon className="h-5 w-5" />
                   </span>
-                  <span className="font-mono text-[13px] font-semibold text-ink-400 tabular-nums">
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-ink-400">
                     {t(`steps.${id}.n`)}
                   </span>
                 </div>

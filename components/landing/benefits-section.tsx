@@ -48,8 +48,8 @@ export function BenefitsSection(props: BenefitsSectionProps) {
           <p className="label-eyebrow">{t("eyebrow")}</p>
           <motion.h2
             className="section-title mt-2"
-            initial={{ opacity: 0, y: 10 }}
-            animate={inView ? { opacity: 1, y: 0 } : {}}
+            initial={{ y: 10 }}
+            animate={inView ? { y: 0 } : {}}
             transition={{ duration: 0.4, ease: "easeOut" }}
           >
             {t("title")}
@@ -63,8 +63,8 @@ export function BenefitsSection(props: BenefitsSectionProps) {
             return (
               <motion.div
                 key={id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={inView ? { opacity: 1, y: 0 } : {}}
+                initial={{ y: 10 }}
+                animate={inView ? { y: 0 } : {}}
                 transition={{ duration: 0.4, delay: 0.05 + i * 0.05, ease: "easeOut" }}
               >
                 <Link
@@ -84,9 +84,7 @@ export function BenefitsSection(props: BenefitsSectionProps) {
                     <h3 className="font-display text-[17px] font-extrabold leading-snug text-ink-900">
                       {t(`items.${id}.title`)}
                     </h3>
-                    <p className="text-sm leading-relaxed text-ink-500">
-                      {t(`items.${id}.body`)}
-                    </p>
+                    <p className="text-sm leading-relaxed text-ink-500">{t(`items.${id}.body`)}</p>
                   </div>
 
                   <div className="mt-auto flex items-center gap-2 text-grass-600">

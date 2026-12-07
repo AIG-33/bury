@@ -152,6 +152,7 @@ export function LtCardMatchRow({
           <Link
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             href={`/tournaments/lt/${m.tournament.externalId}` as any}
+            rel="nofollow"
             className="inline-flex min-w-0 items-center gap-1 font-bold text-ink-700 hover:text-grass-800"
           >
             <Trophy className="h-3 w-3 shrink-0 text-ball-600" aria-hidden />

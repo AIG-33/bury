@@ -151,6 +151,7 @@ export async function ExternalTournamentCard({
     <Link
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       href={externalDetailHref(row, variant) as any}
+      rel="nofollow"
       className={cardCls}
       style={{ background: LT_GRADIENT }}
     >
@@ -187,6 +188,7 @@ export async function ExternalFinishedCard({
     <Link
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       href={externalDetailHref(row, variant) as any}
+      rel="nofollow"
       className={`flex items-center gap-3 overflow-hidden text-white shadow-[0_6px_16px_rgba(11,19,43,0.16)] transition-opacity hover:opacity-95 active:opacity-90 ${
         mobile ? "rounded-[16px] px-3.5 py-3" : "rounded-[16px] px-4 py-3 md:px-5"
       }`}

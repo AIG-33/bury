@@ -16,3 +16,19 @@ export function isPlayerProfileIndexable(p: PlayerIndexSignals): boolean {
   const matches = (p.rated_matches_count ?? 0) + (p.rated_matches_count_doubles ?? 0);
   return matches > 0 || p.hasExternalRating;
 }
+
+export type ClubRatingIndexSignals = {
+  /** `club_rating_settings.enabled`; a club without a settings row is enabled. */
+  enabled: boolean;
+  /** Rows in `club_member_ratings` for the club, singles and doubles together. */
+  ratedEntries: number;
+};
+
+/**
+ * A club rating page is indexable only when the ladder is enabled and has at
+ * least one rated player; otherwise it is an empty "no rated matches yet"
+ * stub. Shared by the page metadata and sitemap.xml, like player profiles.
+ */
+export function isClubRatingIndexable(c: ClubRatingIndexSignals): boolean {
+  return c.enabled && c.ratedEntries > 0;
+}
