@@ -5700,6 +5700,7 @@
     "champion": "Champion",
     "third_place": "Third-place match",
     "stages": "Bracket stages",
+    "live": "Live",
     "short": {
       "qualification": "Q",
       "round_of": "R{size}",
@@ -5746,6 +5747,7 @@
       "status": {
         "all": "All",
         "played": "Played",
+        "live": "Live now",
         "upcoming": "Upcoming"
       },
       "city_label": "City",
@@ -5771,6 +5773,7 @@
       "liga_tennisa": "Liga Tennisa",
       "friendly": "Friendly",
       "upcoming": "Upcoming",
+      "live": "Live",
       "doubles": "Doubles",
       "walkover": "W/O",
       "retired": "Ret.",

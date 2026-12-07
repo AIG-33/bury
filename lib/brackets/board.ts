@@ -38,6 +38,8 @@ export type BoardMatch = {
   note: string | null;
   /** Not drawn yet: dashed card, sides filled from the feeding matches' winners. */
   pending: boolean;
+  /** Started, no result yet — «Играют» (lib/matches/live.ts). */
+  live?: boolean;
 };
 
 export type BoardColumn = {

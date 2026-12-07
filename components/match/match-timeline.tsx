@@ -302,7 +302,7 @@ export function MatchTimeline({
                       {marker === groupStart + k && k > 0 ? (
                         <li className={cn("list-none", !mobile && "lg:col-span-2")}>{nowLine}</li>
                       ) : null}
-                      <FeedMatchCard m={m} t={t} timeFmt={timeFmt} variant={variant} />
+                      <FeedMatchCard m={m} t={t} timeFmt={timeFmt} now={now} variant={variant} />
                     </Fragment>
                   ))}
                 </ul>

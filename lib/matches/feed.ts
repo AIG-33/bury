@@ -23,7 +23,8 @@ export const FEED_PERIODS = ["all", "today", "week", "month", "custom"] as const
 /** Old preset links (`?period=7d`) keep working. */
 const LEGACY_PERIODS: Record<string, FeedPeriod> = { "7d": "week", "30d": "month", year: "all" };
 export const FEED_SOURCES = ["all", "playtennis", "liga_tennisa"] as const;
-export const FEED_STATUSES = ["all", "played", "upcoming"] as const;
+/** `live` = upcoming rows whose start has passed (lib/matches/live.ts). */
+export const FEED_STATUSES = ["all", "played", "live", "upcoming"] as const;
 
 export type FeedPeriod = (typeof FEED_PERIODS)[number];
 export type FeedSourceFilter = (typeof FEED_SOURCES)[number];

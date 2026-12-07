@@ -32,6 +32,8 @@ import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
 import { playoffStageTitle } from "@/lib/tournaments/round-names";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { LiveBadge } from "@/components/match/live-badge";
+import { isTournamentMatchLive } from "@/lib/matches/live";
 import { EloDeltaBadge } from "@/components/match/elo-delta-badge";
 import type { EloDeltaLabels } from "@/components/match/match-scorecard";
 import {
@@ -475,6 +477,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
               groups={groups.map((g) => ({ id: g.id, name: g.name }))}
               format={tournament.format}
               t={t}
+              liveLabel={tFeed("badge.live")}
               locale={locale}
             />
           ) : (
@@ -653,6 +656,7 @@ function DrawList({
   groups,
   format,
   t,
+  liveLabel,
   locale,
 }: {
   matches: PublicTournamentDetail["matches"];
@@ -661,9 +665,11 @@ function DrawList({
   groups: Array<{ id: string; name: string }>;
   format: string;
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
+  liveLabel: string;
   locale: string;
 }) {
   void locale;
+  const now = new Date();
   if (!matches || matches.length === 0) {
     return (
       <MEmptyState
@@ -760,10 +766,13 @@ function DrawList({
           <div className="space-y-[8px]">
             {list.map((m) => {
               const hasScore = m.sets != null && m.sets.length > 0;
+              const live = isTournamentMatchLive(m, now);
               return (
                 <div
                   key={m.id}
-                  className="flex items-stretch gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
+                  className={`flex items-stretch gap-2 rounded-[14px] border bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] ${
+                    live ? "border-clay-200" : "border-[rgba(20,60,30,0.06)]"
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-baseline gap-1">
@@ -793,6 +802,8 @@ function DrawList({
                       is bold on brand green (per-set, not per-match). */}
                   {hasScore ? (
                     <MatchScoreTiles sets={m.sets} size="sm" className="self-center" />
+                  ) : live ? (
+                    <LiveBadge label={liveLabel} className="self-center" />
                   ) : (
                     <span className="self-center font-mono text-[12px] font-bold tabular-nums text-ink-400">
                       {t("matches.no_score")}

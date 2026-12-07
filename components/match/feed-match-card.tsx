@@ -4,6 +4,7 @@ import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
+import { LiveBadge } from "@/components/match/live-badge";
 import { TennisBall } from "@/components/icons/tennis-ball";
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
 import {
@@ -12,6 +13,7 @@ import {
   type FeedMatch,
   type FeedPlayer,
 } from "@/lib/matches/feed";
+import { feedMatchPhase } from "@/lib/matches/live";
 
 export type MatchFeedT = ReturnType<typeof useTranslations<"matchFeed">>;
 
@@ -221,17 +223,22 @@ export function FeedMatchCard({
   m,
   t,
   timeFmt,
+  now,
   variant = "web",
 }: {
   m: FeedMatch;
   t: MatchFeedT;
   timeFmt: Intl.DateTimeFormat;
+  /** «Играют» is derived from the scheduled start vs this instant. */
+  now: Date;
   variant?: "web" | "mobile";
 }) {
   const mobile = variant === "mobile";
   const isLt = m.source === "liga_tennisa";
   const round = feedRoundLabel(m, t);
-  const upcoming = m.status === "upcoming";
+  const phase = feedMatchPhase(m, now);
+  const upcoming = phase === "upcoming";
+  const live = phase === "live";
   const time = m.eventAt && !m.timeTbd ? timeFmt.format(new Date(m.eventAt)) : null;
   const hasSets = m.sets.length > 0;
 
@@ -245,7 +252,9 @@ export function FeedMatchCard({
       <span
         aria-hidden
         className="absolute inset-y-4 left-0 w-[3px] rounded-r-full"
-        style={{ background: isLt ? "#3B5BDB" : upcoming ? "#C3E84F" : "#1F8A4C" }}
+        style={{
+          background: live ? "#CC5A4F" : isLt ? "#3B5BDB" : upcoming ? "#C3E84F" : "#1F8A4C",
+        }}
       />
 
       <div className="flex min-w-0 items-center gap-1.5">
@@ -266,7 +275,9 @@ export function FeedMatchCard({
           </span>
         )}
         {time ? (
-          <span className="ml-auto shrink-0 pl-1 font-mono text-[11px] font-semibold tabular-nums text-ink-400">
+          <span
+            className={`ml-auto shrink-0 pl-1 font-mono text-[11px] font-semibold tabular-nums ${live ? "text-clay-600" : "text-ink-400"}`}
+          >
             {time}
           </span>
         ) : m.timeTbd ? (
@@ -298,13 +309,14 @@ export function FeedMatchCard({
         </div>
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
           {hasSets ? <MatchScoreTiles sets={m.sets} size={mobile ? "sm" : "md"} /> : null}
+          {!hasSets && live ? <LiveBadge label={t("badge.live")} /> : null}
           {!hasSets && upcoming ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-ball-100 px-2 py-1 text-[10.5px] font-bold text-ball-800">
               <CalendarClock className="h-3 w-3" aria-hidden />
               {t("badge.upcoming")}
             </span>
           ) : null}
-          {!hasSets && !upcoming && !m.walkover && !m.dsq ? (
+          {!hasSets && phase === "played" && !m.walkover && !m.dsq ? (
             <span className="max-w-[120px] text-right text-[11px] font-semibold text-ink-400">
               {m.scoreNote ?? t("card.no_score")}
             </span>

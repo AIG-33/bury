@@ -6,6 +6,7 @@ import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { TennisBallIcon } from "@/components/mobile/m-icons";
 import { MAvatar, MContent, MDarkHeader, MEyebrow } from "@/components/mobile/m-ui";
 import { SourceBadge, feedRoundLabel } from "@/components/match/feed-match-card";
+import { LiveBadge } from "@/components/match/live-badge";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadPublicTournaments } from "@/app/[locale]/tournaments/actions";
 import { loadClubRatingBoard } from "@/app/[locale]/clubs/actions";
@@ -13,6 +14,7 @@ import { loadMyTournaments } from "@/app/[locale]/(player)/me/tournaments/action
 import { loadPendingProposals } from "@/lib/notifications/attention";
 import { toMobilePath } from "@/lib/notifications/link";
 import { loadMyUpcomingFeed } from "@/lib/matches/home-query";
+import { isLiveAt } from "@/lib/matches/live";
 import { loadLtHomeElo, loadPtHomeElo } from "@/lib/rating/home-elo";
 import type { OpenMatchApplicationStatus } from "@/lib/open-matches/schema";
 import { getMobilePlayLabels, getMobileTabLabels } from "./tab-labels";
@@ -201,6 +203,8 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     source: "playtennis" | "liga_tennisa";
     at: string;
     hasTime: boolean;
+    /** Feed match past its start with no score yet — «Играют». */
+    live: boolean;
     title: string;
     subtitle: string | null;
     venue: string | null;
@@ -218,6 +222,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       source: m.source,
       at: m.at,
       hasTime: !m.timeTbd,
+      live: isLiveAt(m.at, { hasResult: false, timeTbd: m.timeTbd }, now),
       title: t("home.upcoming_match", { name: m.opponents.join(" / ") }),
       subtitle: [m.tournamentName, round].filter(Boolean).join(" · ") || null,
       venue: null,
@@ -251,6 +256,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
         source: "playtennis",
         at: row.starts_at,
         hasTime: true,
+        live: false,
         title: t("home.sparring_with", { name: row.creator_name ?? t("common.player_unknown") }),
         subtitle: null,
         venue: row.venue_name ?? row.district_name ?? row.venue_city,
@@ -287,6 +293,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
       source: "playtennis",
       at: created.starts_at,
       hasTime: true,
+      live: false,
       title: opponentName
         ? t("home.sparring_with", { name: opponentName })
         : t("start.chip_sparring"),
@@ -308,6 +315,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           source: "playtennis",
           at: next.scheduled_at,
           hasTime: true,
+          live: false,
           title: t("home.upcoming_match", { name: next.opponent_name ?? row.name }),
           subtitle: row.name,
           venue: null,
@@ -324,6 +332,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
           source: "playtennis",
           at: `${row.starts_on}T00:00:00`,
           hasTime: false,
+          live: false,
           title: t("home.tournament_match", { name: row.name }),
           subtitle: null,
           venue: null,
@@ -545,9 +554,13 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
                   <span className="rounded-full bg-white/[0.18] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.4px]">
                     {eventChip(nextEvent)}
                   </span>
-                  <span className="text-[12px] font-semibold text-white/70">
-                    {eventRelative(nextEvent)}
-                  </span>
+                  {nextEvent.live ? (
+                    <LiveBadge label={tf("badge.live")} onDark />
+                  ) : (
+                    <span className="text-[12px] font-semibold text-white/70">
+                      {eventRelative(nextEvent)}
+                    </span>
+                  )}
                   <span className="ml-auto">
                     <SourceBadge source={nextEvent.source} t={tf} />
                   </span>
@@ -612,6 +625,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
                           {ev.title}
                         </span>
                         <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                          {ev.live ? <LiveBadge label={tf("badge.live")} size="sm" /> : null}
                           <SourceBadge source={ev.source} t={tf} />
                           {ev.subtitle || ev.venue ? (
                             <span className="truncate text-[11.5px] font-semibold text-ink-500">

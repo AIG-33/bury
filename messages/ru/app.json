@@ -5706,6 +5706,7 @@
     "champion": "Чемпион",
     "third_place": "Матч за 3-е место",
     "stages": "Стадии сетки",
+    "live": "Играют",
     "short": {
       "qualification": "Квал.",
       "round_of": "1/{n}",
@@ -5752,6 +5753,7 @@
       "status": {
         "all": "Все",
         "played": "Сыграны",
+        "live": "Играют сейчас",
         "upcoming": "Предстоят"
       },
       "city_label": "Город",
@@ -5777,6 +5779,7 @@
       "liga_tennisa": "Лига тенниса",
       "friendly": "Товарищеский",
       "upcoming": "Предстоит",
+      "live": "Играют",
       "doubles": "Пара",
       "walkover": "W/O",
       "retired": "Отказ",

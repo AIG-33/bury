@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Trophy, UserRound } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { LiveBadge } from "@/components/match/live-badge";
 import type { BoardData, BoardEntrant, BoardMatch, BoardSide } from "@/lib/brackets/board";
 
 // =============================================================================
@@ -22,6 +23,7 @@ export type BracketBoardLabels = {
   champion: string;
   third_place: string;
   stages: string;
+  live: string;
 };
 
 type Size = "web" | "mobile";
@@ -277,9 +279,11 @@ function MatchCard({
       className={`relative z-[1] flex w-full items-stretch gap-2 rounded-xl border bg-white px-2.5 py-[5px] ${
         match.pending
           ? "border-dashed border-ink-200 bg-white/70"
-          : final
-            ? "border-ball-400 shadow-[0_4px_14px_rgba(155,190,40,0.28)] ring-1 ring-ball-300/60"
-            : "border-[rgba(20,60,30,0.10)] shadow-[0_1px_3px_rgba(20,60,30,0.07)]"
+          : match.live
+            ? "border-clay-300 shadow-[0_2px_10px_-4px_rgba(204,90,79,0.45)]"
+            : final
+              ? "border-ball-400 shadow-[0_4px_14px_rgba(155,190,40,0.28)] ring-1 ring-ball-300/60"
+              : "border-[rgba(20,60,30,0.10)] shadow-[0_1px_3px_rgba(20,60,30,0.07)]"
       }`}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -301,6 +305,8 @@ function MatchCard({
       </div>
       {match.sets.length > 0 ? (
         <MatchScoreTiles sets={match.sets} size="sm" className="my-[3px] self-stretch" />
+      ) : match.live ? (
+        <LiveBadge label={labels.live} size="sm" className="self-center" />
       ) : match.walkover ? (
         <span className="self-center rounded-full bg-ink-100 px-2 py-0.5 text-[10.5px] font-extrabold text-ink-600">
           {labels.walkover}

@@ -5,8 +5,9 @@ import { MEmptyState, MEyebrow } from "@/components/mobile/m-ui";
 import { FeedMatchCard } from "@/components/match/feed-match-card";
 import { loadLiveMatches } from "@/lib/matches/home-query";
 
-// «Матчи сейчас»: a few of the nearest upcoming and just-finished matches of
-// the shared feed (same «now» window as /m/matches) + «Все матчи».
+// «Матчи сейчас»: matches being played now, then a few of the nearest upcoming
+// and just-finished ones of the shared feed (same «now» window as /m/matches)
+// + «Все матчи».
 
 function Header({ title, all }: { title: string; all: string }) {
   return (
@@ -24,10 +25,11 @@ function Header({ title, all }: { title: string; all: string }) {
 }
 
 export async function HomeLiveMatches({ locale }: { locale: string }) {
+  const now = new Date();
   const [t, tf, matches] = await Promise.all([
     getTranslations("mobile"),
     getTranslations("matchFeed"),
-    loadLiveMatches(),
+    loadLiveMatches(now),
   ]);
   const timeFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -49,7 +51,7 @@ export async function HomeLiveMatches({ locale }: { locale: string }) {
       ) : (
         <ul className="space-y-2">
           {matches.map((m) => (
-            <FeedMatchCard key={m.id} m={m} t={tf} timeFmt={timeFmt} variant="mobile" />
+            <FeedMatchCard key={m.id} m={m} t={tf} timeFmt={timeFmt} now={now} variant="mobile" />
           ))}
         </ul>
       )}

@@ -11,9 +11,11 @@ import {
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { LiveBadge } from "@/components/match/live-badge";
 import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/elo-delta-badge";
 import { lookupEloDelta, ratedExternalMatchIds, type EloDeltaMap } from "@/lib/matches/elo-delta";
 import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
+import { isLiveAt } from "@/lib/matches/live";
 import { BracketBoard } from "@/components/domain/bracket-board";
 import { getBracketBoardLabels } from "@/components/domain/bracket-board-labels";
 import { groupExternalMatchesByRound, roundOfSize } from "@/lib/external-tournaments/rounds";
@@ -112,6 +114,8 @@ function MatchCard({
   timeFmt,
   mobile,
   eloDeltas,
+  now,
+  liveLabel,
 }: {
   match: ExternalMatchRow;
   players: Record<string, ExternalTournamentPlayer>;
@@ -119,6 +123,8 @@ function MatchCard({
   timeFmt: Intl.DateTimeFormat;
   mobile: boolean;
   eloDeltas: Omit<MatchDeltas, "matchId">;
+  now: Date;
+  liveLabel: string;
 }) {
   const deltas: MatchDeltas = { matchId: match.id, ...eloDeltas };
   const sides = [
@@ -126,11 +132,12 @@ function MatchCard({
     { n: 2 as const, ids: [match.side2_player1_id, match.side2_player2_id] },
   ];
   const score = match.score;
+  const live = isLtMatchLive(match, now);
   return (
     <li
-      className={`list-none rounded-[14px] border border-[rgba(20,60,30,0.08)] bg-white shadow-[0_1px_2px_rgba(20,60,30,0.05)] ${
-        mobile ? "px-3 py-2.5" : "px-4 py-3"
-      }`}
+      className={`list-none rounded-[14px] border bg-white shadow-[0_1px_2px_rgba(20,60,30,0.05)] ${
+        live ? "border-clay-200" : "border-[rgba(20,60,30,0.08)]"
+      } ${mobile ? "px-3 py-2.5" : "px-4 py-3"}`}
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -169,7 +176,8 @@ function MatchCard({
               <HelpTooltip term="retired" />
             </span>
           ) : null}
-          {!score ? (
+          {live ? <LiveBadge label={liveLabel} /> : null}
+          {!score && !live ? (
             <span className="text-[11px] font-semibold text-ink-400">
               {match.score_text ?? t("detail.no_score")}
             </span>
@@ -177,7 +185,9 @@ function MatchCard({
         </div>
       </div>
       {match.played_at ? (
-        <p className="mt-1.5 pl-3 text-[11px] font-semibold tabular-nums text-ink-400">
+        <p
+          className={`mt-1.5 pl-3 text-[11px] font-semibold tabular-nums ${live ? "text-clay-600" : "text-ink-400"}`}
+        >
           {timeFmt.format(new Date(match.played_at))}
         </p>
       ) : null}
@@ -200,9 +210,18 @@ function toBoardEntrants(
     }));
 }
 
+/** «Играют»: the slot time has passed and the league has no result yet. */
+function isLtMatchLive(m: ExternalMatchRow, now: Date): boolean {
+  const hasResult =
+    m.winner_side != null ||
+    (m.score != null && (m.score.sets.length > 0 || m.score.walkover || m.score.retired));
+  return isLiveAt(m.played_at, { hasResult }, now);
+}
+
 function toBoardMatch(
   m: ExternalMatchRow,
   players: Record<string, ExternalTournamentPlayer>,
+  now: Date,
 ): BoardMatch {
   const side = (n: 1 | 2) => ({
     entrants: toBoardEntrants(
@@ -221,6 +240,7 @@ function toBoardMatch(
     retired: m.score?.retired ?? false,
     note: m.score ? null : m.score_text,
     pending: false,
+    live: isLtMatchLive(m, now),
   };
 }
 
@@ -264,6 +284,8 @@ export async function ExternalTournamentDetailView({
     },
   };
   const lt = row.registration_url;
+  const now = new Date();
+  const liveLabel = tFeed("badge.live");
 
   const dayFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -328,7 +350,7 @@ export async function ExternalTournamentDetailView({
         title: roundLabel("qualification"),
         short: boardCopy.shortQualification,
         kind: "qualification",
-        slots: bracket.qualification.map((m) => (m ? toBoardMatch(m, players) : null)),
+        slots: bracket.qualification.map((m) => (m ? toBoardMatch(m, players, now) : null)),
       });
     }
     for (const r of bracket.rounds) {
@@ -340,12 +362,12 @@ export async function ExternalTournamentDetailView({
           ? boardCopy.shortRoundOf(size)
           : boardCopy.short[r.round as "final" | "semifinal" | "quarterfinal"],
         kind: "main",
-        slots: r.slots.map((m) => (m ? toBoardMatch(m, players) : null)),
+        slots: r.slots.map((m) => (m ? toBoardMatch(m, players, now) : null)),
       });
     }
     board = {
       columns: fillPendingSlots(columns),
-      thirdPlace: bracket.thirdPlace ? toBoardMatch(bracket.thirdPlace, players) : null,
+      thirdPlace: bracket.thirdPlace ? toBoardMatch(bracket.thirdPlace, players, now) : null,
       champion: winnerIds ? toBoardEntrants(winnerIds, players) : null,
     };
   }
@@ -378,6 +400,8 @@ export async function ExternalTournamentDetailView({
                 timeFmt={timeFmt}
                 mobile={mobile}
                 eloDeltas={eloDeltas}
+                now={now}
+                liveLabel={liveLabel}
               />
             ))}
           </ul>
@@ -589,6 +613,8 @@ export async function ExternalTournamentDetailView({
                       timeFmt={timeFmt}
                       mobile={mobile}
                       eloDeltas={eloDeltas}
+                      now={now}
+                      liveLabel={liveLabel}
                     />
                   ))}
                 </ul>

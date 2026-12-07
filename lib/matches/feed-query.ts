@@ -18,6 +18,7 @@ import {
 } from "@/lib/matches/player-search";
 import { eloDeltaMatchIds, withEloDeltas, withLtEloDeltas } from "@/lib/matches/elo-delta";
 import { loadEloDeltas, loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
+import { feedStatusFilter } from "@/lib/matches/live";
 import { feedTextOrFilter } from "@/lib/matches/text-search";
 import { cursorOrFilter, mergeTimeline, type TimelineRequest } from "@/lib/matches/timeline";
 import {
@@ -58,7 +59,9 @@ async function feedQuery(filters: FeedFilters, now: Date, client: FeedClient, ex
     if (gte) query = query.gte("event_at", gte);
     if (lt) query = query.lt("event_at", lt);
     if (filters.source !== "all") query = query.eq("source", filters.source);
-    if (filters.status !== "all") query = query.eq("status", filters.status);
+    const status = filters.status !== "all" ? feedStatusFilter(filters.status, now) : null;
+    for (const [column, value] of status?.eq ?? []) query = query.eq(column, value);
+    if (status?.lte) query = query.lte(status.lte[0], status.lte[1]);
     if (filters.city) query = query.eq("city", filters.city);
     const tournamentKey = parseTournamentKey(filters.tournament);
     if (tournamentKey) {
@@ -67,6 +70,7 @@ async function feedQuery(filters: FeedFilters, now: Date, client: FeedClient, ex
       }
     }
     const groups: string[] = [];
+    if (status?.or) groups.push(status.or);
     const text = feedTextOrFilter(filters.q);
     if (text) groups.push(text);
     const playerKey = parsePlayerKey(filters.player);

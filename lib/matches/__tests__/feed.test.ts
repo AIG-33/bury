@@ -88,11 +88,12 @@ describe("parseFeedFilters", () => {
       q: "Иван Петров",
       city: "Минск",
     });
-    expect(parseFeedFilters({ period: "decade", source: "atp", status: "live" })).toMatchObject({
+    expect(parseFeedFilters({ period: "decade", source: "atp", status: "soon" })).toMatchObject({
       period: "all",
       source: "all",
       status: "all",
     });
+    expect(parseFeedFilters({ status: "live" }).status).toBe("live");
   });
 
   it("infers a custom period from bounds and swaps reversed ranges", () => {

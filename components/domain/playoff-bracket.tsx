@@ -6,6 +6,7 @@ import {
   type BoardMatch,
   type BoardSide,
 } from "@/lib/brackets/board";
+import { isTournamentMatchLive } from "@/lib/matches/live";
 import {
   playoffStageKey,
   playoffStageTitle,
@@ -32,6 +33,8 @@ export type BracketViewMatch = {
   sets: Array<{ p1: number; p2: number; tb_p1?: number | null; tb_p2?: number | null }> | null;
   outcome: string;
   stage: "group" | "playoff" | "third_place" | null;
+  scheduled_at?: string | null;
+  played_at?: string | null;
 };
 
 export type PlayoffBracketLabels = PlayoffStageLabels & {
@@ -40,7 +43,7 @@ export type PlayoffBracketLabels = PlayoffStageLabels & {
   bye: string;
 };
 
-function toBoardMatch(m: BracketViewMatch): BoardMatch {
+function toBoardMatch(m: BracketViewMatch, now: Date): BoardMatch {
   const isBye =
     (m.outcome === "walkover_p1" || m.outcome === "walkover_p2") &&
     (m.p1_id == null || m.p2_id == null) &&
@@ -60,6 +63,7 @@ function toBoardMatch(m: BracketViewMatch): BoardMatch {
     retired: m.outcome.startsWith("retired"),
     note: null,
     pending: false,
+    live: isTournamentMatchLive(m, now),
   };
 }
 
@@ -80,6 +84,7 @@ export async function PlayoffBracketView({
   const main = matches.filter((m) => m.stage !== "third_place" && m.round != null && m.round > 0);
   if (main.length === 0) return null;
   const board = await getBracketBoardLabels();
+  const now = new Date();
   const maxRound = Math.max(...main.map((m) => m.round as number));
 
   const columns: BoardColumn[] = [];
@@ -94,7 +99,7 @@ export async function PlayoffBracketView({
       const want = (m.bracket_position ?? 0) - 1;
       const at =
         want >= 0 && want < slots.length && slots[want] == null ? want : slots.indexOf(null);
-      if (at >= 0) slots[at] = toBoardMatch(m);
+      if (at >= 0) slots[at] = toBoardMatch(m, now);
     }
     const key = playoffStageKey(round, maxRound);
     columns.push({
@@ -115,7 +120,7 @@ export async function PlayoffBracketView({
       size={size}
       data={{
         columns: filled,
-        thirdPlace: thirdPlace ? toBoardMatch(thirdPlace) : null,
+        thirdPlace: thirdPlace ? toBoardMatch(thirdPlace, now) : null,
         champion: champion && champion.length > 0 ? champion : null,
       }}
       labels={{

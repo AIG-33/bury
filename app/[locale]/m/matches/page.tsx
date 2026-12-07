@@ -432,7 +432,7 @@ async function AllMatchesScreen({
     {
       param: "status",
       label: tf("filter.status_label"),
-      options: (["played", "upcoming"] as const).map((s) => ({
+      options: (["played", "live", "upcoming"] as const).map((s) => ({
         value: s,
         label: tf(`filter.status.${s}`),
       })),

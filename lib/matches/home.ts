@@ -2,10 +2,12 @@
  * Pure pieces of the mobile home screen built on the unified match feed:
  *   myUpcomingFromFeed — «Ближайшие»: my upcoming feed matches (PlayTennis +
  *                        Liga Tennisa via the linked profile id);
- *   pickLiveMatches    — «Матчи сейчас»: nearest upcoming + just finished.
+ *   pickLiveMatches    — «Матчи сейчас»: playing now + nearest upcoming +
+ *                        just finished.
  */
 
 import { compareTimeline } from "@/lib/matches/timeline";
+import { isFeedMatchLive } from "@/lib/matches/live";
 import type { FeedMatch } from "@/lib/matches/feed";
 
 export type MyUpcomingMatch = {
@@ -56,9 +58,11 @@ export function myUpcomingFromFeed(
 }
 
 /**
- * «Матчи сейчас»: from an ascending window around now take the nearest
- * upcoming matches first, then the most recently finished ones; whichever
- * side is short is filled from the other.
+ * «Матчи сейчас»: from an ascending window around now take the matches being
+ * played right now first (latest start first), then the nearest upcoming
+ * ones, then the most recently finished; whichever side is short is filled
+ * from the other. Live rows that started over UPCOMING_GRACE_MS ago are
+ * treated as stale (never scored) and skipped here.
  */
 export function pickLiveMatches(
   matches: readonly FeedMatch[],
@@ -67,11 +71,15 @@ export function pickLiveMatches(
 ): FeedMatch[] {
   const sorted = [...matches].sort(compareTimeline);
   const t = now.getTime();
+  const fresh = (m: FeedMatch) => !!m.sortAt && Date.parse(m.sortAt) >= t - UPCOMING_GRACE_MS;
+  const live = sorted.filter((m) => isFeedMatchLive(m, now) && fresh(m)).reverse();
   const future = sorted.filter(
-    (m) => m.status === "upcoming" && m.sortAt && Date.parse(m.sortAt) >= t - UPCOMING_GRACE_MS,
+    (m) => m.status === "upcoming" && !isFeedMatchLive(m, now) && fresh(m),
   );
   const past = sorted.filter((m) => m.status === "played").reverse();
-  const takeFuture = Math.min(future.length, Math.max(upcoming, total - past.length));
-  const head = future.slice(0, takeFuture);
-  return [...head, ...past.slice(0, total - head.length)];
+  const head = live.slice(0, total);
+  const room = total - head.length;
+  const takeFuture = Math.min(future.length, room, Math.max(upcoming, room - past.length));
+  const next = future.slice(0, takeFuture);
+  return [...head, ...next, ...past.slice(0, room - next.length)];
 }

@@ -32,6 +32,8 @@ import { TournamentPodium, type PodiumPerson } from "@/components/domain/tournam
 import { computePodium } from "@/lib/tournaments/podium";
 import { Surface } from "@/components/ui/surface";
 import { initialsOf, shortNameOf } from "@/lib/mobile/format";
+import { LiveBadge } from "@/components/match/live-badge";
+import { isTournamentMatchLive } from "@/lib/matches/live";
 import { loadPublicTournamentDetail, type PublicTournamentRow } from "../actions";
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
@@ -658,6 +660,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                   labels={{
                     round_short: t("detail.round_short"),
                     scheduled: t("detail.scheduled"),
+                    live: tFeed("badge.live"),
                     winner: t("detail.winner"),
                     countLabel: (n: number) => t("detail.matches_count", { n }),
                     tba: t("detail.tba"),
@@ -919,6 +922,7 @@ function TournamentMatchesByRound({
   labels: PlayoffStageLabels & {
     round_short: string;
     scheduled: string;
+    live: string;
     winner: string;
     /** Renders e.g. "9 матчей" with proper plural form. */
     countLabel: (n: number) => string;
@@ -932,6 +936,7 @@ function TournamentMatchesByRound({
     timeStyle: "short",
     timeZone: "Europe/Minsk",
   });
+  const now = new Date();
 
   const sections: MatchSection[] = [];
   const hasStages = matches.some((m) => m.stage != null);
@@ -1037,15 +1042,19 @@ function TournamentMatchesByRound({
             <ul className="grid gap-2 px-3 pb-3 md:grid-cols-2">
               {section.matches.map((m) => {
                 const dateIso = m.played_at ?? m.scheduled_at;
+                const live = isTournamentMatchLive(m, now);
                 return (
                   <MatchScorecard
                     key={m.id}
                     accent="tournament"
                     winnerLabel={labels.winner}
                     eloDeltaLabels={eloDeltaLabels}
-                    noScoreLabel={m.outcome === "scheduled" ? labels.scheduled : "—"}
+                    noScoreLabel={
+                      live ? undefined : m.outcome === "scheduled" ? labels.scheduled : "—"
+                    }
                     meta={
                       <>
+                        {live ? <LiveBadge label={labels.live} size="sm" /> : null}
                         {dateIso ? (
                           <span className="inline-flex items-center gap-1 text-ink-500">
                             <CalendarDays className="h-3 w-3" />
