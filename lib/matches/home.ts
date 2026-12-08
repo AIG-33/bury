@@ -7,8 +7,8 @@
  */
 
 import { compareTimeline } from "@/lib/matches/timeline";
-import { isFeedMatchLive } from "@/lib/matches/live";
-import type { FeedMatch } from "@/lib/matches/feed";
+import { feedMatchPhase, isFeedMatchLive } from "@/lib/matches/live";
+import { feedDayOf, feedToday, type FeedMatch } from "@/lib/matches/feed";
 
 export type MyUpcomingMatch = {
   id: string;
@@ -82,4 +82,38 @@ export function pickLiveMatches(
   const takeFuture = Math.min(future.length, room, Math.max(upcoming, room - past.length));
   const next = future.slice(0, takeFuture);
   return [...head, ...next, ...past.slice(0, room - next.length)];
+}
+
+export type TodayMatchCounts = { live: number; upcoming: number; played: number };
+
+export type TodayMatches = {
+  /** Live → nearest upcoming → most recently finished, see pickLiveMatches. */
+  matches: FeedMatch[];
+  /** Over every given match of today, not just the picked ones. */
+  counts: TodayMatchCounts;
+};
+
+/**
+ * «Матчи сегодня» on the web landing: only matches of today's calendar day
+ * in Minsk, picked like «Матчи сейчас» with an even live/upcoming/finished mix.
+ */
+export function pickTodayMatches(
+  matches: readonly FeedMatch[],
+  now: Date,
+  total = 6,
+): TodayMatches {
+  const today = feedToday(now);
+  const todays = matches.filter((m) => !!m.eventAt && feedDayOf(m.eventAt) === today);
+  const floor = now.getTime() - UPCOMING_GRACE_MS;
+  const counts: TodayMatchCounts = { live: 0, upcoming: 0, played: 0 };
+  for (const m of todays) {
+    const phase = feedMatchPhase(m, now);
+    // Same staleness rule as pickLiveMatches: never-scored rows don't count.
+    if (phase !== "played" && !(m.sortAt && Date.parse(m.sortAt) >= floor)) continue;
+    counts[phase] += 1;
+  }
+  return {
+    matches: pickLiveMatches(todays, now, { total, upcoming: Math.ceil(total / 2) }),
+    counts,
+  };
 }

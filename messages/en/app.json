@@ -963,7 +963,34 @@
     "open_now": {
       "eyebrow": "Join in",
       "title": "Registration open",
-      "all": "All tournaments"
+      "all": "All tournaments",
+      "subtitle": "PlayTennis tournaments that still have spots, plus upcoming Liga Tennisa tournaments — you register for those on ligatennisa.com.",
+      "status_open": "Registration open",
+      "register": "Register",
+      "applied_pending": "Application sent",
+      "applied_approved": "You're in",
+      "spots_left": "{count, plural, one {# spot left} other {# spots left}}",
+      "spots_unlimited": "no player limit",
+      "registered": "{count, plural, one {# registered} other {# registered}}",
+      "deadline": "Register by {date}",
+      "spots_aria": "{count} of {max} registered",
+      "empty_title": "No tournaments are open for registration right now",
+      "empty_body": "New tournaments appear every week. Browse the catalogue for running and Liga Tennisa tournaments — organisers can create their own.",
+      "empty_cta": "Browse tournaments"
+    },
+    "today": {
+      "eyebrow": "On court today",
+      "title": "Today's matches",
+      "eyebrow_around": "Match feed",
+      "title_around": "Upcoming and recent matches",
+      "subtitle_around": "No matches today — here are the next scheduled and the latest played ones.",
+      "all": "All matches",
+      "live": "{count, plural, one {# match live} other {# matches live}}",
+      "upcoming": "{count} upcoming",
+      "played": "{count} played",
+      "empty_title": "No matches yet",
+      "empty_body": "PlayTennis and Liga Tennisa tournament matches will show up here, with live scores and rating changes.",
+      "empty_cta": "Open the match feed"
     },
     "benefits": {
       "eyebrow": "01 — What you get",

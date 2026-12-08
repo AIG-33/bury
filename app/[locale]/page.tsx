@@ -4,14 +4,20 @@ import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { Link } from "@/i18n/routing";
-import { ArrowRight } from "lucide-react";
 import { LandingHero } from "@/components/landing/landing-hero";
+import { LandingTodayMatches } from "@/components/landing/landing-today-matches";
+import { LandingOpenTournaments } from "@/components/landing/landing-open-tournaments";
 import { BenefitsSection } from "@/components/landing/benefits-section";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { CoachCta } from "@/components/landing/coach-cta";
 import { FinalCta } from "@/components/landing/final-cta";
-import { TournamentCard } from "@/components/domain/tournament-card";
+import { loadLandingMatches, type LandingMatches } from "@/lib/matches/home-query";
+import { mixLandingTournaments, pickOpenTournaments } from "@/lib/tournaments/landing";
+import { loadOpenExternalTournaments } from "@/lib/external-tournaments/queries";
+import {
+  loadMyApplicationStatuses,
+  type MyApplicationStatus,
+} from "@/lib/tournaments/viewer-query";
 import { loadPublicTournaments } from "./tournaments/actions";
 
 type Props = {
@@ -38,6 +44,7 @@ type LandingHrefs = {
   tournaments: string;
   coaches: string;
   coachCta: string;
+  userId: string | null;
 };
 
 // Resolve all landing CTAs in one Supabase round-trip.
@@ -57,6 +64,7 @@ async function resolveLandingHrefs(): Promise<LandingHrefs> {
     tournaments: "/tournaments",
     coaches: "/coaches",
     coachCta: "/login",
+    userId: null,
   };
   try {
     const supabase = await createSupabaseServerClient();
@@ -80,6 +88,7 @@ async function resolveLandingHrefs(): Promise<LandingHrefs> {
       tournaments: "/me/tournaments",
       coaches: "/coaches",
       coachCta: isStaff ? "/coach/dashboard" : "/me/profile",
+      userId: user.id,
     };
   } catch {
     return fallback;
@@ -92,11 +101,21 @@ export default async function LandingPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("landing");
   const tDel = await getTranslations("accountDeletion");
-  const [hrefs, allPublic] = await Promise.all([
+  const now = new Date();
+  const [hrefs, allPublic, leagueOpen, todayMatches] = await Promise.all([
     resolveLandingHrefs(),
     loadPublicTournaments({ status: "all" }).catch(() => []),
+    loadOpenExternalTournaments().catch(() => []),
+    loadLandingMatches(now).catch((): LandingMatches => ({ scope: "around", matches: [] })),
   ]);
-  const openRegistration = allPublic.filter((tn) => tn.status === "registration").slice(0, 3);
+  const openTiles = pickOpenTournaments(allPublic, now);
+  const tournamentTiles = mixLandingTournaments(openTiles, leagueOpen, now);
+  const applications = hrefs.userId
+    ? await loadMyApplicationStatuses(
+        hrefs.userId,
+        openTiles.map((x) => x.tn.id),
+      )
+    : new Map<string, MyApplicationStatus>();
   const liveCount = allPublic.filter((tn) => tn.status === "in_progress").length;
 
   return (
@@ -114,28 +133,13 @@ export default async function LandingPage({ params, searchParams }: Props) {
         primaryCtaLabel={t(`hero.${hrefs.primaryLabelKey}`)}
         liveCount={liveCount}
       />
-      {openRegistration.length > 0 && (
-        <section className="page-shell !py-8 md:!py-10" aria-label={t("open_now.title")}>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="label-eyebrow">{t("open_now.eyebrow")}</p>
-              <h2 className="section-title mt-1">{t("open_now.title")}</h2>
-            </div>
-            <Link
-              href="/tournaments"
-              className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-bold text-grass-600 transition-colors hover:text-grass-800"
-            >
-              {t("open_now.all")}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
-            {openRegistration.map((tn) => (
-              <TournamentCard key={tn.id} tn={tn} locale={locale} />
-            ))}
-          </ul>
-        </section>
-      )}
+      <LandingTodayMatches locale={locale} data={todayMatches} now={now} />
+      <LandingOpenTournaments
+        locale={locale}
+        tiles={tournamentTiles}
+        authed={!!hrefs.userId}
+        applications={applications}
+      />
       <BenefitsSection
         ratingHref={hrefs.rating}
         findHref={hrefs.find}

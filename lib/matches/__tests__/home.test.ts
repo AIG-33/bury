@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedMatch, FeedPlayer } from "../feed";
-import { myUpcomingFromFeed, pickLiveMatches } from "../home";
+import { myUpcomingFromFeed, pickLiveMatches, pickTodayMatches } from "../home";
 
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 
@@ -91,5 +91,40 @@ describe("pickLiveMatches", () => {
       "p03",
       "p02",
     ]);
+  });
+});
+
+describe("pickTodayMatches", () => {
+  // NOW is 15:00 in Minsk; today there runs 2026-12-04T21:00Z … 2026-12-05T21:00Z.
+  const live = match("l", "2026-12-05T11:30:00.000Z", { status: "upcoming" });
+  const rows = [
+    match("y", "2026-12-04T20:00:00.000Z"),
+    match("e", "2026-12-04T21:30:00.000Z"),
+    match("p1", "2026-12-05T09:00:00.000Z"),
+    match("p2", "2026-12-05T10:00:00.000Z"),
+    live,
+    match("u1", "2026-12-05T13:00:00.000Z"),
+    match("u2", "2026-12-05T15:00:00.000Z"),
+    match("u3", "2026-12-05T17:00:00.000Z"),
+    match("u4", "2026-12-05T20:30:00.000Z"),
+    match("t", "2026-12-05T21:30:00.000Z"),
+  ];
+
+  it("keeps only today's Minsk day: live, then upcoming, then latest finished", () => {
+    const { matches, counts } = pickTodayMatches(rows, NOW, 6);
+    expect(matches.map((m) => m.id)).toEqual(["l", "u1", "u2", "u3", "p2", "p1"]);
+    expect(counts).toEqual({ live: 1, upcoming: 4, played: 3 });
+  });
+
+  it("skips never-scored rows that started long ago", () => {
+    const stale = match("s", "2026-12-05T02:00:00.000Z", { status: "upcoming" });
+    const tbd = match("tbd", "2026-12-04T21:00:00.000Z", { status: "upcoming", timeTbd: true });
+    const { matches, counts } = pickTodayMatches([stale, tbd], NOW);
+    expect(matches).toEqual([]);
+    expect(counts).toEqual({ live: 0, upcoming: 0, played: 0 });
+  });
+
+  it("is empty when nothing is scheduled today", () => {
+    expect(pickTodayMatches([rows[0], rows[9]], NOW).matches).toEqual([]);
   });
 });

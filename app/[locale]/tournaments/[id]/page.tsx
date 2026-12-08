@@ -693,7 +693,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
 
           {/* ── Sidebar: sticky registration card + organizer ── */}
           <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-            <Surface variant="card" as="section">
+            <Surface variant="card" as="section" id="apply" className="scroll-mt-24">
               <p
                 className={`inline-flex items-center gap-1.5 text-xs font-bold ${
                   tournament.status === "registration" ? "text-grass-600" : "text-ink-500"

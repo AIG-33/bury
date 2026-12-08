@@ -11,17 +11,48 @@ import {
   UPCOMING_GRACE_MS,
   myUpcomingFromFeed,
   pickLiveMatches,
+  pickTodayMatches,
   type MyUpcomingMatch,
+  type TodayMatches,
 } from "@/lib/matches/home";
 
 /** «Матчи сейчас» on the home screen: same «now» window as /m/matches. */
-export async function loadLiveMatches(now: Date = new Date()): Promise<FeedMatch[]> {
+export async function loadLiveMatches(
+  now: Date = new Date(),
+  opts?: { total?: number; upcoming?: number },
+): Promise<FeedMatch[]> {
   const feed = await loadMatchTimeline(DEFAULT_FEED_FILTERS, { kind: "around" }, now, {
     client: "anon",
     withTotal: false,
   });
   if (feed.failed) return [];
-  return pickLiveMatches(feed.matches, now);
+  return pickLiveMatches(feed.matches, now, opts);
+}
+
+export type LandingMatches =
+  | ({ scope: "today" } & TodayMatches)
+  /** Nothing today: the nearest upcoming / just finished ones of the feed. */
+  | { scope: "around"; matches: FeedMatch[] };
+
+/** «Матчи сегодня» under the web landing hero, falling back to the feed around now. */
+export async function loadLandingMatches(
+  now: Date = new Date(),
+  total = 6,
+): Promise<LandingMatches> {
+  const feed = await loadMatchTimeline(
+    { ...DEFAULT_FEED_FILTERS, period: "today" },
+    { kind: "around" },
+    now,
+    { client: "anon", withTotal: false },
+  );
+  if (!feed.failed) {
+    const today = pickTodayMatches(feed.matches, now, total);
+    if (today.matches.length > 0) return { scope: "today", ...today };
+  }
+  return {
+    scope: "around",
+    matches: await loadLiveMatches(now, { total, upcoming: Math.ceil(total / 2) }),
+  };
 }
 
 const UPCOMING_LIMIT = 8;
