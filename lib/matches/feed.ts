@@ -349,7 +349,7 @@ function player(
   return {
     name,
     ourId: id,
-    avatarUrl: avatar,
+    avatarUrl: avatar && /^https:\/\//u.test(avatar) ? avatar : null,
     externalUrl,
     ltId,
     eloDelta: null,

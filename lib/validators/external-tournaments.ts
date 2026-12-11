@@ -151,6 +151,8 @@ export const ExternalSyncStats = z.object({
       changed: count,
       attributed: count,
       pending: count,
+      /** Absent on runs before LT avatars were read. */
+      avatars: count.optional(),
     })
     .nullable()
     .optional(),

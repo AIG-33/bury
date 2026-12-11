@@ -7,6 +7,8 @@ import { PlayerEloDeltas, type PlayerEloDeltaLabels } from "@/components/match/e
 import { LiveBadge } from "@/components/match/live-badge";
 import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
 import { TennisBall } from "@/components/icons/tennis-ball";
+import { FallbackImg } from "@/components/ui/fallback-img";
+import { avatarSrc } from "@/lib/external-tournaments/lt-avatar";
 import { roundOfSize } from "@/lib/external-tournaments/rounds";
 import {
   feedPlayerHref,
@@ -58,21 +60,7 @@ export function SourceBadge({ source, t }: { source: FeedMatch["source"]; t: Mat
 
 function Avatar({ p, winner, size }: { p: FeedPlayer; winner: boolean; size: number }) {
   const ring = winner ? "ring-grass-400" : "ring-white";
-  if (p.avatarUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={p.avatarUrl}
-        alt=""
-        width={size}
-        height={size}
-        loading="lazy"
-        className={`shrink-0 rounded-full object-cover ring-2 ${ring}`}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return (
+  const initials = (
     <span
       aria-hidden
       className={`grid shrink-0 place-items-center rounded-full font-display font-bold ring-2 ${ring} ${
@@ -86,6 +74,18 @@ function Avatar({ p, winner, size }: { p: FeedPlayer; winner: boolean; size: num
     >
       {playerInitials(p.name)}
     </span>
+  );
+  if (!p.avatarUrl) return initials;
+  return (
+    <FallbackImg
+      src={avatarSrc(p.avatarUrl, size)}
+      fallback={initials}
+      width={size}
+      height={size}
+      loading="lazy"
+      className={`shrink-0 rounded-full object-cover ring-2 ${ring}`}
+      style={{ width: size, height: size }}
+    />
   );
 }
 

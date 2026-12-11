@@ -24,7 +24,7 @@ function fail(error: string, status: number) {
 
 // Suggestions for the «Игрок или турнир» search on /matches and /m/matches:
 // `?q=` → players + tournaments; `?tournament=<key>` → that one tournament
-// (chip label on the mobile screen). Public data only (names, own avatars,
+// (chip label on the mobile screen). Public data only (names, avatar URLs,
 // dates, match counts) — safe to cache at the CDN per query.
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;

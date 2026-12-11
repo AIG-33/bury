@@ -42,6 +42,9 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
+      // Liga Tennisa avatars (VK CDN), see lib/external-tournaments/lt-avatar.ts.
+      { protocol: "https", hostname: "**.userapi.com" },
+      { protocol: "https", hostname: "**.vkuserphoto.ru" },
     ],
   },
 };

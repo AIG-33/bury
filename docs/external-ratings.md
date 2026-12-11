@@ -29,6 +29,13 @@
 2. **Никакой PII upstream-аккаунта**. Мы НЕ сохраняем `email`, `phone`,
    `password_hash`, `last_password_reset` — даже если ligatennisa.com их
    возвращает в ответе (а он возвращает; см. §6 про безопасность).
+   Исключение — фото: снимок Elo (`lib/external-tournaments/lt-elo-sync.ts`)
+   хранит только URL аватара (`external_players.lt_avatar_url`, https, хосты
+   VK CDN / ligatennisa.com — `lt-avatar.ts`). Сам файл не копируется:
+   картинка грузится с CDN лиги (`referrerPolicy=no-referrer`), при ошибке —
+   инициалы. Убрал фото в ЛТ — следующий снимок очищает поле. ДР, Instagram,
+   телефоны и почта из страницы игрока по-прежнему не читаются. Привязанный
+   игрок без своего фото на PlayTennis показывается с фото из ЛТ.
 3. **Manual refresh only**. Никаких cron'ов на ligatennisa.com. Игрок сам
    жмёт «Обновить» на `/me/profile`. Это минимизирует трафик к
    upstream-API и лимитирует наше «правовое лицо» одним пользовательским

@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { z } from "zod";
+import { safeLtAvatarUrl } from "@/lib/external-tournaments/lt-avatar";
 import {
   highlightTokens,
   searchTokens,
@@ -114,7 +115,7 @@ export function parseSuggestionRows(data: unknown[] | null | undefined): PlayerS
     out.push({
       key: formatPlayerKey(key),
       name,
-      avatarUrl: key.kind === "pt" ? safeAvatar(r.avatar_url) : null,
+      avatarUrl: key.kind === "pt" ? safeAvatar(r.avatar_url) : safeLtAvatarUrl(r.avatar_url),
       isOurs: key.kind === "pt",
       matches: r.matches_count,
       ptMatches: r.pt_matches,

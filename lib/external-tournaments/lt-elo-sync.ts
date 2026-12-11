@@ -6,8 +6,9 @@
 // (both sides of each new score, for up to 72 h), then the stalest/never-read
 // players, up to `limit`. One small JSON per player
 // (`/_next/data/{buildId}/players/{id}.json`, ~2 KB); only the rating numbers
-// are parsed (lt-elo.ts), the rest of the payload — PII included — is dropped
-// unread. Failures are counted, never thrown: the sync must not fail on them.
+// (lt-elo.ts) and the avatar URL (lt-avatar.ts) are parsed, the rest of the
+// payload — PII included — is dropped unread. Failures are counted, never
+// thrown: the sync must not fail on them.
 // =============================================================================
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -34,6 +35,7 @@ import {
   type LtPlayerElo,
   type LtResultCandidate,
 } from "@/lib/external-tournaments/lt-elo";
+import { parseLtPlayerAvatar } from "@/lib/external-tournaments/lt-avatar";
 
 type DbError = { message: string } | null;
 
@@ -50,6 +52,8 @@ export type LtEloSyncStats = {
   changed: number;
   attributed: number;
   pending: number;
+  /** Players read this run who have a photo on the league. */
+  avatars: number;
 };
 
 export type LtEloSyncOptions = {
@@ -122,7 +126,9 @@ const wonBy = (m: MatchRow, playerId: string): boolean | null => {
   return m.winner_side === side;
 };
 
-async function fetchPlayerElo(externalId: string, buildId: string): Promise<LtPlayerElo | null> {
+type LtPlayerReading = { elo: LtPlayerElo | null; avatar: string | null | undefined };
+
+async function fetchPlayerElo(externalId: string, buildId: string): Promise<LtPlayerReading> {
   const url = `${LT_BASE_URL}/_next/data/${buildId}/players/${encodeURIComponent(externalId)}.json`;
   let resp: Response;
   try {
@@ -131,7 +137,8 @@ async function fetchPlayerElo(externalId: string, buildId: string): Promise<LtPl
     throw new LtUpstreamError("liga_tennisa_unreachable", 0, err);
   }
   if (!resp.ok) throw new LtUpstreamError("liga_tennisa_bad_status", resp.status);
-  return parseLtPlayerElo(await resp.json());
+  const json: unknown = await resp.json();
+  return { elo: parseLtPlayerElo(json), avatar: parseLtPlayerAvatar(json) };
 }
 
 const LeagueMatch = z.object({
@@ -193,6 +200,7 @@ export async function syncLtPlayerElo(
     changed: 0,
     attributed: 0,
     pending: 0,
+    avatars: 0,
     errors: [],
   };
 
@@ -375,17 +383,21 @@ export async function syncLtPlayerElo(
   };
 
   const process1 = async (p: PlayerRow) => {
-    const reading = await read(p.external_id);
+    const page = await read(p.external_id);
+    const reading = page.elo;
     const at = new Date().toISOString();
+    const avatar = page.avatar === undefined ? {} : { lt_avatar_url: page.avatar };
+    if (page.avatar) stats.avatars += 1;
     if (!reading) {
       stats.failed += 1;
       await service
         .from("external_players")
-        .update({ lt_elo_checked_at: at } as never)
+        .update({ lt_elo_checked_at: at, ...avatar } as never)
         .eq("id", p.id);
       return;
     }
     const update: Record<string, unknown> = {
+      ...avatar,
       lt_elo_checked_at: at,
       lt_rank: reading.singles.rank,
       lt_doubles_rank: reading.doubles.rank,

@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Loader2, Search, Trophy, X } from "lucide-react";
 import { TennisBall } from "@/components/icons/tennis-ball";
+import { FallbackImg } from "@/components/ui/fallback-img";
 import { cn } from "@/lib/utils";
+import { avatarSrc } from "@/lib/external-tournaments/lt-avatar";
 import { playerInitials } from "@/lib/matches/feed";
 import { PLAYER_QUERY_MIN, type PlayerSuggestion } from "@/lib/matches/player-search";
 import { highlightTokens, searchTokens, type HighlightPart } from "@/lib/matches/text-search";
@@ -27,20 +29,7 @@ type Option =
 const EMPTY: Suggestions = { players: [], tournaments: [] };
 
 function Avatar({ p, size }: { p: PlayerSuggestion; size: number }) {
-  if (p.avatarUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={p.avatarUrl}
-        alt=""
-        width={size}
-        height={size}
-        className="shrink-0 rounded-full bg-ink-100 object-cover ring-2 ring-white"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return (
+  const initials = (
     <span
       aria-hidden
       className={cn(
@@ -51,6 +40,17 @@ function Avatar({ p, size }: { p: PlayerSuggestion; size: number }) {
     >
       {playerInitials(p.name)}
     </span>
+  );
+  if (!p.avatarUrl) return initials;
+  return (
+    <FallbackImg
+      src={avatarSrc(p.avatarUrl, size)}
+      fallback={initials}
+      width={size}
+      height={size}
+      className="shrink-0 rounded-full bg-ink-100 object-cover ring-2 ring-white"
+      style={{ width: size, height: size }}
+    />
   );
 }
 

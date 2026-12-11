@@ -8,13 +8,14 @@ import {
   type LtEloHistoryRow,
   type LtEloPoint,
 } from "@/lib/external-tournaments/lt-elo";
+import { safeLtAvatarUrl } from "@/lib/external-tournaments/lt-avatar";
 import { ExternalMatchScore } from "@/lib/validators/external-tournaments";
 import { lookupEloBefore } from "@/lib/matches/elo-delta";
 import { loadLtEloDeltas } from "@/lib/matches/elo-delta-query";
 
 // Our mirror card of a Liga Tennisa player (/players/lt/[externalId]): the
 // league Elo we observed, its archive, and the player's mirrored matches.
-// Public data only (ids, names, numbers) — same tables the LT pages read.
+// Public data only (ids, names, numbers, avatar URL) — same tables the LT pages read.
 
 const LtPlayerRow = z.object({
   id: z.string().uuid(),
@@ -28,6 +29,11 @@ const LtPlayerRow = z.object({
   lt_elo_checked_at: z.string().nullable(),
   lt_elo_diff: z.number().int().nullable().optional(),
   lt_doubles_elo_diff: z.number().int().nullable().optional(),
+  lt_avatar_url: z
+    .string()
+    .nullish()
+    .transform((v) => safeLtAvatarUrl(v))
+    .optional(),
 });
 
 const LtMatchRow = z.object({
@@ -81,7 +87,7 @@ export type LtPlayerCard = {
 };
 
 const PLAYER_COLUMNS =
-  "id, external_id, display_name, profile_url, lt_elo, lt_doubles_elo, lt_rank, lt_doubles_rank, lt_elo_checked_at, lt_elo_diff, lt_doubles_elo_diff";
+  "id, external_id, display_name, profile_url, lt_elo, lt_doubles_elo, lt_rank, lt_doubles_rank, lt_elo_checked_at, lt_elo_diff, lt_doubles_elo_diff, lt_avatar_url";
 const MATCH_COLUMNS =
   "id, played_at, side1_player1_id, side1_player2_id, side2_player1_id, side2_player2_id, score_text, score, winner_side, tournament:external_tournaments(external_id, name, starts_on)";
 const MATCH_LIMIT = 400;

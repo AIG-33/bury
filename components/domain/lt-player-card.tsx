@@ -3,6 +3,7 @@ import { ExternalLink, Trophy, Users } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { MatchScoreTiles } from "@/components/domain/match-score";
+import { MPhotoHero } from "@/components/mobile/m-photo-hero";
 import { EloDeltaBadge, RatingAtMatch } from "@/components/match/elo-delta-badge";
 import { ExternalEloChart, type ExternalEloPoint } from "@/components/rating/external-elo-chart";
 import { getChartPointCopy } from "@/components/rating/chart-point-copy";
@@ -75,7 +76,10 @@ export async function LtEloChartBlock({ card, locale }: { card: LtPlayerCard; lo
   );
 }
 
-/** Current league Elo per discipline with the place in the league ranking. */
+/**
+ * Current league Elo per discipline with the place in the league ranking.
+ * Sits next to the photo, so it stays compact until there is room (md+, web).
+ */
 export function LtEloNumbers({
   card,
   t,
@@ -90,17 +94,29 @@ export function LtEloNumbers({
     { label: t("singles"), elo: p.lt_elo, rank: p.lt_rank },
     { label: t("doubles"), elo: p.lt_doubles_elo, rank: p.lt_doubles_rank },
   ];
+  const wide = (cls: string) => (compact ? "" : cls);
   return (
-    <dl className="grid grid-cols-2 gap-2">
+    <dl className={`grid grid-cols-2 gap-1.5 ${wide("md:gap-2")}`}>
       {cells.map((c) => (
-        <div key={c.label} className="rounded-[14px] bg-white/10 px-3 py-2">
-          <dt className="text-[10.5px] font-bold uppercase tracking-wide opacity-75">{c.label}</dt>
+        <div
+          key={c.label}
+          className={`min-w-0 rounded-[14px] bg-white/10 px-2 py-1.5 ${wide("md:px-3 md:py-2")}`}
+        >
+          <dt
+            className={`truncate text-[9.5px] font-bold uppercase tracking-normal opacity-75 ${wide(
+              "md:text-[10.5px] md:tracking-wide",
+            )}`}
+          >
+            {c.label}
+          </dt>
           <dd
-            className={`font-display font-extrabold tabular-nums ${compact ? "text-[20px]" : "text-[26px]"}`}
+            className={`font-display text-[20px] font-extrabold tabular-nums ${wide("md:text-[26px]")}`}
           >
             {c.elo ?? "—"}
           </dd>
-          <dd className="text-[11px] font-semibold tabular-nums opacity-75">
+          <dd
+            className={`truncate text-[10.5px] font-semibold tabular-nums opacity-75 ${wide("md:text-[11px]")}`}
+          >
             {c.rank ? t("rank", { n: c.rank }) : c.elo == null ? t("no_elo") : "\u00a0"}
           </dd>
         </div>
@@ -296,28 +312,39 @@ export async function LtPlayerCardView({
         }`}
         style={{ background: LT_GRADIENT }}
       >
-        <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-[9px] py-[4px] text-[10px] font-bold uppercase leading-none tracking-wide text-white/90">
-          {t("badge")}
-        </span>
-        <h1
-          className={`font-display font-extrabold leading-[1.12] tracking-[-0.4px] ${
-            mobile ? "mt-3 text-[24px]" : "mt-4 text-[30px] md:text-[36px]"
-          }`}
+        <MPhotoHero
+          name={p.display_name}
+          avatarUrl={p.lt_avatar_url}
+          tone="lt"
+          size={mobile ? "md" : "lg"}
         >
-          {p.display_name}
-        </h1>
-        <div className={`mt-4 ${mobile ? "" : "max-w-[460px]"}`}>
-          <p className="mb-2 inline-flex items-center gap-1 text-[12px] font-bold text-white/85">
-            {t("elo_title")}
-            <HelpTooltip term="lt_elo" />
-          </p>
-          <LtEloNumbers card={card} t={t} compact={mobile} />
-          {checked ? (
-            <p className="mt-2 text-[11px] font-semibold tabular-nums text-white/65">
-              {t("checked", { date: checked })}
+          <div className="min-w-0">
+            <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-white/15 px-[9px] py-[4px] text-[10px] font-bold uppercase leading-none tracking-wide text-white/90">
+              {t("badge")}
+            </span>
+            <h1
+              className={`break-words font-display font-extrabold leading-[1.12] tracking-[-0.4px] ${
+                mobile
+                  ? "mt-2 line-clamp-3 text-[19px] min-[390px]:text-[20px]"
+                  : "mt-2 text-[22px] md:mt-4 md:text-[34px]"
+              }`}
+            >
+              {p.display_name}
+            </h1>
+          </div>
+          <div className={`mt-auto ${mobile ? "" : "md:max-w-[460px]"}`}>
+            <p className="mb-1.5 inline-flex items-center gap-1 text-[12px] font-bold text-white/85">
+              {t("elo_title")}
+              <HelpTooltip term="lt_elo" />
             </p>
-          ) : null}
-        </div>
+            <LtEloNumbers card={card} t={t} compact={mobile} />
+            {checked ? (
+              <p className="mt-1.5 text-[11px] font-semibold tabular-nums text-white/65">
+                {t("checked", { date: checked })}
+              </p>
+            ) : null}
+          </div>
+        </MPhotoHero>
         <a
           href={p.profile_url}
           target="_blank"

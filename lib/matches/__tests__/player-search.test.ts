@@ -67,7 +67,23 @@ describe("PlayerSearchQuery", () => {
 });
 
 describe("parseSuggestionRows", () => {
-  it("maps rows, keeps avatars only for our https URLs, drops broken rows", () => {
+  it("keeps a league avatar of an LT-only player from the league's CDN", () => {
+    const [row] = parseSuggestionRows([
+      {
+        player_key: "lt:2472",
+        player_id: null,
+        lt_external_id: "2472",
+        display_name: "Анна Кулеш",
+        avatar_url: "https://sun9-47.userapi.com/impg/a/b.jpg?size=1619x2160&sign=x",
+        matches_count: 3,
+        pt_matches: 0,
+        lt_matches: 3,
+      },
+    ]);
+    expect(row.avatarUrl).toBe("https://sun9-47.userapi.com/impg/a/b.jpg?size=1619x2160&sign=x");
+  });
+
+  it("maps rows, keeps https avatars (LT-only: league CDN hosts), drops broken rows", () => {
     const rows = parseSuggestionRows([
       {
         player_key: `pt:${UUID}`,
