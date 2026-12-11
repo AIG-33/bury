@@ -82,6 +82,7 @@ A feature is **NOT done** unless ALL of these are true:
 - Use `uuid` PKs (`gen_random_uuid()`).
 - `created_at` / `updated_at` columns on every table; `updated_at` via trigger.
 - JSONB columns have a Zod schema in `lib/validators/`.
+- After creating (or replacing) a view in `public`, revoke all but SELECT from `anon`/`authenticated` in the same migration (`revoke insert, update, delete, truncate, references, trigger on public.<view> from anon, authenticated;`) — Supabase default privileges grant them ALL, and an auto-updatable view writes the base table bypassing RLS. Enforced by `lib/db-lint/view-grants.ts` (runs in `npm test`); live check: `npm run db:check-view-grants` (needs `SUPABASE_DB_URL`).
 - Long-running computations (Elo recalc, draw generation) go through Postgres functions or Edge Functions, NOT Server Actions.
 
 ## 8. Help-panel content rules
