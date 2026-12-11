@@ -1,24 +1,49 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
-import { Bell, CalendarDays, ChevronRight, Trophy, Users } from "lucide-react";
+import {
+  BadgeCheck,
+  Bell,
+  CalendarDays,
+  CheckCheck,
+  ChevronRight,
+  ClipboardList,
+  GraduationCap,
+  KeyRound,
+  Trophy,
+  UserCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MAvatar, MContent, MEmptyState, MEyebrow, MSubHeader } from "@/components/mobile/m-ui";
-import { loadPendingProposals } from "@/lib/notifications/attention";
+import {
+  ACTIONABLE_SOURCES,
+  ATTENTION_HREFS,
+  attentionTotal,
+  dedupeOutboxRows,
+  isUnreadNotification,
+  loadAttentionCounts,
+  loadLiveScoreApprovals,
+  loadPendingProposals,
+} from "@/lib/notifications/attention";
 import { TennisBallIcon } from "@/components/mobile/m-icons";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { notificationHref } from "@/lib/notifications/link";
 import { MY_MATCH_TEMPLATES, type MyMatchTemplate } from "@/lib/notifications/my-matches";
 import { myMatchMessage } from "@/lib/notifications/my-match-copy";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
+import { MarkNotificationsSeen } from "./mark-seen";
 
 // =============================================================================
 // Screen «Уведомления» (design «PlayTennis Screens», экран G).
-// Grouped by time (Сегодня / Ранее); the icon badge encodes the type
-// (игра / занятие / турнир / клуб), fresh items get a green dot. Source —
-// the `notifications_outbox` table (RLS: recipient reads their own rows).
-// One event may be queued to several channels — rows are de-duplicated by
-// template + payload.
+// «Требует внимания» on top: every actionable attention source (proposals,
+// score confirmations, live-score approvals, applications, offers) with its
+// action — the same counts as the «Ещё» badges. Below, the feed: «Новые»
+// (unread since the last visit — opening the screen marks them read), then
+// Сегодня / Ранее. The icon badge encodes the type (игра / занятие / турнир /
+// клуб). Source — `notifications_outbox` (RLS: recipient reads their own
+// rows); one event queued to several channels is shown once.
 // =============================================================================
 
 type Props = { params: Promise<{ locale: string }> };
@@ -99,7 +124,8 @@ export default async function MobileNotificationsPage({ params }: Props) {
     );
   }
 
-  const [{ data: rows }, pendingProposals] = await Promise.all([
+  const now = new Date();
+  const [{ data: rows }, pendingProposals, counts, profileRes, liveApprovals] = await Promise.all([
     supabase
       .from("notifications_outbox")
       .select("id, template, payload, link_url, created_at")
@@ -115,16 +141,110 @@ export default async function MobileNotificationsPage({ params }: Props) {
       }> | null;
     }>,
     loadPendingProposals(supabase, user.id),
+    loadAttentionCounts(supabase, user.id, now),
+    supabase
+      .from("profiles")
+      .select("notifications_seen_at")
+      .eq("id", user.id)
+      .maybeSingle() as unknown as Promise<{
+      data: { notifications_seen_at: string | null } | null;
+    }>,
+    loadLiveScoreApprovals(supabase, user.id, now),
   ]);
+  const seenAt = profileRes.data?.notifications_seen_at ?? null;
 
-  // De-duplicate multi-channel copies of the same event.
-  const seen = new Set<string>();
-  const items = (rows ?? []).filter((row) => {
-    const key = `${row.template}:${JSON.stringify(row.payload ?? null)}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const liveTournamentNames = new Map<string, string>();
+  if (liveApprovals.length > 0) {
+    const { data: tours } = (await supabase
+      .from("tournaments")
+      .select("id, name")
+      .in("id", Array.from(new Set(liveApprovals.map((a) => a.tournament_id))))) as {
+      data: Array<{ id: string; name: string }> | null;
+    };
+    for (const row of tours ?? []) liveTournamentNames.set(row.id, row.name);
+  }
+
+  const items = dedupeOutboxRows(rows ?? []);
+  const attentionCount = attentionTotal(counts, ACTIONABLE_SOURCES);
+
+  type ActionRow = {
+    key: string;
+    icon: LucideIcon;
+    title: string;
+    body: string | null;
+    cta: string;
+    href: string;
+  };
+  const actionRows: ActionRow[] = [
+    ...(counts.score_confirmations > 0
+      ? [
+          {
+            key: "score",
+            icon: CheckCheck,
+            title: t("notifications.act_score_title"),
+            body: t("notifications.act_score_body", { count: counts.score_confirmations }),
+            cta: t("notifications.act_confirm"),
+            href: ATTENTION_HREFS.score_confirmations,
+          },
+        ]
+      : []),
+    ...liveApprovals.map((a) => ({
+      key: `live-${a.match_id}`,
+      icon: BadgeCheck,
+      title: t("notifications.act_live_title"),
+      body: liveTournamentNames.get(a.tournament_id) ?? null,
+      cta: t("notifications.act_approve"),
+      href: `/m/live/${a.match_id}`,
+    })),
+    ...(counts.tournament_applications > 0
+      ? [
+          {
+            key: "tournament-apps",
+            icon: ClipboardList,
+            title: t("notifications.act_tournament_apps_title"),
+            body: t("notifications.act_apps_body", { count: counts.tournament_applications }),
+            cta: t("notifications.act_review"),
+            href: ATTENTION_HREFS.tournament_applications,
+          },
+        ]
+      : []),
+    ...(counts.club_requests > 0
+      ? [
+          {
+            key: "club-requests",
+            icon: KeyRound,
+            title: t("notifications.act_club_requests_title"),
+            body: t("notifications.act_apps_body", { count: counts.club_requests }),
+            cta: t("notifications.act_review"),
+            href: ATTENTION_HREFS.club_requests,
+          },
+        ]
+      : []),
+    ...(counts.club_ownership_offers > 0
+      ? [
+          {
+            key: "ownership",
+            icon: UserCheck,
+            title: t("notifications.act_ownership_title"),
+            body: null,
+            cta: t("home.attention_reply"),
+            href: ATTENTION_HREFS.club_ownership_offers,
+          },
+        ]
+      : []),
+    ...(counts.coach_applications > 0
+      ? [
+          {
+            key: "coach-apps",
+            icon: GraduationCap,
+            title: t("notifications.act_coach_apps_title"),
+            body: t("notifications.act_apps_body", { count: counts.coach_applications }),
+            cta: t("notifications.act_review"),
+            href: ATTENTION_HREFS.coach_applications,
+          },
+        ]
+      : []),
+  ];
 
   const dayKeyFmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Minsk",
@@ -143,10 +263,11 @@ export default async function MobileNotificationsPage({ params }: Props) {
     timeZone: "Europe/Minsk",
   });
 
-  const now = new Date();
   const todayKey = dayKeyFmt.format(now);
-  const today = items.filter((r) => dayKeyFmt.format(new Date(r.created_at)) === todayKey);
-  const earlier = items.filter((r) => dayKeyFmt.format(new Date(r.created_at)) !== todayKey);
+  const unread = items.filter((r) => isUnreadNotification(r, seenAt, now));
+  const read = items.filter((r) => !isUnreadNotification(r, seenAt, now));
+  const today = read.filter((r) => dayKeyFmt.format(new Date(r.created_at)) === todayKey);
+  const earlier = read.filter((r) => dayKeyFmt.format(new Date(r.created_at)) !== todayKey);
 
   const renderRow = (row: (typeof items)[number]) => {
     const payload = PayloadSchema.safeParse(row.payload);
@@ -174,7 +295,7 @@ export default async function MobileNotificationsPage({ params }: Props) {
       linkUrl: row.link_url,
       mobile: true,
     });
-    const fresh = now.getTime() - Date.parse(row.created_at) < 48 * 3600_000;
+    const fresh = isUnreadNotification(row, seenAt, now);
     const isToday = dayKeyFmt.format(new Date(row.created_at)) === todayKey;
 
     const tone = row.template.startsWith("booking")
@@ -247,18 +368,17 @@ export default async function MobileNotificationsPage({ params }: Props) {
     <div className="flex min-h-dvh flex-col">
       {header}
       <MContent className="flex-1 pt-4">
-        {pendingProposals.length > 0 ? (
-          <div className="mb-5">
+        {counts.notifications > 0 ? <MarkNotificationsSeen /> : null}
+        {attentionCount > 0 ? (
+          <div id="attention" className="mb-5 scroll-mt-4">
             <div className="mb-2 flex items-center gap-2">
-              <MEyebrow>{t("home.attention_eyebrow")}</MEyebrow>
-              <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-clay-500 px-1 font-display text-[10px] font-extrabold leading-none text-white">
-                {pendingProposals.length}
-              </span>
+              <MEyebrow>{t("notifications.attention_eyebrow")}</MEyebrow>
+              <CountPill value={attentionCount} />
             </div>
             <ul className="space-y-[8px]">
               {pendingProposals.map((p) => (
                 <li key={p.match_id}>
-                  <div className="flex items-center gap-3 rounded-[15px] border border-[rgba(204,90,79,0.25)] bg-white p-[13px] shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
+                  <div className={ACTION_CARD}>
                     <MAvatar name={p.from_name} url={p.from_avatar} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[13.5px] font-extrabold leading-[1.3] text-ink-900">
@@ -272,27 +392,60 @@ export default async function MobileNotificationsPage({ params }: Props) {
                         </p>
                       ) : null}
                     </div>
-                    <Link
-                      href={"/me/find/proposals" as never}
-                      className="shrink-0 rounded-[11px] bg-grass-600 px-3.5 py-2 font-display text-[12.5px] font-extrabold text-white transition-opacity active:opacity-85"
-                    >
+                    <Link href={ATTENTION_HREFS.proposals as never} className={ACTION_CTA}>
                       {t("home.attention_reply")}
                     </Link>
                   </div>
                 </li>
               ))}
+              {actionRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <li key={row.key}>
+                    <div className={ACTION_CARD}>
+                      <span className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-[11px] bg-clay-50 text-clay-500">
+                        <Icon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13.5px] font-extrabold leading-[1.3] text-ink-900">
+                          {row.title}
+                        </p>
+                        {row.body ? (
+                          <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
+                            {row.body}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link href={row.href as never} className={ACTION_CTA}>
+                        {row.cta}
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}
         {items.length === 0 ? (
-          <MEmptyState
-            title={t("notifications.empty_title")}
-            body={t("notifications.empty_body")}
-            cta={t("home.qa_find")}
-            href="/m/game"
-          />
+          attentionCount > 0 ? null : (
+            <MEmptyState
+              title={t("notifications.empty_title")}
+              body={t("notifications.empty_body")}
+              cta={t("home.qa_find")}
+              href="/m/game"
+            />
+          )
         ) : (
           <div className="space-y-5">
+            {unread.length > 0 ? (
+              <div>
+                <div className="mb-2 flex items-center gap-2">
+                  <MEyebrow>{t("notifications.group_new")}</MEyebrow>
+                  <CountPill value={counts.notifications} />
+                </div>
+                <ul className="space-y-[8px]">{unread.map(renderRow)}</ul>
+              </div>
+            ) : null}
             {today.length > 0 ? (
               <div>
                 <MEyebrow className="mb-2">{t("notifications.group_today")}</MEyebrow>
@@ -310,5 +463,19 @@ export default async function MobileNotificationsPage({ params }: Props) {
       </MContent>
       {tabBar}
     </div>
+  );
+}
+
+const ACTION_CARD =
+  "flex items-center gap-3 rounded-[15px] border border-[rgba(204,90,79,0.25)] bg-white p-[13px] shadow-[0_1px_2px_rgba(20,60,30,0.04)]";
+const ACTION_CTA =
+  "shrink-0 rounded-[11px] bg-grass-600 px-3.5 py-2 font-display text-[12.5px] font-extrabold text-white transition-opacity active:opacity-85";
+
+function CountPill({ value }: { value: number }) {
+  if (value <= 0) return null;
+  return (
+    <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-clay-500 px-1 font-display text-[10px] font-extrabold tabular-nums leading-none text-white">
+      {value > 9 ? "9+" : value}
+    </span>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Link, usePathname } from "@/i18n/routing";
 import { Home, LayoutGrid, Trophy, type LucideIcon } from "lucide-react";
 import { ScoreboardIcon } from "./m-icons";
 import { MPlayFab, type MPlaySheetLabels } from "./m-play-sheet";
+import { useAttentionCount } from "./attention-badge";
 
 // =============================================================================
 // Bottom tab bar (design «PlayTennis Navigation»): 5 slots —
@@ -137,33 +137,9 @@ function TabLink({
   );
 }
 
-// Module-level cache so the badge doesn't flicker to 0 on every navigation
-// (the tab bar remounts per page).
-let lastAttentionCount = 0;
-
-function useAttentionBadge(authed: boolean): number {
-  const [count, setCount] = useState(lastAttentionCount);
-  useEffect(() => {
-    if (!authed) return;
-    let cancelled = false;
-    fetch("/api/attention")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { count?: number } | null) => {
-        if (cancelled || !data || typeof data.count !== "number") return;
-        lastAttentionCount = data.count;
-        setCount(data.count);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [authed]);
-  return authed ? count : 0;
-}
-
 export function MTabBar({ labels, playLabels, authed }: Props) {
   const pathname = usePathname();
-  const attention = useAttentionBadge(authed);
+  const attention = useAttentionCount(authed);
 
   return (
     <nav

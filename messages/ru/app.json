@@ -901,7 +901,11 @@
     "menu_close": "Закрыть меню",
     "group_personal": "Личное",
     "group_public": "Клуб",
-    "tab_home": "Главная"
+    "tab_home": "Главная",
+    "notifications": "Уведомления",
+    "organized_tournaments": "Заявки в мои турниры",
+    "manage_clubs": "Заявки в мои клубы",
+    "coach_applications": "Заявки тренеров"
   },
   "coachNav": {
     "dashboard": "Кабинет",
@@ -5211,7 +5215,8 @@
       "live_eyebrow": "Матчи сейчас",
       "live_all": "Все матчи",
       "live_empty_title": "Сейчас матчей нет",
-      "live_empty_body": "Ближайшие и только что сыгранные матчи появятся здесь. Вся лента — во вкладке «Матчи»."
+      "live_empty_body": "Ближайшие и только что сыгранные матчи появятся здесь. Вся лента — во вкладке «Матчи».",
+      "notifications_aria_count": "Уведомления: требует внимания — {count}"
     },
     "ratingHistory": {
       "pt_title": "Эло PlayTennis",
@@ -5566,7 +5571,9 @@
       "elo_doubles": "Пара {elo}",
       "guest_title": "Ты ещё не вошёл",
       "guest_body": "Войди, чтобы играть и следить за рейтингом",
-      "all_matches": "Все матчи · лента"
+      "all_matches": "Все матчи · лента",
+      "confirm_scores": "Подтверди счёт",
+      "approve_live_scores": "Утверди лайв-счёт"
     },
     "rating": {
       "title": "Рейтинг",
@@ -5664,7 +5671,20 @@
       "tpl_my_match_result": "Результат матча",
       "tpl_my_match_elo": "Изменение Эло Лиги тенниса",
       "tpl_generic": "Новое уведомление",
-      "detail_match": "{tournament} — против {opponent}"
+      "detail_match": "{tournament} — против {opponent}",
+      "attention_eyebrow": "Требует внимания",
+      "group_new": "Новые",
+      "act_score_title": "Подтверди счёт матча",
+      "act_score_body": "{count, plural, one {# матч ждёт} few {# матча ждут} many {# матчей ждут} other {# матча ждут}} твоего подтверждения",
+      "act_confirm": "Подтвердить",
+      "act_live_title": "Утверди лайв-счёт турнирного матча",
+      "act_approve": "Утвердить",
+      "act_tournament_apps_title": "Заявки в твои турниры",
+      "act_apps_body": "{count, plural, one {# заявка ждёт} few {# заявки ждут} many {# заявок ждут} other {# заявки ждут}} решения",
+      "act_review": "Рассмотреть",
+      "act_club_requests_title": "Заявки в твои клубы",
+      "act_ownership_title": "Тебе предлагают управление клубом",
+      "act_coach_apps_title": "Заявки тренеров на модерации"
     },
     "settings": {
       "title": "Настройки",
@@ -6060,5 +6080,19 @@
     "cta_start": "Вести счёт",
     "cta_open": "Лайв-счёт",
     "record_live_cta": "Играем сейчас — вести счёт онлайн"
+  },
+  "attention": {
+    "title": "Требует внимания",
+    "hint": "Каждая строка открывает место, где это нужно сделать.",
+    "sources": {
+      "proposals": "Предложения матчей",
+      "score_confirmations": "Подтвердить счёт матча",
+      "live_score_approvals": "Утвердить лайв-счёт турнирного матча",
+      "tournament_applications": "Заявки в мои турниры",
+      "club_requests": "Заявки в мои клубы",
+      "club_ownership_offers": "Предложение управлять клубом",
+      "coach_applications": "Заявки тренеров",
+      "notifications": "Новые уведомления"
+    }
   }
 }

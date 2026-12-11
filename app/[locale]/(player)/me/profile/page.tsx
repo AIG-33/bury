@@ -18,6 +18,8 @@ import { loadPlayerLtMatches } from "@/lib/rating/my-matches-query";
 import { getMyMatchRowLabels } from "@/components/rating/my-match-row-labels";
 import { withMyMatchRatings } from "@/lib/rating/at-match-query";
 import { WEEKDAYS, TIME_SLOTS } from "@/lib/profile/schema";
+import { AttentionSummary } from "@/components/domain/attention-summary";
+import { loadMyAttention } from "@/lib/notifications/attention-server";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -42,6 +44,7 @@ export default async function ProfilePage({ params }: Props) {
     ratingTabDoubles,
     ltMatches,
     rowLabels,
+    attention,
   ] = await Promise.all([
     loadMyExternalRating(),
     loadTelegramLinkState(),
@@ -50,6 +53,7 @@ export default async function ProfilePage({ params }: Props) {
     loadMyRatingTab("doubles", { historyLimit: 1, matchesLimit: 10 }),
     loadPlayerLtMatches(profile.id, { surface: "web", limit: 10 }),
     getMyMatchRowLabels(),
+    loadMyAttention(),
   ]);
   const ltTiles = ltMatches ? ltEloTiles(ltMatches.card) : null;
   const recentMatches = await withMyMatchRatings(
@@ -299,6 +303,8 @@ export default async function ProfilePage({ params }: Props) {
           ))}
         </dl>
       </section>
+
+      {attention ? <AttentionSummary counts={attention} /> : null}
 
       {/* Spec §4.6: recent matches + achievements + ELO mini-chart. */}
       <ProfileOverview

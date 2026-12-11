@@ -1,13 +1,16 @@
 "use server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { loadAttentionCounts } from "@/lib/notifications/attention";
 
 export type CoachDashboardData = {
   kpi: {
     players_active_30d: number;
     tournaments_active: number;
     bookings_next_7d: number;
+    /** Incoming proposals + friendly scores to confirm (lib/notifications/attention.ts). */
     pending_match_confirmations: number;
+    pending_href: string;
   };
   today: Array<{
     booking_id: string;
@@ -219,6 +222,17 @@ export async function loadCoachDashboard(): Promise<
     }),
   );
 
+  // The KPI counts only what the coach can act on and opens the page listing
+  // exactly those entries (both kinds together → the attention block).
+  const attention = await loadAttentionCounts(supabase, me.id);
+  const pendingTotal = attention.proposals + attention.score_confirmations;
+  const pendingHref =
+    attention.proposals > 0 && attention.score_confirmations > 0
+      ? "/m/notifications#attention"
+      : attention.proposals > 0
+        ? "/me/find/proposals"
+        : "/me/matches";
+
   // Recent activity: last 10 bookings + last 5 reviews about this coach.
   const recent_activity: CoachDashboardData["recent_activity"] = [];
   for (const b of (bookings7d ?? []).slice(0, 5)) {
@@ -253,7 +267,8 @@ export async function loadCoachDashboard(): Promise<
         players_active_30d: activePlayers.size,
         tournaments_active: tournamentsActive ?? 0,
         bookings_next_7d: bookings7d?.length ?? 0,
-        pending_match_confirmations: pending_matches.length,
+        pending_match_confirmations: pendingTotal,
+        pending_href: pendingHref,
       },
       today,
       next_7_days,

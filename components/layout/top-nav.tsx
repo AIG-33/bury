@@ -9,6 +9,12 @@ import { ProfileMenu } from "./profile-menu";
 import { MobileMenu, type MobileMenuItem } from "./mobile-menu";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { telegramBotUrl } from "@/lib/telegram/bot-link";
+import {
+  ATTENTION_HREFS,
+  attentionTotal,
+  type AttentionCounts,
+} from "@/lib/notifications/attention";
+import { loadMyAttention } from "@/lib/notifications/attention-server";
 
 // Top navigation — variant A "4 pillars + Profile".
 // -------------------------------------------------
@@ -35,7 +41,7 @@ export async function TopNav() {
 
   let isCoach = false;
   let isAdmin = false;
-  let pendingProposals = 0;
+  let attention: AttentionCounts | null = null;
   if (user) {
     const { data } = (await supabase
       .from("profiles")
@@ -45,18 +51,51 @@ export async function TopNav() {
     isCoach = data?.is_coach ?? false;
     isAdmin = data?.is_admin ?? false;
 
-    // Unread match proposals → red badge on the Profile dropdown.
-    // Only count rows where the viewer is the RECIPIENT (p2_id) of a still-
-    // pending friendly proposal — that's the only state where the user has
-    // an action to take.
-    const { count } = (await supabase
-      .from("matches")
-      .select("id", { count: "exact", head: true })
-      .eq("p2_id", user.id)
-      .eq("outcome", "proposed")
-      .is("tournament_id", null)) as { count: number | null };
-    pendingProposals = count ?? 0;
+    attention = await loadMyAttention();
   }
+
+  // Every attention source gets a badged item that opens where its entries
+  // are; the Profile trigger shows their sum (lib/notifications/attention.ts).
+  // Sources without a permanent menu entry appear only while non-zero.
+  const a = attention;
+  const totalBadge = a ? attentionTotal(a) : 0;
+  type AttentionItem = { href: string; label: string; badge: number };
+  const attentionItems: AttentionItem[] = a
+    ? [
+        {
+          href: ATTENTION_HREFS.notifications,
+          label: t("notifications"),
+          badge: a.notifications + a.live_score_approvals,
+        },
+        ...(a.tournament_applications > 0
+          ? [
+              {
+                href: ATTENTION_HREFS.tournament_applications,
+                label: t("organized_tournaments"),
+                badge: a.tournament_applications,
+              },
+            ]
+          : []),
+        ...(a.club_requests > 0
+          ? [
+              {
+                href: ATTENTION_HREFS.club_requests,
+                label: t("manage_clubs"),
+                badge: a.club_requests,
+              },
+            ]
+          : []),
+        ...(a.coach_applications > 0
+          ? [
+              {
+                href: ATTENTION_HREFS.coach_applications,
+                label: t("coach_applications"),
+                badge: a.coach_applications,
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   // Mobile menu mirrors the desktop split. Personal items (only for authed
   // users) sit on top, then the public 4 pillars, then secondary public
@@ -84,16 +123,27 @@ export async function TopNav() {
   ];
   const mobileItems: MobileMenuItem[] = user
     ? [
+        ...attentionItems.map((it) => ({ group: "personal" as const, ...it })),
         { group: "personal", href: "/me/profile", label: t("my_profile") },
-        { group: "personal", href: "/me/clubs", label: t("my_clubs") },
+        {
+          group: "personal",
+          href: ATTENTION_HREFS.club_ownership_offers,
+          label: t("my_clubs"),
+          badge: a?.club_ownership_offers ?? 0,
+        },
         { group: "personal", href: "/me/find", label: t("my_finder") },
         {
           group: "personal",
-          href: "/me/find/proposals",
+          href: ATTENTION_HREFS.proposals,
           label: t("my_proposals"),
-          badge: pendingProposals,
+          badge: a?.proposals ?? 0,
         },
-        { group: "personal", href: "/me/matches", label: t("my_matches") },
+        {
+          group: "personal",
+          href: ATTENTION_HREFS.score_confirmations,
+          label: t("my_matches"),
+          badge: a?.score_confirmations ?? 0,
+        },
         { group: "personal", href: "/me/tournaments", label: t("my_tournaments") },
         { group: "personal", href: "/me/bookings", label: t("bookings") },
         { group: "personal", href: "/me/rating", label: t("my_elo") },
@@ -212,19 +262,35 @@ export async function TopNav() {
                 <span aria-hidden className="mx-1 h-5 w-px bg-ink-200/70" />
                 <ProfileMenu
                   label={t("profile")}
-                  totalBadge={pendingProposals}
+                  totalBadge={totalBadge}
                   items={[
-                    { href: "/me/profile", label: t("my_profile"), icon: "user" },
-                    { href: "/me/clubs", label: t("my_clubs"), icon: "tournaments" },
+                    ...attentionItems.map((it) => ({ ...it, icon: "bell" as const })),
+                    {
+                      href: "/me/profile",
+                      label: t("my_profile"),
+                      icon: "user",
+                      divider: attentionItems.length > 0,
+                    },
+                    {
+                      href: ATTENTION_HREFS.club_ownership_offers,
+                      label: t("my_clubs"),
+                      icon: "tournaments",
+                      badge: a?.club_ownership_offers ?? 0,
+                    },
                     { href: "/me/find", label: t("my_finder"), icon: "finder" },
                     { href: "/open-matches", label: t("sparrings"), icon: "sparrings" },
                     {
-                      href: "/me/find/proposals",
+                      href: ATTENTION_HREFS.proposals,
                       label: t("my_proposals"),
                       icon: "matches",
-                      badge: pendingProposals,
+                      badge: a?.proposals ?? 0,
                     },
-                    { href: "/me/matches", label: t("my_matches"), icon: "matches" },
+                    {
+                      href: ATTENTION_HREFS.score_confirmations,
+                      label: t("my_matches"),
+                      icon: "matches",
+                      badge: a?.score_confirmations ?? 0,
+                    },
                     {
                       href: "/me/tournaments",
                       label: t("my_tournaments"),

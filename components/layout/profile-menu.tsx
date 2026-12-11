@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, usePathname } from "@/i18n/routing";
 import {
+  Bell,
   CalendarClock,
   ChevronDown,
   Gauge,
@@ -14,7 +15,15 @@ import {
   User,
 } from "lucide-react";
 
-type IconKey = "user" | "matches" | "tournaments" | "bookings" | "finder" | "sparrings" | "elo";
+type IconKey =
+  | "user"
+  | "matches"
+  | "tournaments"
+  | "bookings"
+  | "finder"
+  | "sparrings"
+  | "elo"
+  | "bell";
 
 type Item = {
   href: string;
@@ -34,6 +43,7 @@ const ICONS: Record<IconKey, typeof User> = {
   finder: Search,
   sparrings: Swords,
   elo: Gauge,
+  bell: Bell,
 };
 
 type Props = {

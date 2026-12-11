@@ -15,6 +15,8 @@ import { LaunchSplash } from "@/components/mobile/launch-splash";
 import { getMobilePlayLabels, getMobileTabLabels } from "@/app/[locale]/m/tab-labels";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { attentionTotal } from "@/lib/notifications/attention";
+import { loadMyAttention } from "@/lib/notifications/attention-server";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -52,19 +54,13 @@ export default async function LocaleLayout({ children, params }: Props) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  let pendingProposals = 0;
-  if (user) {
-    const { count } = (await supabase
-      .from("matches")
-      .select("id", { count: "exact", head: true })
-      .eq("p2_id", user.id)
-      .eq("outcome", "proposed")
-      .is("tournament_id", null)) as { count: number | null };
-    pendingProposals = count ?? 0;
-  }
+  // The web bar is not rendered inside the store shell (NativeTabBar fetches
+  // its own count), so skip the queries there.
+  const attention = user && !isNativeShellUA ? await loadMyAttention() : null;
 
   // 5 tabs covering "play tennis in two clicks": home → 4 pillars → profile.
-  // Authenticated users get the badge for unread match proposals on Profile.
+  // Profile carries the attention total; /me/profile opens with the same
+  // breakdown, each row leading to its entries.
   const bottomTabs: BottomTabItem[] = [
     { href: "/", label: t("tab_home"), icon: "home" },
     { href: "/matches", label: t("matches"), icon: "matches" },
@@ -74,7 +70,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       href: user ? "/me/profile" : "/login",
       label: user ? t("profile") : t("login"),
       icon: "profile",
-      badge: pendingProposals,
+      badge: attention ? attentionTotal(attention) : 0,
     },
   ];
 

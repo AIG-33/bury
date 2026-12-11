@@ -3,6 +3,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { ArrowRight, Bell, ChevronRight, MapPin, Plus, TrendingUp, Trophy } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
+import { AttentionBellCount } from "@/components/mobile/attention-badge";
 import { TennisBallIcon } from "@/components/mobile/m-icons";
 import { MAvatar, MContent, MDarkHeader, MEyebrow } from "@/components/mobile/m-ui";
 import { SourceBadge, feedRoundLabel } from "@/components/match/feed-match-card";
@@ -13,7 +14,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadPublicTournaments } from "@/app/[locale]/tournaments/actions";
 import { loadClubRatingBoard } from "@/app/[locale]/clubs/actions";
 import { loadMyTournaments } from "@/app/[locale]/(player)/me/tournaments/actions";
-import { loadPendingProposals } from "@/lib/notifications/attention";
+import {
+  attentionTotal,
+  loadAttentionCounts,
+  loadPendingProposals,
+} from "@/lib/notifications/attention";
 import { toMobilePath } from "@/lib/notifications/link";
 import { loadMyUpcomingFeed } from "@/lib/matches/home-query";
 import { isLiveAt } from "@/lib/matches/live";
@@ -126,6 +131,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     regTournaments,
     pendingProposals,
     ltTile,
+    attention,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -178,7 +184,10 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
     loadPublicTournaments({ status: "registration" }),
     loadPendingProposals(supabase, user.id),
     loadLtHomeElo(supabase, user.id),
+    loadAttentionCounts(supabase, user.id, now),
   ]);
+  // Same number as the «Ещё» tab badge; /m/notifications lists every entry.
+  const attentionCount = attentionTotal(attention);
 
   const me = {
     name: profileRes.data?.display_name ?? null,
@@ -476,23 +485,15 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
               </div>
               <Link
                 href={"/m/notifications" as never}
-                aria-label={t("home.notifications")}
+                aria-label={
+                  attentionCount > 0
+                    ? t("home.notifications_aria_count", { count: attentionCount })
+                    : t("home.notifications")
+                }
                 className="glass-on-dark relative grid h-11 w-11 shrink-0 place-items-center rounded-[13px] transition-opacity active:opacity-85"
               >
                 <Bell className="h-[19px] w-[19px]" strokeWidth={1.8} />
-                {pendingProposals.length > 0 ? (
-                  <span
-                    className="absolute right-[7px] top-[7px] grid min-w-[15px] place-items-center rounded-full bg-clay-500 px-[3px] py-[1.5px] font-display text-[8.5px] font-extrabold leading-none text-white"
-                    aria-hidden
-                  >
-                    {pendingProposals.length > 9 ? "9+" : pendingProposals.length}
-                  </span>
-                ) : (
-                  <span
-                    className="absolute right-[9px] top-[9px] h-[7px] w-[7px] rounded-full bg-ball-500"
-                    aria-hidden
-                  />
-                )}
+                <AttentionBellCount initial={attentionCount} />
               </Link>
             </div>
           }

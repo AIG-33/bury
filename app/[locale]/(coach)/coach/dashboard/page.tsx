@@ -138,16 +138,12 @@ export default async function CoachDashboardPage({ params }: Props) {
             { k: "players", v: data.kpi.players_active_30d, href: "/coach/players" },
             { k: "tournaments", v: data.kpi.tournaments_active, href: "/coach/tournaments" },
             { k: "bookings", v: data.kpi.bookings_next_7d, href: "/coach/slots" },
-            { k: "pending", v: data.kpi.pending_match_confirmations, href: "/me/matches" },
+            { k: "pending", v: data.kpi.pending_match_confirmations, href: data.kpi.pending_href },
           ] as const
         ).map(({ k, v, href }) => (
-          <Link
-            key={k}
-            href={href}
-            className="group surface-row lift-on-hover block"
-          >
+          <Link key={k} href={href} className="surface-row lift-on-hover group block">
             <p className="label-eyebrow">{t(`kpi.${k}.label`)}</p>
-            <p className="group-hover:text-grass-700 mt-1 font-mono text-3xl tabular-nums text-ink-900">
+            <p className="mt-1 font-mono text-3xl tabular-nums text-ink-900 group-hover:text-grass-700">
               {v}
             </p>
             <p className="mt-1 text-xs text-ink-500">{t(`kpi.${k}.hint`)}</p>
@@ -174,7 +170,9 @@ export default async function CoachDashboardPage({ params }: Props) {
                     <span className="font-mono tabular-nums text-ink-900">
                       {fmtTime.format(new Date(b.starts_at))}–{fmtTime.format(new Date(b.ends_at))}
                     </span>{" "}
-                    <span className="text-ink-700">— {b.player_name ?? t("today.player_fallback")}</span>
+                    <span className="text-ink-700">
+                      — {b.player_name ?? t("today.player_fallback")}
+                    </span>
                   </div>
                   <span className="text-xs text-ink-500">
                     {b.venue} · {b.court}
@@ -197,7 +195,7 @@ export default async function CoachDashboardPage({ params }: Props) {
                 <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
                   <div className="flex h-20 w-full items-end">
                     <div
-                      className="bg-grass-200 w-full rounded-md"
+                      className="w-full rounded-md bg-grass-200"
                       style={{ height: `${heightPct}%` }}
                       title={`${d.bookings} ${t("week.bookings_label")}`}
                     />
@@ -247,7 +245,7 @@ export default async function CoachDashboardPage({ params }: Props) {
                   <span className="text-ink-700">
                     <span
                       aria-hidden
-                      className="bg-grass-100 text-grass-700 mr-2 inline-block w-12 rounded-full px-2 py-0.5 text-center text-[10px] font-medium uppercase"
+                      className="mr-2 inline-block w-12 rounded-full bg-grass-100 px-2 py-0.5 text-center text-[10px] font-medium uppercase text-grass-700"
                     >
                       {a.kind}
                     </span>

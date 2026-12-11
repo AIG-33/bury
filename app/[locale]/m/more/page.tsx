@@ -3,9 +3,11 @@ import { Link } from "@/i18n/routing";
 import {
   Activity,
   Award,
+  BadgeCheck,
   Bell,
   BookUser,
   CalendarDays,
+  CheckCheck,
   ChevronRight,
   ClipboardList,
   GraduationCap,
@@ -36,7 +38,12 @@ import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MAvatar, MContent, MDarkHeader, MEyebrow } from "@/components/mobile/m-ui";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadClubRatingBoard } from "@/app/[locale]/clubs/actions";
-import { countPendingProposals } from "@/lib/notifications/attention";
+import {
+  ATTENTION_HREFS,
+  EMPTY_ATTENTION,
+  loadAttentionCounts,
+  type AttentionCounts,
+} from "@/lib/notifications/attention";
 import { INSTAGRAM_URL } from "@/lib/social-links";
 import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 import pkg from "@/package.json";
@@ -49,7 +56,7 @@ import pkg from "@/package.json";
 // The «Управление» rows come from profiles.is_coach / is_admin — the same
 // source the /coach and /admin layouts gate on; both sections carry their own
 // SectionNav, so one entry per panel is enough for full reachability.
-// Badge counters (notifications) mark what needs attention. «Выйти» is
+// Badge counters mark what needs attention (same colour as the tab badge). «Выйти» is
 // separated and painted danger; the app version closes the screen.
 // Full flow → menu mapping: docs/FLOWS-CATALOG.md.
 // =============================================================================
@@ -85,11 +92,10 @@ export default async function MobileMorePage({ params }: Props) {
   let isCoach = false;
   let isAdmin = false;
   let clubRank: number | null = null;
-  let freshNotifications = 0;
-  let pendingProposals = 0;
+  let attention: AttentionCounts = EMPTY_ATTENTION;
 
   if (user) {
-    const [profileRes, memberRes, outboxRes, proposalsCount] = await Promise.all([
+    const [profileRes, memberRes, attentionCounts] = await Promise.all([
       supabase
         .from("profiles")
         .select("display_name, avatar_url, current_elo, current_elo_doubles, is_coach, is_admin")
@@ -111,15 +117,7 @@ export default async function MobileMorePage({ params }: Props) {
         .eq("status", "approved")
         .order("is_primary", { ascending: false })
         .limit(1) as unknown as Promise<{ data: Array<{ club_id: string }> | null }>,
-      supabase
-        .from("notifications_outbox")
-        .select("id", { count: "exact", head: true })
-        .eq("recipient_id", user.id)
-        .gte(
-          "created_at",
-          new Date(Date.now() - 7 * 24 * 3600_000).toISOString(),
-        ) as unknown as Promise<{ count: number | null }>,
-      countPendingProposals(supabase, user.id),
+      loadAttentionCounts(supabase, user.id),
     ]);
 
     me = {
@@ -130,8 +128,7 @@ export default async function MobileMorePage({ params }: Props) {
     };
     isCoach = profileRes.data?.is_coach ?? false;
     isAdmin = profileRes.data?.is_admin ?? false;
-    freshNotifications = outboxRes.count ?? 0;
-    pendingProposals = proposalsCount;
+    attention = attentionCounts;
 
     const clubId = memberRes.data?.[0]?.club_id ?? null;
     if (clubId) {
@@ -141,8 +138,16 @@ export default async function MobileMorePage({ params }: Props) {
     }
   }
 
+  // Every item badge is one source of lib/notifications/attention.ts; their
+  // sum is the «Ещё» tab badge, so each counted entry is traceable here.
   const profileGroup: MoreItem[] = user
     ? [
+        {
+          href: ATTENTION_HREFS.notifications,
+          label: t("more.notifications"),
+          icon: Bell,
+          badge: attention.notifications,
+        },
         { href: "/m/profile", label: t("more.my_profile"), icon: UserRound },
         { href: "/m/matches?scope=mine", label: t("more.my_stats"), icon: TrendingUp },
         { href: "/me/rating", label: t("more.my_rating"), icon: Activity },
@@ -152,12 +157,32 @@ export default async function MobileMorePage({ params }: Props) {
   const playGroup: MoreItem[] = [
     ...(user
       ? [
+          ...(attention.score_confirmations > 0
+            ? [
+                {
+                  href: ATTENTION_HREFS.score_confirmations,
+                  label: t("more.confirm_scores"),
+                  icon: CheckCheck,
+                  badge: attention.score_confirmations,
+                },
+              ]
+            : []),
+          ...(attention.live_score_approvals > 0
+            ? [
+                {
+                  href: `${ATTENTION_HREFS.live_score_approvals}#attention`,
+                  label: t("more.approve_live_scores"),
+                  icon: BadgeCheck,
+                  badge: attention.live_score_approvals,
+                },
+              ]
+            : []),
           { href: "/me/find", label: t("more.find_opponent"), icon: UserSearch },
           {
-            href: "/me/find/proposals",
+            href: ATTENTION_HREFS.proposals,
             label: t("more.match_proposals"),
             icon: Handshake,
-            badge: pendingProposals,
+            badge: attention.proposals,
           },
           { href: "/m/game", label: t("more.open_matches"), icon: Swords },
         ]
@@ -171,9 +196,10 @@ export default async function MobileMorePage({ params }: Props) {
       ? [
           { href: "/m/tournaments?tab=mine", label: t("more.my_tournaments"), icon: Trophy },
           {
-            href: "/me/tournaments/organized",
+            href: ATTENTION_HREFS.tournament_applications,
             label: t("more.create_tournament"),
             icon: ClipboardList,
+            badge: attention.tournament_applications,
           },
           { href: "/me/bookings", label: t("more.my_bookings"), icon: CalendarDays },
         ]
@@ -184,8 +210,18 @@ export default async function MobileMorePage({ params }: Props) {
     { href: "/m/clubs", label: t("more.clubs"), icon: Users },
     ...(user
       ? [
-          { href: "/me/clubs", label: t("more.my_clubs"), icon: UserCheck },
-          { href: "/me/clubs/owned", label: t("more.manage_clubs"), icon: KeyRound },
+          {
+            href: ATTENTION_HREFS.club_ownership_offers,
+            label: t("more.my_clubs"),
+            icon: UserCheck,
+            badge: attention.club_ownership_offers,
+          },
+          {
+            href: ATTENTION_HREFS.club_requests,
+            label: t("more.manage_clubs"),
+            icon: KeyRound,
+            badge: attention.club_requests,
+          },
         ]
       : []),
     { href: "/m/coaches", label: t("more.coaches"), icon: GraduationCap },
@@ -201,20 +237,19 @@ export default async function MobileMorePage({ params }: Props) {
     ...(isCoach || isAdmin
       ? [{ href: "/coach/dashboard", label: t("more.coach_panel"), icon: LayoutDashboard }]
       : []),
-    ...(isAdmin ? [{ href: "/admin", label: t("more.admin_panel"), icon: ShieldCheck }] : []),
-  ];
-
-  const accountGroup: MoreItem[] = [
-    ...(user
+    ...(isAdmin
       ? [
           {
-            href: "/m/notifications",
-            label: t("more.notifications"),
-            icon: Bell,
-            badge: freshNotifications,
+            href: attention.coach_applications > 0 ? ATTENTION_HREFS.coach_applications : "/admin",
+            label: t("more.admin_panel"),
+            icon: ShieldCheck,
+            badge: attention.coach_applications,
           },
         ]
       : []),
+  ];
+
+  const accountGroup: MoreItem[] = [
     { href: "/m/settings", label: t("more.settings"), icon: Settings },
     ...(user && !isCoach
       ? [{ href: "/me/become-coach", label: t("more.become_coach"), icon: Award }]
@@ -331,7 +366,7 @@ function MoreGroup({ eyebrow, items }: { eyebrow: string; items: MoreItem[] }) {
                 {item.label}
               </span>
               {item.badge ? (
-                <span className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full bg-grass-600 px-1.5 font-mono text-[10.5px] font-bold tabular-nums text-white">
+                <span className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full bg-clay-500 px-1.5 font-mono text-[10.5px] font-bold tabular-nums text-white">
                   {item.badge > 9 ? "9+" : item.badge}
                 </span>
               ) : null}

@@ -901,7 +901,11 @@
     "menu_close": "Close menu",
     "group_personal": "Your zone",
     "group_public": "Club",
-    "tab_home": "Home"
+    "tab_home": "Home",
+    "notifications": "Notifications",
+    "organized_tournaments": "Applications to my tournaments",
+    "manage_clubs": "Requests to my clubs",
+    "coach_applications": "Coach applications"
   },
   "coachNav": {
     "dashboard": "Dashboard",
@@ -5205,7 +5209,8 @@
       "live_eyebrow": "Matches now",
       "live_all": "All matches",
       "live_empty_title": "No matches right now",
-      "live_empty_body": "Upcoming and just-finished matches show up here. The full feed is on the Matches tab."
+      "live_empty_body": "Upcoming and just-finished matches show up here. The full feed is on the Matches tab.",
+      "notifications_aria_count": "Notifications: {count} need attention"
     },
     "ratingHistory": {
       "pt_title": "PlayTennis Elo",
@@ -5560,7 +5565,9 @@
       "elo_doubles": "Doubles {elo}",
       "guest_title": "You are not signed in",
       "guest_body": "Sign in to play and track your rating",
-      "all_matches": "All matches · feed"
+      "all_matches": "All matches · feed",
+      "confirm_scores": "Confirm scores",
+      "approve_live_scores": "Approve live scores"
     },
     "rating": {
       "title": "Rating",
@@ -5658,7 +5665,20 @@
       "tpl_my_match_result": "Match result",
       "tpl_my_match_elo": "Liga Tennisa Elo change",
       "tpl_generic": "New notification",
-      "detail_match": "{tournament} — vs {opponent}"
+      "detail_match": "{tournament} — vs {opponent}",
+      "attention_eyebrow": "Needs attention",
+      "group_new": "New",
+      "act_score_title": "Confirm the match score",
+      "act_score_body": "{count, plural, one {# match is} other {# matches are}} waiting for your confirmation",
+      "act_confirm": "Confirm",
+      "act_live_title": "Approve a tournament live score",
+      "act_approve": "Approve",
+      "act_tournament_apps_title": "Applications to your tournaments",
+      "act_apps_body": "{count, plural, one {# application is} other {# applications are}} waiting for a decision",
+      "act_review": "Review",
+      "act_club_requests_title": "Requests to join your clubs",
+      "act_ownership_title": "You've been offered club ownership",
+      "act_coach_apps_title": "Coach applications to review"
     },
     "settings": {
       "title": "Settings",
@@ -6054,5 +6074,19 @@
     "cta_start": "Keep score",
     "cta_open": "Live score",
     "record_live_cta": "Playing now — keep the score live"
+  },
+  "attention": {
+    "title": "Needs attention",
+    "hint": "Each row opens the place where it needs to be done.",
+    "sources": {
+      "proposals": "Match proposals",
+      "score_confirmations": "Confirm match scores",
+      "live_score_approvals": "Approve tournament live scores",
+      "tournament_applications": "Applications to my tournaments",
+      "club_requests": "Requests to my clubs",
+      "club_ownership_offers": "Club ownership offer",
+      "coach_applications": "Coach applications",
+      "notifications": "New notifications"
+    }
   }
 }
