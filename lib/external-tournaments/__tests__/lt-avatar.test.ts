@@ -83,16 +83,12 @@ describe("avatarSrc", () => {
     expect(avatarSrc(noCs, 30)).toBe(`${noCs}&cs=72x0`);
   });
 
-  it("sends signed VK links through the image optimizer at a covering width", () => {
-    const enc = encodeURIComponent(IMPG);
-    expect(avatarSrc(IMPG, 30)).toBe(`/_next/image?url=${enc}&w=64&q=75`);
-    expect(avatarSrc(IMPG, 34)).toBe(`/_next/image?url=${enc}&w=96&q=75`);
-    expect(avatarSrc(IMPG, 148)).toBe(`/_next/image?url=${enc}&w=384&q=75`);
-    expect(avatarSrc(IMPG, 5000)).toBe(`/_next/image?url=${enc}&w=1080&q=75`);
+  it("hotlinks signed VK links unchanged (their size is signed), never via /_next/image", () => {
+    expect(avatarSrc(IMPG, 30)).toBe(IMPG);
+    expect(avatarSrc(IMPG, 220)).toBe(IMPG);
   });
 
-  it("leaves non-VK, http and unparsable URLs alone", () => {
-    expect(avatarSrc(IMPG.replace("https:", "http:"), 30)).toBe(IMPG.replace("https:", "http:"));
+  it("leaves non-VK and unparsable URLs alone", () => {
     expect(avatarSrc("https://x.supabase.co/storage/v1/a.jpg", 30)).toBe(
       "https://x.supabase.co/storage/v1/a.jpg",
     );

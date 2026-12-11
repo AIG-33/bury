@@ -44,16 +44,12 @@ export function parseLtPlayerAvatar(json: unknown): string | null | undefined {
 
 const VK_CDN = /(^|\.)(userapi\.com|vkuserphoto\.ru)$/iu;
 
-/** Next's default image widths (images.imageSizes + deviceSizes). */
-const OPTIMIZER_WIDTHS = [32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080];
-
 /**
  * A lighter variant of a VK photo for a `cssPx`-wide slot (originals are up
  * to 2160 px, ~1 MB). VK's `/s/v1/` URLs list their pre-rendered widths in
  * `as=` and serve the one named by `cs=` (not covered by the signature): the
- * smallest width covering 2× the slot is picked. Signed `impg` links can't be
- * resized upstream, so they go through Next's image optimizer (remotePatterns
- * in next.config.mjs). Any other URL is returned as is.
+ * smallest width covering 2× the slot is picked. Any other URL — signed
+ * `impg` links included, their size is signed — is hotlinked as is.
  */
 export function avatarSrc(url: string, cssPx: number): string {
   let u: URL;
@@ -62,12 +58,8 @@ export function avatarSrc(url: string, cssPx: number): string {
   } catch {
     return url;
   }
-  if (u.protocol !== "https:" || !VK_CDN.test(u.hostname)) return url;
+  if (!VK_CDN.test(u.hostname) || !u.pathname.startsWith("/s/v1/")) return url;
   const target = Math.ceil(cssPx * 2);
-  if (!u.pathname.startsWith("/s/v1/")) {
-    const w = OPTIMIZER_WIDTHS.find((n) => n >= target) ?? OPTIMIZER_WIDTHS.at(-1);
-    return `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75`;
-  }
   const widths = (u.searchParams.get("as") ?? "")
     .split(",")
     .map((s) => Number.parseInt(s.split("x")[0] ?? "", 10))

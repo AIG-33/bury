@@ -48,6 +48,8 @@ function Avatar({ p, size }: { p: PlayerSuggestion; size: number }) {
       fallback={initials}
       width={size}
       height={size}
+      loading="lazy"
+      fetchPriority="low"
       className="shrink-0 rounded-full bg-ink-100 object-cover ring-2 ring-white"
       style={{ width: size, height: size }}
     />

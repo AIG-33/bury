@@ -83,6 +83,7 @@ function Avatar({ p, winner, size }: { p: FeedPlayer; winner: boolean; size: num
       width={size}
       height={size}
       loading="lazy"
+      fetchPriority="low"
       className={`shrink-0 rounded-full object-cover ring-2 ${ring}`}
       style={{ width: size, height: size }}
     />
