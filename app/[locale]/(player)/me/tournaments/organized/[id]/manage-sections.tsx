@@ -18,8 +18,15 @@ import { ThirdPlaceControl, type ThirdPlaceControlCopy } from "./third-place-con
 import { StandingsSection, type StandingsCopy } from "./standings-section";
 import { StatusControl, type StatusControlCopy } from "./status-control";
 import { LadderSection } from "./ladder-section";
+import type { LadderSeedPreviewData } from "./ladder-seed-preview";
 import { buildLadderView } from "@/lib/tournaments/court-ladder-view";
-import { DEFAULT_COURT_LADDER_SETTINGS } from "@/lib/validators/court-ladder";
+import { buildLadderRound, ladderRngSeed } from "@/lib/tournaments/court-ladder";
+import { computeLadderSeeding } from "@/lib/tournaments/court-ladder-seeding-data";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  DEFAULT_COURT_LADDER_SETTINGS,
+  type CourtLadderSettings,
+} from "@/lib/validators/court-ladder";
 import { hasCapacity, registrationAcceptsEntries } from "@/lib/tournaments/applications";
 import {
   SEEDING_METHODS,
@@ -352,6 +359,30 @@ export async function TournamentParticipantsManage({ detail }: { detail: ManageD
   );
 }
 
+/** Round-1 seeding and projected courts — exactly what «generate round 1» would create. */
+async function ladderSeedPreview(
+  detail: ManageDetail,
+  settings: CourtLadderSettings,
+): Promise<LadderSeedPreviewData | null> {
+  const { tournament, participants, matches } = detail;
+  if (tournament.format !== "court_ladder" || matches.length > 0) return null;
+  const method = tournament.draw_method ?? "rating";
+  const entries = await computeLadderSeeding(await createSupabaseServerClient(), {
+    tournamentId: tournament.id,
+    method,
+    rating: settings.seeding_rating,
+    participants,
+  });
+  const built = buildLadderRound({
+    round: 1,
+    order: entries.map((e) => e.player_id),
+    previous: [],
+    courts: settings.courts,
+    rngSeed: ladderRngSeed(tournament.id, 1),
+  });
+  return { entries, draw: built.ok ? built.draw : null, method, rating: settings.seeding_rating };
+}
+
 /** Draw / rounds / score entry / standings for the tournament's format. */
 export async function TournamentRunManage({ detail }: { detail: ManageDetail }) {
   const t = await getTranslations("tournamentsOrganized");
@@ -422,6 +453,7 @@ export async function TournamentRunManage({ detail }: { detail: ManageDetail }) 
             accounts: activeApproved.filter((p) => !p.is_guest).length,
             guests: activeApproved.filter((p) => p.is_guest).length,
           }}
+          seedPreview={await ladderSeedPreview(detail, ladderSettings)}
         />
       ) : (
         <BracketSection

@@ -6,8 +6,12 @@ import { z } from "zod";
 export const LADDER_SCORING = ["points", "games"] as const;
 export type LadderScoring = (typeof LADDER_SCORING)[number];
 
-/** Rating used to order players for round 1 when draw_method = 'rating'. */
-export const LADDER_SEEDING_RATINGS = ["lt_doubles", "doubles", "singles"] as const;
+/**
+ * Rating used to order players for round 1 when draw_method = 'rating'.
+ * "pt" = PlayTennis doubles Elo, singles Elo without doubles matches; see
+ * ladderSeedRating in lib/tournaments/court-ladder-seeding.ts.
+ */
+export const LADDER_SEEDING_RATINGS = ["pt", "lt_doubles", "doubles", "singles"] as const;
 export type LadderSeedingRating = (typeof LADDER_SEEDING_RATINGS)[number];
 
 export const LADDER_REST_POINTS = ["round_average", "none"] as const;
@@ -30,7 +34,7 @@ export const CourtLadderSettingsSchema = z.object({
   awards_minutes: z.coerce.number().int().min(0).max(90).default(5),
   end_time: timeOfDay.default(null),
   scoring: z.enum(LADDER_SCORING).default("points"),
-  seeding_rating: z.enum(LADDER_SEEDING_RATINGS).default("lt_doubles"),
+  seeding_rating: z.enum(LADDER_SEEDING_RATINGS).default("pt"),
   rest_points: z.enum(LADDER_REST_POINTS).default("round_average"),
 });
 
@@ -45,7 +49,7 @@ export const DEFAULT_COURT_LADDER_SETTINGS: CourtLadderSettings = {
   awards_minutes: 5,
   end_time: "17:30",
   scoring: "points",
-  seeding_rating: "lt_doubles",
+  seeding_rating: "pt",
   rest_points: "round_average",
 };
 

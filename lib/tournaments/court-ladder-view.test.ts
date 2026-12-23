@@ -197,3 +197,32 @@ describe("formatSpecificColumns", () => {
     expect(rr.match_rules).toEqual(base.match_rules);
   });
 });
+
+describe("buildLadderView — repeat flag", () => {
+  it("flags a match whose pair already partnered in an earlier round", () => {
+    const r1 = rowsOf(
+      1,
+      [
+        { court: 1, a: ["p01", "p04"], b: ["p02", "p03"] },
+        { court: 2, a: ["p05", "p08"], b: ["p06", "p07"] },
+      ],
+      () => [21, 15],
+    );
+    const r2 = rowsOf(
+      2,
+      [
+        { court: 1, a: ["p01", "p04"], b: ["p05", "p08"] },
+        { court: 2, a: ["p02", "p06"], b: ["p03", "p07"] },
+      ],
+      () => null,
+    );
+    const view = buildLadderView({
+      settings,
+      startTime: null,
+      participants: parts(),
+      rows: [...r1, ...r2],
+    });
+    expect(view.rounds[0].matches.map((m) => m.repeat)).toEqual([false, false]);
+    expect(view.rounds[1].matches.map((m) => m.repeat)).toEqual([true, false]);
+  });
+});

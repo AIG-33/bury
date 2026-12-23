@@ -85,10 +85,27 @@ describe("isFullLadder / courtsInUse", () => {
 
 describe("pairUp", () => {
   const empty = pairHistory([]);
+  const m = (round: number, a: [string, string], b: [string, string]): LadderMatch => ({
+    round,
+    court: 1,
+    a,
+    b,
+    sa: 1,
+    sb: 0,
+  });
+  // The arriving pairs (x0,x1) and (y0,y1) partnered in the previous round.
+  const arrived = [m(1, ["x0", "x1"], ["q1", "q2"]), m(1, ["y0", "y1"], ["q3", "q4"])];
 
-  it("never keeps an arriving pair together when splitting", () => {
+  it("order mode pairs 1+4 vs 2+3 when nothing repeats", () => {
+    const r = pairUp(["s1", "s2", "s3", "s4"], empty, mulberry32(7), "order");
+    expect(r).toEqual({ a: ["s1", "s4"], b: ["s2", "s3"], repeat: false });
+  });
+
+  it("never keeps an arriving pair together", () => {
+    const history = pairHistory(arrived);
     for (let s = 0; s < 50; s++) {
-      const { a, b } = pairUp(["x0", "x1", "y0", "y1"], empty, mulberry32(s), true);
+      const { a, b, repeat } = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(s), "ladder");
+      expect(repeat).toBe(false);
       for (const pair of [a, b]) {
         expect(pairKey(...pair)).not.toBe(pairKey("x0", "x1"));
         expect(pairKey(...pair)).not.toBe(pairKey("y0", "y1"));
@@ -96,14 +113,39 @@ describe("pairUp", () => {
     }
   });
 
-  it("avoids a repeat partner when another split exists", () => {
-    const history = pairHistory([
-      { round: 1, court: 1, a: ["x0", "y0"], b: ["q", "r"], sa: 1, sb: 0 },
-    ]);
+  it("a repeat partner is a hard no while a fresh pairing exists", () => {
+    const history = pairHistory([...arrived, m(0, ["x0", "y0"], ["q5", "q6"])]);
     for (let s = 0; s < 50; s++) {
-      const { a, b } = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(s), true);
-      expect([pairKey(...a), pairKey(...b)]).not.toContain(pairKey("x0", "y0"));
+      const r = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(s), "ladder");
+      expect(r.repeat).toBe(false);
+      expect(new Set([pairKey(...r.a), pairKey(...r.b)])).toEqual(
+        new Set([pairKey("x0", "y1"), pairKey("x1", "y0")]),
+      );
     }
+  });
+
+  it("opponent repeats never outweigh a partner repeat (30 rounds of history)", () => {
+    // x0+y1 / x1+y0 is fresh but everyone has faced each other 29 times.
+    const faced = Array.from({ length: 29 }, (_, i) => m(i + 2, ["x0", "x1"], ["y0", "y1"]));
+    const history = pairHistory([m(1, ["x0", "y0"], ["x1", "y1"]), ...faced]);
+    const r = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(1), "ladder");
+    expect(r.repeat).toBe(false);
+    expect(new Set([pairKey(...r.a), pairKey(...r.b)])).toEqual(
+      new Set([pairKey("x0", "y1"), pairKey("x1", "y0")]),
+    );
+  });
+
+  it("when every pairing repeats: fewest repeated pairs, then the oldest, flagged", () => {
+    const history = pairHistory([
+      m(1, ["x0", "y1"], ["q1", "q2"]), // option 1 repeats one pair (round 1)
+      m(2, ["x0", "y0"], ["q3", "q4"]), // option 2 repeats one pair (round 2)
+      ...arrived.map((x) => ({ ...x, round: 3 })), // option 3 repeats both
+    ]);
+    const r = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(3), "ladder");
+    expect(r.repeat).toBe(true);
+    expect(new Set([pairKey(...r.a), pairKey(...r.b)])).toEqual(
+      new Set([pairKey("x0", "y1"), pairKey("x1", "y0")]),
+    );
   });
 
   it("prefers fresh opponents when partners are equally fresh", () => {
@@ -111,28 +153,29 @@ describe("pairUp", () => {
     const history = pairHistory([
       { round: 1, court: 1, a: ["x0", "q"], b: ["x1", "r"], sa: 1, sb: 0 },
     ]);
-    const { a, b } = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(1), true);
+    const { a, b } = pairUp(["x0", "x1", "y0", "y1"], history, mulberry32(1), "ladder");
     expect(new Set([pairKey(...a), pairKey(...b)])).toEqual(
       new Set([pairKey("x0", "y0"), pairKey("x1", "y1")]),
     );
   });
 
   it("is deterministic for the same rng seed", () => {
-    const r1 = pairUp(["a", "b", "c", "d"], empty, mulberry32(42), false);
-    const r2 = pairUp(["a", "b", "c", "d"], empty, mulberry32(42), false);
+    const r1 = pairUp(["a", "b", "c", "d"], empty, mulberry32(42), "ladder");
+    const r2 = pairUp(["a", "b", "c", "d"], empty, mulberry32(42), "ladder");
     expect(r1).toEqual(r2);
   });
 });
 
 describe("buildLadderRound — round 1", () => {
-  it("puts seeds 1–4 on court 1, 5–8 on court 2, … with in-court pairs", () => {
+  it("puts seeds 1–4 on court 1, 5–8 on court 2, … paired 1+4 vs 2+3", () => {
     const order = players(16);
     const d = draw(1, order, []);
     expect(d.ladder).toBe(false);
     expect(d.rest).toEqual([]);
     expect(d.matches.map((m) => m.court)).toEqual([1, 2, 3, 4]);
     d.matches.forEach((m, c) => {
-      expect(new Set(playersOf(m))).toEqual(new Set(order.slice(c * 4, c * 4 + 4)));
+      const [s1, s2, s3, s4] = order.slice(c * 4, c * 4 + 4);
+      expect(m).toEqual({ court: c + 1, a: [s1, s4], b: [s2, s3], repeat: false });
     });
   });
 
@@ -219,35 +262,122 @@ describe("buildLadderRound — ladder movement", () => {
     expect(seen.size).toBe(6);
   });
 
-  it("8 rounds × 16 players: everyone plays every round, partner repeats stay rare, reproducible", () => {
-    const run = () => {
-      let all: LadderMatch[] = [];
-      for (let r = 1; r <= 8; r++) {
-        const standings = computeLadderStandings({
-          playerIds: order,
-          seedRank: new Map(order.map((id, i) => [id, i + 1])),
-          matches: all,
-          restPoints: "round_average",
-        }).map((x) => x.player_id);
-        const d = draw(r, r === 1 ? order : standings, all);
-        expect(d.matches).toHaveLength(4);
-        expect(new Set(d.matches.flatMap(playersOf))).toEqual(new Set(order));
-        // Deterministic "results": lower court index + round parity.
-        all = [...all, ...score(d, (m) => (m.court + r) % 3 !== 0)];
+  it("court-1 winners stay on court 1, last-court losers stay on the last court", () => {
+    const r1all = score(draw(1, order, []));
+    const d2 = draw(2, order, r1all);
+    const court = (c: number) => new Set(playersOf(d2.matches.find((m) => m.court === c)!));
+    const m1 = r1all.find((m) => m.court === 1)!;
+    const m4 = r1all.find((m) => m.court === 4)!;
+    for (const id of m1.a) expect(court(1).has(id)).toBe(true);
+    for (const id of m1.b) expect(court(2).has(id)).toBe(true);
+    for (const id of m4.b) expect(court(4).has(id)).toBe(true);
+    for (const id of m4.a) expect(court(3).has(id)).toBe(true);
+  });
+});
+
+describe("Mexicano simulation — movement and the partner rule", () => {
+  /** Fewest already-partnered pairs any of the three pairings of `four` has (independent of pairUp). */
+  const minRepeats = (four: string[], seen: Set<string>) => {
+    const [p, q, r, s] = four;
+    const options: Array<Array<[string, string]>> = [
+      [
+        [p, q],
+        [r, s],
+      ],
+      [
+        [p, r],
+        [q, s],
+      ],
+      [
+        [p, s],
+        [q, r],
+      ],
+    ];
+    return Math.min(...options.map((o) => o.filter(([x, y]) => seen.has(pairKey(x, y))).length));
+  };
+
+  function simulate(n: number, courts: number, rounds: number, resultSeed: number) {
+    const order = players(n);
+    const rng = mulberry32(resultSeed);
+    let all: LadderMatch[] = [];
+    const draws: LadderRoundDraw[] = [];
+    let repeats = 0;
+    for (let r = 1; r <= rounds; r++) {
+      const standings = computeLadderStandings({
+        playerIds: order,
+        seedRank: new Map(order.map((id, i) => [id, i + 1])),
+        matches: all,
+        restPoints: "round_average",
+      }).map((x) => x.player_id);
+      const d = draw(r, r === 1 ? order : standings, all, courts);
+      const seen = new Set(all.flatMap((m) => [pairKey(...m.a), pairKey(...m.b)]));
+      for (const m of d.matches) {
+        const chosen = [m.a, m.b].filter((p) => seen.has(pairKey(...p))).length;
+        // Hard rule: a repeat only when every pairing on this court repeats.
+        expect(chosen).toBe(minRepeats(playersOf(m), seen));
+        expect(m.repeat).toBe(chosen > 0);
+        repeats += chosen;
       }
-      return all;
-    };
-    const a = run();
-    expect(run()).toEqual(a);
-    const partnerCounts = new Map<string, number>();
-    for (const m of a) {
-      for (const p of [m.a, m.b]) {
-        partnerCounts.set(pairKey(...p), (partnerCounts.get(pairKey(...p)) ?? 0) + 1);
+      if (r > 1 && d.ladder) {
+        const dest = ladderDestinations(all.filter((m) => m.round === r - 1));
+        for (const m of d.matches)
+          for (const id of playersOf(m)) expect(dest.get(id)).toBe(m.court);
+      }
+      draws.push(d);
+      all = [
+        ...all,
+        ...d.matches.map((m) => {
+          const aWins = rng() < 0.5;
+          return {
+            round: r,
+            court: m.court,
+            a: m.a,
+            b: m.b,
+            sa: aWins ? 21 : 15,
+            sb: aWins ? 15 : 21,
+          };
+        }),
+      ];
+    }
+    return { all, draws, repeats };
+  }
+
+  it("16 players × 8 rounds × 100 result sets: full ladder, exact up/down, repeats only when forced", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const { draws } = simulate(16, 4, 8, seed);
+      for (const d of draws) {
+        expect(d.matches).toHaveLength(4);
+        expect(d.rest).toEqual([]);
+        expect(new Set(d.matches.flatMap(playersOf)).size).toBe(16);
+        expect(d.ladder).toBe(d.round > 1);
+      }
+      // Round 2 can always be fresh: the arriving pairs come from four different courts' pairs.
+      expect(draws[1].matches.every((m) => !m.repeat)).toBe(true);
+    }
+  });
+
+  it("is reproducible for the same results", () => {
+    expect(simulate(16, 4, 8, 7).all).toEqual(simulate(16, 4, 8, 7).all);
+  });
+
+  it("sit-outs: 18 players on 4 courts and 14 players on 4 courts rotate rests evenly", () => {
+    for (const [n, restPerRound] of [
+      [18, 2],
+      [14, 2],
+    ] as const) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const { draws } = simulate(n, 4, 8, seed);
+        const rests = new Map<string, number>(players(n).map((id) => [id, 0]));
+        for (const d of draws) {
+          expect(d.ladder).toBe(false);
+          expect(d.rest).toHaveLength(restPerRound);
+          expect(d.matches.flatMap(playersOf).length + d.rest.length).toBe(n);
+          for (const id of d.rest) rests.set(id, rests.get(id)! + 1);
+        }
+        const counts = [...rests.values()];
+        expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
       }
     }
-    const repeats = [...partnerCounts.values()].reduce((s, n) => s + (n - 1), 0);
-    // 64 partnerships; the movement rule forces a few repeats at the edges.
-    expect(repeats).toBeLessThanOrEqual(8);
   });
 });
 

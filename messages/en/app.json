@@ -2835,7 +2835,9 @@
       "guest_not_found": "Guest not found — they may already be linked to an account.",
       "merge_target_not_found": "The account to link was not found.",
       "guest_merge_conflict": "This account already plays in one of the guest's tournaments — remove one of the entries first.",
-      "unknown": "Something went wrong. Please try again."
+      "unknown": "Something went wrong. Please try again.",
+      "seeding_not_manual": "The seed order can only be changed by hand with the manual draw method.",
+      "ladder_already_started": "Round 1 already exists — seeding is fixed."
     },
     "match_rule_kinds": {
       "best_of_3": "Best of 3 sets",
@@ -3170,9 +3172,10 @@
         "none": "None"
       },
       "seeding_rating": {
+        "pt": "PlayTennis Elo (doubles; singles if no doubles matches)",
         "lt_doubles": "Liga Tennisa doubles Elo (fallback: ours)",
-        "doubles": "Our doubles Elo",
-        "singles": "Our singles Elo"
+        "doubles": "Our doubles Elo only",
+        "singles": "Our singles Elo only"
       },
       "fit_rounds": "Rounds that fit the booking: {n} — use it",
       "is_rated_label": "Count towards Elo",
@@ -3245,6 +3248,44 @@
         "wins": "W",
         "rests": "Rest",
         "court": "Court"
+      },
+      "repeat_badge": "Repeat pair",
+      "repeat_hint": "Every possible pairing on this court had already played together — the one with the fewest and oldest repeats was used.",
+      "seeding": {
+        "title": "Round-1 seeding",
+        "method_rating": "By rating: {rating}. The strongest four play court 1; on each court seeds 1+4 face 2+3.",
+        "method_random": "Random seeding — the order below is fixed and won't change before generation.",
+        "method_manual": "Manual seeding — reorder with the arrows; courts and pairs update right away.",
+        "rating": {
+          "pt": "PlayTennis Elo (doubles, singles without doubles matches; guests by Liga Tennisa)",
+          "lt_doubles": "Liga Tennisa doubles Elo",
+          "doubles": "our doubles Elo",
+          "singles": "our singles Elo"
+        },
+        "projected_title": "Round 1 will look like this",
+        "projected_note": "This is exact: «Generate round 1» creates these pairs as long as the roster and ratings don't change.",
+        "court": "Court {n}",
+        "vs": "vs",
+        "rest": "Resting",
+        "avg": "avg {elo}",
+        "col": {
+          "player": "Player",
+          "elo": "Elo",
+          "source": "Source"
+        },
+        "source": {
+          "pt_doubles": "PT doubles",
+          "pt_singles": "PT singles (no doubles matches)",
+          "replay_doubles": "Guest: PT scale from LT doubles",
+          "replay_singles": "Guest: PT scale from LT singles",
+          "lt_doubles": "LT rating (doubles)",
+          "lt_singles": "LT rating (singles)",
+          "none": "No rating — seeded last"
+        },
+        "move_up": "Move up",
+        "move_down": "Move down",
+        "manual_hint": "The seed is saved right away; players get nothing until the round is generated.",
+        "change_hint": "To change how players are seeded, open «Edit details» → draw method and seeding rating."
       }
     },
     "guests": {

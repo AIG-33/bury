@@ -2,14 +2,17 @@
 // Mexicano (court_ladder): rotating-partner doubles ladder.
 //
 // Individual players, doubles matches. Round 1 groups players into fours by
-// seed (court 1 = top four); afterwards winners move one court up and losers
-// one court down (court-1 winners and last-court losers stay). On every court
-// the two arriving pairs are always split, and the split that avoids repeat
-// partners (then repeat opponents) wins; remaining ties are broken by a PRNG
-// seeded from the tournament id + round, so the same results always produce
-// the same draw. Incomplete ladders (player count not a multiple of 4, or
-// more players than courts × 4) fall back to regrouping by standings with
-// rest rotation. Full spec: docs/tournament-formats/mexicano.md.
+// seed (court 1 = top four) and pairs seed 1+4 vs 2+3 inside every four;
+// afterwards winners move one court up and losers one court down (court-1
+// winners and last-court losers stay). Of the three ways to pair the four
+// players on a court, one without a repeat partner is always chosen when it
+// exists (the arriving pairs just played together, so they are always split);
+// only when every option repeats does the one with the fewest / oldest
+// repeats win. Remaining ties: fewer repeat opponents, then a PRNG seeded from
+// the tournament id + round, so the same results always produce the same
+// draw. Incomplete ladders (player count not a multiple of 4, or more players
+// than courts × 4) fall back to regrouping by standings with rest rotation.
+// Full spec: docs/tournament-formats/mexicano.md.
 // =============================================================================
 
 import { mulberry32 } from "./draw";
@@ -27,7 +30,13 @@ export type LadderMatch = {
   sb: number | null;
 };
 
-export type LadderDrawMatch = { court: number; a: LadderPair; b: LadderPair };
+export type LadderDrawMatch = {
+  court: number;
+  a: LadderPair;
+  b: LadderPair;
+  /** A pair already partnered earlier — only when all three pairings on this court repeat. */
+  repeat: boolean;
+};
 
 export type LadderRoundDraw = {
   round: number;
@@ -39,8 +48,6 @@ export type LadderRoundDraw = {
 };
 
 export type LadderDrawError = "not_enough_players" | "previous_round_incomplete";
-
-const PARTNER_REPEAT_COST = 100;
 
 /** FNV-1a of `${tournamentId}:${round}` — the per-round PRNG seed. */
 export function ladderRngSeed(tournamentId: string, round: number): number {
@@ -68,47 +75,72 @@ const key = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`);
 export type PairHistory = {
   partners: (x: string, y: string) => number;
   opponents: (x: string, y: string) => number;
+  /** Latest round x and y were partners (0 = never). */
+  lastPartnered: (x: string, y: string) => number;
 };
 
 export function pairHistory(matches: LadderMatch[]): PairHistory {
   const pa = new Map<string, number>();
   const op = new Map<string, number>();
+  const last = new Map<string, number>();
   const inc = (m: Map<string, number>, x: string, y: string) =>
     m.set(key(x, y), (m.get(key(x, y)) ?? 0) + 1);
   for (const m of matches) {
-    inc(pa, m.a[0], m.a[1]);
-    inc(pa, m.b[0], m.b[1]);
+    for (const p of [m.a, m.b]) {
+      inc(pa, p[0], p[1]);
+      last.set(key(p[0], p[1]), Math.max(last.get(key(p[0], p[1])) ?? 0, m.round));
+    }
     for (const x of m.a) for (const y of m.b) inc(op, x, y);
   }
   return {
     partners: (x, y) => pa.get(key(x, y)) ?? 0,
     opponents: (x, y) => op.get(key(x, y)) ?? 0,
+    lastPartnered: (x, y) => last.get(key(x, y)) ?? 0,
   };
 }
 
+export type PairUpMode = "ladder" | "order";
+
 /**
- * Split four players into two pairs. `group` = [x0, x1, y0, y1]; with
- * `splitIncoming` the incoming pairs (x0,x1) and (y0,y1) can't stay together.
+ * Pair four players. `group` = [x0, x1, y0, y1]; options in preference
+ * order: x0+y1 vs x1+y0 (seed 1+4 vs 2+3), x0+y0 vs x1+y1, x0+x1 vs y0+y1.
+ * Ranked strictly: repeated pairs → total earlier partnerships → most recent
+ * repeat (older is better) → in "ladder" mode the arriving pairs (x0,x1) and
+ * (y0,y1) kept together last → repeat opponents. Final ties: the PRNG in
+ * "ladder" mode, the preference order in "order" mode (round 1 / regrouping).
  */
 export function pairUp(
   group: [string, string, string, string],
   history: PairHistory,
   rng: () => number,
-  splitIncoming: boolean,
-): { a: LadderPair; b: LadderPair } {
+  mode: PairUpMode,
+): { a: LadderPair; b: LadderPair; repeat: boolean } {
   const [x0, x1, y0, y1] = group;
-  const options: Array<{ a: LadderPair; b: LadderPair }> = [
-    { a: [x0, y1], b: [x1, y0] },
-    { a: [x0, y0], b: [x1, y1] },
+  const options: Array<{ a: LadderPair; b: LadderPair; keeps: boolean }> = [
+    { a: [x0, y1], b: [x1, y0], keeps: false },
+    { a: [x0, y0], b: [x1, y1], keeps: false },
+    { a: [x0, x1], b: [y0, y1], keeps: true },
   ];
-  if (!splitIncoming) options.push({ a: [x0, x1], b: [y0, y1] });
-  const cost = (o: { a: LadderPair; b: LadderPair }) =>
-    PARTNER_REPEAT_COST * (history.partners(...o.a) + history.partners(...o.b)) +
-    o.a.reduce((s, x) => s + o.b.reduce((t, y) => t + history.opponents(x, y), 0), 0);
-  const costs = options.map(cost);
-  const best = Math.min(...costs);
-  const tied = options.filter((_, i) => costs[i] === best);
-  return tied[Math.floor(rng() * tied.length)] ?? tied[0];
+  const rank = (o: (typeof options)[number]): number[] => {
+    const pa = history.partners(...o.a);
+    const pb = history.partners(...o.b);
+    return [
+      (pa > 0 ? 1 : 0) + (pb > 0 ? 1 : 0),
+      pa + pb,
+      Math.max(history.lastPartnered(...o.a), history.lastPartnered(...o.b)),
+      mode === "ladder" && o.keeps ? 1 : 0,
+      o.a.reduce((s, x) => s + o.b.reduce((t, y) => t + history.opponents(x, y), 0), 0),
+    ];
+  };
+  const ranks = options.map(rank);
+  const cmp = (x: number[], y: number[]) => {
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return 0;
+  };
+  const best = ranks.reduce((b, r) => (cmp(r, b) < 0 ? r : b));
+  const tied = options.filter((_, i) => cmp(ranks[i], best) === 0);
+  const pick = mode === "ladder" ? (tied[Math.floor(rng() * tied.length)] ?? tied[0]) : tied[0];
+  return { a: pick.a, b: pick.b, repeat: best[0] > 0 };
 }
 
 const winnersLosers = (m: LadderMatch): { w: LadderPair; l: LadderPair } =>
@@ -184,8 +216,8 @@ export function buildLadderRound(opts: {
               : c === k - 1
                 ? [L[c - 1], L[c]]
                 : [L[c - 1], W[c + 1]];
-        const { a, b } = pairUp([...incoming[0], ...incoming[1]], history, rng, true);
-        matches.push({ court: c + 1, a, b });
+        const { a, b, repeat } = pairUp([...incoming[0], ...incoming[1]], history, rng, "ladder");
+        matches.push({ court: c + 1, a, b, repeat });
       }
       return { ok: true, draw: { round, matches, rest: [], ladder: true } };
     }
@@ -211,8 +243,8 @@ export function buildLadderRound(opts: {
   const matches: LadderDrawMatch[] = [];
   for (let c = 0; c < play.length / 4; c++) {
     const g = play.slice(c * 4, c * 4 + 4) as [string, string, string, string];
-    const { a, b } = pairUp(g, history, rng, false);
-    matches.push({ court: c + 1, a, b });
+    const { a, b, repeat } = pairUp(g, history, rng, "order");
+    matches.push({ court: c + 1, a, b, repeat });
   }
   return { ok: true, draw: { round, matches, rest, ladder: false } };
 }

@@ -43,6 +43,8 @@ export type LadderViewMatch = {
   sb: number | null;
   outcome: string;
   winner_side: "p1" | "p2" | null;
+  /** A pair partnered in an earlier round (the draw only allows it when unavoidable). */
+  repeat: boolean;
 };
 
 export type LadderViewRound = {
@@ -109,6 +111,16 @@ export function buildLadderView(opts: {
   const withdrawn = new Set(approved.filter((p) => p.withdrawn).map((p) => p.player_id));
 
   const matches: LadderMatch[] = ladderMatchesFromRows(rows);
+  const pairKey = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`);
+  const firstPartnered = new Map<string, number>();
+  for (const m of matches) {
+    for (const p of [m.a, m.b]) {
+      const k = pairKey(p[0], p[1]);
+      firstPartnered.set(k, Math.min(firstPartnered.get(k) ?? Infinity, m.round));
+    }
+  }
+  const repeated = (p: LadderPair, round: number) =>
+    (firstPartnered.get(pairKey(p[0], p[1])) ?? round) < round;
   const matchById = new Map<string, LadderViewMatch>();
   for (const r of rows) {
     if (r.round == null || r.bracket_slot == null) continue;
@@ -124,6 +136,9 @@ export function buildLadderView(opts: {
       sb: played ? r.sets!.reduce((s, x) => s + x.p2, 0) : null,
       outcome: r.outcome,
       winner_side: r.winner_side,
+      repeat:
+        repeated([r.p1_id, r.p1_partner_id], r.round) ||
+        repeated([r.p2_id, r.p2_partner_id], r.round),
     });
   }
 

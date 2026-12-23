@@ -293,6 +293,12 @@ export const GenerateLadderRoundSchema = z.object({
 });
 export type GenerateLadderRoundInput = z.infer<typeof GenerateLadderRoundSchema>;
 
+/** Manual round-1 seed order of a ladder (every active player, best first). */
+export const SetLadderSeedOrderSchema = z.object({
+  tournament_id: z.string().uuid(),
+  order: z.array(z.string().uuid()).min(1).max(128),
+});
+
 /** Delete the latest round (its results too) so it can be re-generated. */
 export const DeleteLastLadderRoundSchema = z.object({
   tournament_id: z.string().uuid(),

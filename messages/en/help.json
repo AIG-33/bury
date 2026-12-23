@@ -105,7 +105,7 @@
     },
     "court_ladder": {
       "title": "Mexicano",
-      "body": "A doubles event with individual scoring and rotating partners. Our Mexicano runs as a court ladder: players enter individually, and in round 1 fours are placed on courts by rating (court 1 = strongest). After each round winners move one court up, losers one court down, and pairs are split, so you get a new partner every round. Every player scores the points of their pair; the player with the most points over all rounds wins."
+      "body": "A doubles event with individual scoring and rotating partners. Our Mexicano runs as a court ladder: players enter individually; for round 1 they are sorted by PlayTennis Elo (doubles, or singles if they have no doubles matches; guests by their Liga Tennisa rating), the strongest four play court 1, the next four court 2 and so on, and on each court seeds 1+4 face 2+3. After each round both winners move one court up and both losers one court down (court-1 winners and last-court losers stay). On each court the four players are paired so that nobody partners someone they have already partnered; if all three pairings on that court repeat a pair, the one with the fewest and oldest repeats is used and marked «Repeat pair». Every player scores the points of their pair; the player with the most points over all rounds wins."
     },
     "open_tiebreak": {
       "title": "Open tiebreak",
@@ -122,6 +122,10 @@
     "guest_participant": {
       "title": "Guest",
       "body": "A participant without a PlayTennis account, added by the organizer. When the guest is tied to a Liga Tennisa player, their LT rating, photo and link are shown and used for seeding. Guests get no notifications and no PlayTennis Elo: matches with a guest are not rated. Once the player creates an account (or links the same LT profile) the guest is merged into it — matches and places move over."
+    },
+    "ladder_seeding": {
+      "title": "Round-1 seeding",
+      "body": "The player order before round 1. By default PlayTennis Elo: doubles Elo if the player has rated doubles matches, otherwise singles Elo. Guests have no Elo of their own: we use the Elo on our scale replayed from their Liga Tennisa matches (if the guest is linked to an LT player), otherwise the LT rating as is; unlinked guests go last. Seeds 1–4 play court 1 (1+4 vs 2+3), 5–8 court 2, and so on."
     }
   }
 }

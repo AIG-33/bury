@@ -8,12 +8,12 @@ import { notifyNewTournamentMatches } from "@/lib/notifications/tournament-match
 import {
   DeleteLastLadderRoundSchema,
   GenerateLadderRoundSchema,
+  SetLadderSeedOrderSchema,
   type MatchRules,
   type SeedingMethod,
   type TournamentStatus,
 } from "@/lib/tournaments/schema";
-import { mulberry32 } from "@/lib/tournaments/draw";
-import { loadPlayerLtInfo } from "@/lib/players/lt-links";
+import { computeLadderSeeding } from "@/lib/tournaments/court-ladder-seeding-data";
 import {
   buildLadderRound,
   ladderMatchesFromRows,
@@ -21,7 +21,6 @@ import {
 } from "@/lib/tournaments/court-ladder";
 import {
   buildLadderView,
-  ladderSeedOrder,
   type LadderSourceParticipant,
   type LadderSourceRow,
 } from "@/lib/tournaments/court-ladder-view";
@@ -110,56 +109,6 @@ async function loadLadderSource(supabase: Supa, tournamentId: string) {
   return { participants: parts ?? [], rows: rows ?? [] };
 }
 
-/** Round-1 order (best first) for draw_method rating / random / manual. */
-async function seedOrder(
-  supabase: Supa,
-  t: LadderTournament,
-  settings: CourtLadderSettings,
-  active: Array<LadderSourceParticipant & { id: string }>,
-): Promise<string[]> {
-  const manualOrder = ladderSeedOrder(active);
-  const method = t.draw_method ?? "rating";
-  if (method === "manual") return manualOrder;
-  if (method === "random") {
-    const rng = mulberry32(ladderRngSeed(t.id, 0));
-    const out = [...manualOrder];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  }
-
-  const ids = active.map((p) => p.player_id);
-  const [{ data: basics }, ltInfo] = await Promise.all([
-    supabase
-      .from("public_player_basic")
-      .select("id, current_elo, current_elo_doubles")
-      .in("id", ids) as unknown as Promise<{
-      data: Array<{
-        id: string;
-        current_elo: number | null;
-        current_elo_doubles: number | null;
-      }> | null;
-    }>,
-    loadPlayerLtInfo(supabase, ids),
-  ]);
-  const basic = new Map((basics ?? []).map((b) => [b.id, b] as const));
-  const rating = (id: string): number => {
-    const b = basic.get(id);
-    const info = ltInfo.get(id);
-    // Guests have no PlayTennis Elo — only their LT rating (if linked) means anything.
-    if (info?.isGuest) return info.lt?.eloDoubles ?? info.lt?.elo ?? 1000;
-    if (settings.seeding_rating === "singles") return b?.current_elo ?? 1000;
-    if (settings.seeding_rating === "doubles") return b?.current_elo_doubles ?? 1000;
-    return info?.lt?.eloDoubles ?? b?.current_elo_doubles ?? b?.current_elo ?? 1000;
-  };
-  const position = new Map(manualOrder.map((id, i) => [id, i] as const));
-  return [...manualOrder].sort(
-    (a, b) => rating(b) - rating(a) || (position.get(a) ?? 0) - (position.get(b) ?? 0),
-  );
-}
-
 function scheduledAt(
   t: LadderTournament,
   settings: CourtLadderSettings,
@@ -205,7 +154,14 @@ export async function generateLadderRound(
   const activeIds = new Set(active.map((p) => p.player_id));
   const order =
     round === 1
-      ? await seedOrder(supabase, t, settings, active)
+      ? (
+          await computeLadderSeeding(supabase, {
+            tournamentId: t.id,
+            method: t.draw_method,
+            rating: settings.seeding_rating,
+            participants: active,
+          })
+        ).map((e) => e.player_id)
       : view.standings.map((s) => s.player_id).filter((id) => activeIds.has(id));
 
   const built = buildLadderRound({
@@ -330,4 +286,40 @@ export async function deleteLastLadderRound(
   revalidatePath(`/me/tournaments/organized/${t.id}`);
   revalidatePath(`/tournaments/${t.id}`);
   return { ok: true, data: { round: lastRound, deleted: roundRows.length } };
+}
+
+/**
+ * Manual round-1 seeding: store `order` (every active player, best first)
+ * as participant seeds. Only before round 1 and only for draw_method manual.
+ */
+export async function setLadderSeedOrder(input: unknown): Promise<Result<{ players: number }>> {
+  const parsed = SetLadderSeedOrderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const gate = await requireLadderManager(parsed.data.tournament_id);
+  if (!gate.ok) return gate;
+  const { supabase, t } = gate;
+  if ((t.draw_method ?? "rating") !== "manual") return { ok: false, error: "seeding_not_manual" };
+
+  const { participants, rows } = await loadLadderSource(supabase, t.id);
+  if (rows.length > 0) return { ok: false, error: "ladder_already_started" };
+  const active = participants.filter((p) => p.status === "approved" && !p.withdrawn);
+  const order = parsed.data.order;
+  const activeIds = new Set(active.map((p) => p.player_id));
+  if (order.length !== activeIds.size || new Set(order).size !== order.length) {
+    return { ok: false, error: "invalid" };
+  }
+  if (!order.every((id) => activeIds.has(id))) return { ok: false, error: "invalid" };
+
+  const idByPlayer = new Map(active.map((p) => [p.player_id, p.id] as const));
+  for (const [i, playerId] of order.entries()) {
+    const { error } = await supabase
+      .from("tournament_participants")
+      .update({ seed: i + 1 } as never)
+      .eq("id", idByPlayer.get(playerId)!);
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath(`/me/tournaments/organized/${t.id}`);
+  revalidatePath(`/tournaments/${t.id}`);
+  revalidatePath(`/m/tournaments/${t.id}`);
+  return { ok: true, data: { players: order.length } };
 }

@@ -9,6 +9,7 @@ import {
   Coffee,
   Loader2,
   Radio,
+  Repeat2,
   RotateCcw,
   Shuffle,
   Trash2,
@@ -27,6 +28,7 @@ import type { CourtLadderSettings } from "@/lib/validators/court-ladder";
 import type { TournamentStatus } from "@/lib/tournaments/schema";
 import { resetMatchScore, setMatchScore } from "../actions";
 import { deleteLastLadderRound, generateLadderRound } from "../ladder-actions";
+import { LadderSeedPreview, type LadderSeedPreviewData } from "./ladder-seed-preview";
 
 const btnPrimary =
   "inline-flex h-10 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50";
@@ -41,6 +43,7 @@ export function LadderSection({
   status,
   isRated,
   notifyCounts,
+  seedPreview,
 }: {
   tournamentId: string;
   view: LadderView;
@@ -50,6 +53,8 @@ export function LadderSection({
   isRated: boolean;
   /** Who gets the round-1 notification: account holders yes, guests never. */
   notifyCounts: { accounts: number; guests: number };
+  /** Round-1 seeding + projected courts; null once round 1 exists. */
+  seedPreview: LadderSeedPreviewData | null;
 }) {
   const t = useTranslations("tournamentsOrganized.ladderRun");
   const tErrors = useTranslations("tournamentsOrganized.errors");
@@ -146,6 +151,10 @@ export function LadderSection({
         <p className="rounded-lg border border-clay-200 bg-clay-50 px-3 py-2 text-sm text-clay-800">
           {error}
         </p>
+      )}
+
+      {generated === 0 && seedPreview && seedPreview.entries.length > 0 && (
+        <LadderSeedPreview tournamentId={tournamentId} data={seedPreview} names={names} />
       )}
 
       {generated === 0 ? (
@@ -398,9 +407,20 @@ function CourtCard({
 
   return (
     <li className="min-w-0 rounded-xl border border-ink-100/80 bg-white px-3 py-2">
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-500">
-        {t("court", { n: match.court })}
-      </p>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-500">
+          {t("court", { n: match.court })}
+        </p>
+        {match.repeat && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-sun-50 px-2 py-0.5 text-[10px] font-semibold text-sun-700"
+            title={t("repeat_hint")}
+          >
+            <Repeat2 className="h-3 w-3" />
+            {t("repeat_badge")}
+          </span>
+        )}
+      </div>
       <div className="space-y-1.5">
         {row(match.a, a, setA, aWon)}
         {row(match.b, b, setB, played && !aWon)}
