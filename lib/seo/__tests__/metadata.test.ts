@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildLocaleAlternates, buildPageMetadata, tennisKeywords } from "../metadata";
+import {
+  buildLocaleAlternates,
+  buildPageMetadata,
+  customOgImage,
+  tennisKeywords,
+} from "../metadata";
 
 describe("buildLocaleAlternates", () => {
   it("includes ru, en and x-default", () => {
@@ -61,5 +66,41 @@ describe("buildPageMetadata", () => {
       index: false,
     });
     expect(meta.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("uses a custom absolute image with its size and alt", () => {
+    const url = "https://cdn.example.com/og.jpg";
+    const meta = buildPageMetadata({
+      locale: "ru",
+      title: "Mandarin Slam",
+      description: "—",
+      path: "/tournaments/x",
+      ...customOgImage({ url, width: 1200, height: 630 }, "Mandarin Slam"),
+    });
+    const images = meta.openGraph?.images;
+    expect(Array.isArray(images) ? images[0] : images).toEqual({
+      url,
+      width: 1200,
+      height: 630,
+      alt: "Mandarin Slam",
+    });
+    expect(meta.twitter).toMatchObject({ images: [url] });
+  });
+
+  it("omits the size for custom images of unknown dimensions", () => {
+    const meta = buildPageMetadata({
+      locale: "en",
+      title: "Club",
+      description: "—",
+      path: "/clubs/x",
+      ...customOgImage({ url: "https://cdn.example.com/banner.jpg" }, "Club"),
+    });
+    const images = meta.openGraph?.images;
+    const first = Array.isArray(images) ? images[0] : images;
+    expect(first).toEqual({ url: "https://cdn.example.com/banner.jpg", alt: "Club" });
+  });
+
+  it("returns no overrides without an image", () => {
+    expect(customOgImage(null, "x")).toEqual({});
   });
 });

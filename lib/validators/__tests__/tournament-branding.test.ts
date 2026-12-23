@@ -8,6 +8,22 @@ import {
 } from "@/lib/validators/tournament-branding";
 
 describe("TournamentBrandingSchema", () => {
+  it("accepts a safe og_image_url and defaults it to null for legacy rows", () => {
+    const url = "https://x.supabase.co/storage/v1/object/public/tournament-branding/t/og.jpg";
+    expect(TournamentBrandingSchema.parse({ og_image_url: url }).og_image_url).toBe(url);
+    expect(TournamentBrandingSchema.parse({}).og_image_url).toBeNull();
+    expect(TournamentBrandingSchema.parse({ og_image_url: "" }).og_image_url).toBeNull();
+  });
+
+  it("rejects unsafe or non-http og_image_url", () => {
+    expect(
+      TournamentBrandingSchema.safeParse({ og_image_url: "javascript:alert(1)" }).success,
+    ).toBe(false);
+    expect(
+      TournamentBrandingSchema.safeParse({ og_image_url: 'https://x.y/a.png") ;}' }).success,
+    ).toBe(false);
+  });
+
   it("fills defaults from an empty object", () => {
     const parsed = TournamentBrandingSchema.parse({});
     expect(parsed).toEqual(DEFAULT_TOURNAMENT_BRANDING);
@@ -34,12 +50,8 @@ describe("TournamentBrandingSchema", () => {
   });
 
   it("rejects a malformed hex color", () => {
-    expect(
-      TournamentBrandingSchema.safeParse({ accent_color: "red" }).success,
-    ).toBe(false);
-    expect(
-      TournamentBrandingSchema.safeParse({ accent_color: "#12345" }).success,
-    ).toBe(false);
+    expect(TournamentBrandingSchema.safeParse({ accent_color: "red" }).success).toBe(false);
+    expect(TournamentBrandingSchema.safeParse({ accent_color: "#12345" }).success).toBe(false);
   });
 
   it("normalises empty strings to null for optional colors/urls/text", () => {
@@ -75,13 +87,13 @@ describe("TournamentBrandingSchema", () => {
   });
 
   it("clamps nothing but rejects out-of-range opacity", () => {
+    expect(TournamentBrandingSchema.safeParse({ banner_overlay_opacity: 1.5 }).success).toBe(false);
+    expect(TournamentBrandingSchema.safeParse({ banner_overlay_opacity: -0.1 }).success).toBe(
+      false,
+    );
     expect(
-      TournamentBrandingSchema.safeParse({ banner_overlay_opacity: 1.5 }).success,
-    ).toBe(false);
-    expect(
-      TournamentBrandingSchema.safeParse({ banner_overlay_opacity: -0.1 }).success,
-    ).toBe(false);
-    expect(TournamentBrandingSchema.parse({ banner_overlay_opacity: 0.5 }).banner_overlay_opacity).toBe(0.5);
+      TournamentBrandingSchema.parse({ banner_overlay_opacity: 0.5 }).banner_overlay_opacity,
+    ).toBe(0.5);
   });
 
   it("caps sponsors at 12", () => {

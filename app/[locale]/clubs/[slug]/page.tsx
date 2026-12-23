@@ -5,7 +5,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { buildClubJsonLd } from "@/lib/seo/json-ld";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPageMetadata, customOgImage } from "@/lib/seo/metadata";
 import { ArrowLeft, MapPin, Award, Users, Trophy, TrendingUp } from "lucide-react";
 import { HelpPanel } from "@/components/help/help-panel";
 import { EmptyState } from "@/components/help/empty-state";
@@ -14,7 +14,7 @@ import { JoinPolicyBadge } from "@/components/clubs/join-policy-badge";
 import { ClubRatingTable } from "@/components/clubs/club-rating-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Surface } from "@/components/ui/surface";
-import { buildRoomTheme } from "@/lib/tournaments/branding";
+import { brandingShareImage, buildRoomTheme } from "@/lib/tournaments/branding";
 import { hasClubBranding } from "@/lib/validators/club-branding";
 import { loadClubBySlug, loadClubRatingBoard, loadClubTournaments } from "../actions";
 import type { JoinPolicy } from "@/lib/clubs/schema";
@@ -41,6 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       (locale === "en"
         ? "Amateur tennis club on PlayTennis"
         : "Любительский теннис-клуб на PlayTennis"),
+    ...customOgImage(brandingShareImage(res.club.branding), res.club.name),
   });
 }
 

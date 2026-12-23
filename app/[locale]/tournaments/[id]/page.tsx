@@ -5,7 +5,7 @@ import { Link } from "@/i18n/routing";
 import { z } from "zod";
 import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { buildTournamentEventJsonLd } from "@/lib/seo/json-ld";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPageMetadata, customOgImage } from "@/lib/seo/metadata";
 import { SITE_URL } from "@/lib/seo/site";
 import {
   CalendarDays,
@@ -20,7 +20,7 @@ import {
 import { PlayerNameLink } from "@/components/domain/player-name-link";
 import { HelpPanel } from "@/components/help/help-panel";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
-import { buildRoomTheme } from "@/lib/tournaments/branding";
+import { brandingShareImage, buildRoomTheme } from "@/lib/tournaments/branding";
 import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { RatingDisplay } from "@/components/rating/rating-display";
 import { MatchScorecard, type EloDeltaLabels } from "@/components/match/match-scorecard";
@@ -74,6 +74,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: detail.tournament.name,
     description,
     ogType: "article",
+    ...customOgImage(brandingShareImage(detail.tournament.branding), detail.tournament.name),
   });
 }
 
@@ -161,7 +162,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
     endsOn: tournament.ends_on,
     city,
     status: tournament.status,
-    image: tournament.branding.banner_url ?? tournament.branding.logo_url,
+    image: brandingShareImage(tournament.branding)?.url ?? null,
     entryFeeByn: tournament.entry_fee_byn,
     organizerName: tournament.organizer_name,
     performers: activeParticipants

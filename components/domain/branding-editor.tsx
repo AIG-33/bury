@@ -44,7 +44,7 @@ const DEFAULT_ACCENT = "#16a34a";
 const DEFAULT_BG = "#0f1b14";
 const DEFAULT_GRADIENT = "#1f3a2b";
 
-type Kind = "logo" | "banner" | "sponsor";
+type Kind = "logo" | "banner" | "og" | "sponsor";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 
@@ -222,6 +222,36 @@ export function BrandingEditor({
                 />
               </label>
             )}
+          </Field>
+
+          {/* Link preview (Open Graph) */}
+          <Field
+            label={t("og_image")}
+            hint={t("og_image_hint")}
+            icon={<ImageIcon className="h-3.5 w-3.5" />}
+          >
+            {b.og_image_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={b.og_image_url}
+                alt=""
+                className="mb-2 aspect-[1200/630] w-full max-w-xs rounded-lg border border-ink-100 object-cover"
+              />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <UploadButton
+                label={uploading === "og" ? t("uploading") : t("upload")}
+                busy={uploading === "og"}
+                accept="image/jpeg,image/png,image/webp"
+                onFile={async (f) => {
+                  const url = await upload(f, "og");
+                  if (url) patch({ og_image_url: url });
+                }}
+              />
+              {b.og_image_url && (
+                <RemoveButton label={t("remove")} onClick={() => patch({ og_image_url: null })} />
+              )}
+            </div>
           </Field>
 
           {/* Colors */}

@@ -7,6 +7,7 @@ import {
   readableTextOn,
   resolveScrimOpacity,
   buildRoomTheme,
+  brandingShareImage,
   INK_TEXT,
   LIGHT_TEXT,
   MIN_SCRIM,
@@ -130,5 +131,29 @@ describe("buildRoomTheme", () => {
     expect(
       buildRoomTheme({ ...DEFAULT_TOURNAMENT_BRANDING, corner_style: "rounded" }).radiusClass,
     ).toBe("rounded-2xl");
+  });
+});
+
+describe("brandingShareImage", () => {
+  const base = DEFAULT_TOURNAMENT_BRANDING;
+  const og = "https://x.supabase.co/storage/v1/object/public/tournament-branding/t/og.jpg";
+  const banner = "https://x.supabase.co/storage/v1/object/public/tournament-branding/t/banner.jpg";
+  const logo = "https://x.supabase.co/storage/v1/object/public/tournament-branding/t/logo.png";
+
+  it("returns null without any image", () => {
+    expect(brandingShareImage(base)).toBeNull();
+  });
+
+  it("prefers the dedicated 1200×630 preview with its size", () => {
+    expect(
+      brandingShareImage({ ...base, og_image_url: og, banner_url: banner, logo_url: logo }),
+    ).toEqual({ url: og, width: 1200, height: 630 });
+  });
+
+  it("falls back to banner, then logo, without claiming a size", () => {
+    expect(brandingShareImage({ ...base, banner_url: banner, logo_url: logo })).toEqual({
+      url: banner,
+    });
+    expect(brandingShareImage({ ...base, logo_url: logo })).toEqual({ url: logo });
   });
 });

@@ -10,10 +10,7 @@
 // background's relative luminance (WCAG 2.1).
 // =============================================================================
 
-import {
-  type TournamentBranding,
-  type CornerStyle,
-} from "@/lib/validators/tournament-branding";
+import { type TournamentBranding, type CornerStyle } from "@/lib/validators/tournament-branding";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -65,9 +62,7 @@ export const LIGHT_TEXT = "#ffffff";
 export function readableTextOn(background: string | null): string {
   const safe = sanitizeHex(background);
   if (!safe) return INK_TEXT;
-  return contrastRatio(safe, INK_TEXT) >= contrastRatio(safe, LIGHT_TEXT)
-    ? INK_TEXT
-    : LIGHT_TEXT;
+  return contrastRatio(safe, INK_TEXT) >= contrastRatio(safe, LIGHT_TEXT) ? INK_TEXT : LIGHT_TEXT;
 }
 
 // Never let the banner scrim drop so low that overlaid text becomes unreadable,
@@ -108,6 +103,22 @@ const FONT_CLASS: Record<TournamentBranding["font_pairing"], string> = {
   classic: "font-serif",
   modern: "font-sans tracking-tight",
 };
+
+export type ShareImage = {
+  url: string;
+  /** Known only for the dedicated 1200×630 preview; banner/logo sizes vary. */
+  width?: number;
+  height?: number;
+};
+
+/** Image for link previews: dedicated OG image → banner → logo → none. */
+export function brandingShareImage(
+  branding: Pick<TournamentBranding, "og_image_url" | "banner_url" | "logo_url">,
+): ShareImage | null {
+  if (branding.og_image_url) return { url: branding.og_image_url, width: 1200, height: 630 };
+  const fallback = branding.banner_url ?? branding.logo_url;
+  return fallback ? { url: fallback } : null;
+}
 
 /**
  * Build a fully-sanitized theme from branding. Colors are re-validated here

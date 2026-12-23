@@ -94,6 +94,11 @@ export const TournamentBrandingSchema = z.object({
   /** Full-width hero banner behind the title (public URL). */
   banner_url: safeImageUrl,
   /**
+   * Link-preview image (Open Graph / Telegram / WhatsApp), ideally 1200×630.
+   * Falls back to the banner, then the logo, when not set.
+   */
+  og_image_url: safeImageUrl,
+  /**
    * Darkening scrim opacity over the banner (0..1) so overlaid text stays
    * legible. The renderer additionally clamps this to a safe minimum.
    */
@@ -117,6 +122,7 @@ export const DEFAULT_TOURNAMENT_BRANDING: TournamentBranding = {
   accent_color: null,
   logo_url: null,
   banner_url: null,
+  og_image_url: null,
   banner_overlay_opacity: 0.45,
   corner_style: "rounded",
   font_pairing: "default",
@@ -142,6 +148,7 @@ export function hasBranding(b: TournamentBranding): boolean {
     b.accent_color != null ||
     b.logo_url != null ||
     b.banner_url != null ||
+    b.og_image_url != null ||
     b.tagline != null ||
     b.title_override != null ||
     b.sponsors.length > 0 ||

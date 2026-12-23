@@ -26,7 +26,25 @@ export type PageMetadataInput = {
   index?: boolean;
   ogType?: "website" | "article";
   ogImage?: string;
+  /** Pixel size of a custom `ogImage`; omitted from the tags when unknown. */
+  ogImageSize?: { width: number; height: number };
+  ogImageAlt?: string;
 };
+
+/** Maps an optional custom preview image to `buildPageMetadata` input fields. */
+export function customOgImage(
+  image: { url: string; width?: number; height?: number } | null,
+  alt: string,
+): Pick<PageMetadataInput, "ogImage" | "ogImageSize" | "ogImageAlt"> {
+  if (!image) return {};
+  return {
+    ogImage: image.url,
+    ogImageAlt: alt,
+    ...(image.width && image.height
+      ? { ogImageSize: { width: image.width, height: image.height } }
+      : {}),
+  };
+}
 
 function isLocale(v: string): v is Locale {
   return (LOCALES as readonly string[]).includes(v);
@@ -87,6 +105,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
   const url = `${SITE_URL}/${locale}${pagePath}`;
   const ogImage = input.ogImage ?? localeOgImagePath(locale);
   const ogImageUrl = ogImage.startsWith("http") ? ogImage : `${SITE_URL}${ogImage}`;
+  const ogImageSize = input.ogImage ? input.ogImageSize : { width: 1200, height: 630 };
   const keywords = [...tennisKeywords(locale), ...(input.keywords ?? [])];
   const index = input.index !== false;
 
@@ -110,9 +129,8 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
       images: [
         {
           url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: input.ogImage ? SITE_NAME : getOgImageAlt(locale),
+          ...ogImageSize,
+          alt: input.ogImageAlt ?? (input.ogImage ? SITE_NAME : getOgImageAlt(locale)),
         },
       ],
     },
