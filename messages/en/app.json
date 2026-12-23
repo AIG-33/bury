@@ -2793,7 +2793,14 @@
       "round_has_results": "The round has results and the tournament is rated: reset those scores first.",
       "ladder_single_score_only": "A court ladder match takes a single score (points or games) without special outcomes.",
       "ladder_next_round_exists": "The next round was already built from this result. Delete it before changing the winner.",
-      "ladder_score_invalid": "Enter whole non-negative points for both pairs."
+      "ladder_score_invalid": "Enter whole non-negative points for both pairs.",
+      "lt_player_not_found": "Liga Tennisa player not found — search again.",
+      "guest_lt_has_account": "This Liga Tennisa player already has a PlayTennis account — add them with the regular player search.",
+      "guest_doubles_unsupported": "Guests can only be added to tournaments where players register individually (not as pairs) for now.",
+      "guest_not_found": "Guest not found — they may already be linked to an account.",
+      "merge_target_not_found": "The account to link was not found.",
+      "guest_merge_conflict": "This account already plays in one of the guest's tournaments — remove one of the entries first.",
+      "unknown": "Something went wrong. Please try again."
     },
     "match_rule_kinds": {
       "best_of_3": "Best of 3 sets",
@@ -3202,6 +3209,30 @@
         "rests": "Rest",
         "court": "Court"
       }
+    },
+    "guests": {
+      "open": "Add a guest",
+      "title": "Guest without an account",
+      "close": "Close",
+      "hint": "For a player who has no PlayTennis account. Find them in Liga Tennisa to pull in their rating, photo and link — seeding by the LT rating then works. A guest is approved right away and never receives notifications.",
+      "search_placeholder": "First or last name in Liga Tennisa",
+      "no_hits": "Nobody found in Liga Tennisa — add the guest by name.",
+      "open_lt": "Open the Liga Tennisa profile",
+      "lt_ratings": "LT: singles {singles} · doubles {doubles}",
+      "has_account": "Already has a PlayTennis account — add them with the regular search.",
+      "add": "Add as guest",
+      "add_existing": "Add (guest exists)",
+      "manual_open": "Not in Liga Tennisa? Enter the name manually",
+      "manual_hint": "Without a Liga Tennisa link the guest has no rating — rating seeding puts them last.",
+      "first_name": "First name",
+      "last_name": "Last name",
+      "badge": "Guest",
+      "lt_short": "LT {elo}",
+      "no_rating": "no rating",
+      "merge": "Link to account",
+      "merge_pick": "Pick an account",
+      "merge_apply": "Link",
+      "merge_confirm": "Guest “{guest}” will be replaced by the account “{account}” in every tournament: entries, matches and results move to the account and the guest record is deleted. This cannot be undone. Continue?"
     }
   },
   "tournamentsPlayer": {
@@ -6231,5 +6262,10 @@
       "coach_applications": "Coach applications",
       "notifications": "New notifications"
     }
+  },
+  "guestParticipant": {
+    "badge": "Guest",
+    "lt_short": "{elo} LT",
+    "open_lt": "Liga Tennisa profile"
   }
 }

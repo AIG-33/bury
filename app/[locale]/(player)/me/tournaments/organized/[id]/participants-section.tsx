@@ -15,7 +15,9 @@ import {
   CheckCircle2,
   Ban,
   UserMinus,
+  ExternalLink,
 } from "lucide-react";
+import { GuestMergeControl, GuestPanel } from "./guest-panel";
 import {
   addParticipant,
   addParticipantToGroup,
@@ -104,6 +106,7 @@ export function ParticipantsSection({
 }) {
   const t = useTranslations("tournamentsOrganized.participants");
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tGuests = useTranslations("tournamentsOrganized.guests");
   const router = useRouter();
   const [pending, startT] = useTransition();
   const [search, setSearch] = useState("");
@@ -408,6 +411,7 @@ export function ParticipantsSection({
               })}
             </ul>
           )}
+          {!locked && !isDoubles && <GuestPanel tournamentId={tournamentId} />}
         </div>
       )}
 
@@ -430,7 +434,11 @@ export function ParticipantsSection({
                       {p.seed ?? i + 1}
                     </span>
                     <span className="truncate text-sm text-ink-900">
-                      <PlayerNameLink id={p.player_id} name={p.display_name} />
+                      {p.is_guest ? (
+                        (p.display_name ?? "—")
+                      ) : (
+                        <PlayerNameLink id={p.player_id} name={p.display_name} />
+                      )}
                       {isDoubles && (
                         <>
                           {" / "}
@@ -438,14 +446,51 @@ export function ParticipantsSection({
                         </>
                       )}
                     </span>
+                    {p.is_guest && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink-700">
+                        {tGuests("badge")}
+                        {p.guest_lt && (
+                          <a
+                            href={p.guest_lt.url}
+                            target="_blank"
+                            rel="nofollow noopener noreferrer"
+                            className="text-ink-500 transition hover:text-grass-700"
+                            aria-label={tGuests("open_lt")}
+                            title={tGuests("open_lt")}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </span>
+                    )}
                     {p.withdrawn && (
                       <span className="rounded-md bg-clay-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-clay-800">
                         {copy.withdrawn}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {p.is_guest ? (
+                      <span className="font-mono text-xs tabular-nums text-ink-500">
+                        {p.guest_lt
+                          ? tGuests("lt_short", {
+                              elo: p.guest_lt.elo_doubles ?? p.guest_lt.elo ?? "—",
+                            })
+                          : tGuests("no_rating")}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-xs tabular-nums text-ink-500">
+                        Elo {p.current_elo}
+                      </span>
+                    )}
+                    {p.is_guest && (
+                      <GuestMergeControl
+                        tournamentId={tournamentId}
+                        guestId={p.player_id}
+                        guestName={p.display_name ?? "—"}
+                        options={options}
+                      />
+                    )}
                     {!locked ? (
                       <button
                         type="button"

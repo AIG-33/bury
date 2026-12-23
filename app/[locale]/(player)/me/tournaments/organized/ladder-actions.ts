@@ -13,6 +13,7 @@ import {
   type TournamentStatus,
 } from "@/lib/tournaments/schema";
 import { mulberry32 } from "@/lib/tournaments/draw";
+import { loadPlayerLtInfo } from "@/lib/players/lt-links";
 import {
   buildLadderRound,
   ladderMatchesFromRows,
@@ -33,7 +34,6 @@ import {
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const TZ = "Europe/Minsk";
-const LT_SOURCE = "liga_tennisa";
 
 type LadderTournament = {
   id: string;
@@ -126,7 +126,7 @@ async function seedOrder(
   }
 
   const ids = active.map((p) => p.player_id);
-  const [{ data: basics }, { data: lt }] = await Promise.all([
+  const [{ data: basics }, ltInfo] = await Promise.all([
     supabase
       .from("public_player_basic")
       .select("id, current_elo, current_elo_doubles")
@@ -137,21 +137,17 @@ async function seedOrder(
         current_elo_doubles: number | null;
       }> | null;
     }>,
-    supabase
-      .from("external_ratings")
-      .select("player_id, external_elo_doubles")
-      .eq("source", LT_SOURCE)
-      .in("player_id", ids) as unknown as Promise<{
-      data: Array<{ player_id: string; external_elo_doubles: number | null }> | null;
-    }>,
+    loadPlayerLtInfo(supabase, ids),
   ]);
   const basic = new Map((basics ?? []).map((b) => [b.id, b] as const));
-  const ltDoubles = new Map((lt ?? []).map((r) => [r.player_id, r.external_elo_doubles] as const));
   const rating = (id: string): number => {
     const b = basic.get(id);
+    const info = ltInfo.get(id);
+    // Guests have no PlayTennis Elo — only their LT rating (if linked) means anything.
+    if (info?.isGuest) return info.lt?.eloDoubles ?? info.lt?.elo ?? 1000;
     if (settings.seeding_rating === "singles") return b?.current_elo ?? 1000;
     if (settings.seeding_rating === "doubles") return b?.current_elo_doubles ?? 1000;
-    return ltDoubles.get(id) ?? b?.current_elo_doubles ?? b?.current_elo ?? 1000;
+    return info?.lt?.eloDoubles ?? b?.current_elo_doubles ?? b?.current_elo ?? 1000;
   };
   const position = new Map(manualOrder.map((id, i) => [id, i] as const));
   return [...manualOrder].sort(

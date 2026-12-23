@@ -91,6 +91,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   const hasGroups = groups.length > 0;
   const tab = sp.tab === "draw" ? "draw" : sp.tab === "info" ? "info" : "players";
   const tFeed = await getTranslations("matchFeed");
+  const tGuest = await getTranslations("guestParticipant");
   const eloDeltas =
     tab === "draw" ? await loadEloDeltas(ratedOutcomeMatchIds(matches)) : eloDeltaMap([]);
   const eloDeltaLabels: EloDeltaLabels = {
@@ -215,7 +216,17 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
       <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[8px] bg-pt-icon font-mono text-[12px] font-bold tabular-nums text-grass-700">
         {p.seed ?? i + 1}
       </span>
-      {p.name ? (
+      {p.name && p.is_guest ? (
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <MAvatar name={p.name} url={p.avatar_url} size={34} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-bold text-ink-900">{p.name}</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">
+              {tGuest("badge")}
+            </span>
+          </span>
+        </span>
+      ) : p.name ? (
         <Link
           /* No /m/players route — the web profile is responsive. */
           /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -233,7 +244,19 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           </p>
         </>
       )}
-      {p.city ? (
+      {p.is_guest ? (
+        p.external_rating ? (
+          <a
+            href={p.external_rating.external_url}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-ink-700"
+            aria-label={tGuest("open_lt")}
+          >
+            {tGuest("lt_short", { elo: p.external_rating.external_elo })}
+          </a>
+        ) : null
+      ) : p.city ? (
         <span className="shrink-0 text-[12.5px] font-semibold text-ink-500">{p.city}</span>
       ) : (
         <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-ink-700">

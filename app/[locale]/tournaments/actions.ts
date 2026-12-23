@@ -10,6 +10,7 @@ import type {
   MatchRules,
 } from "@/lib/tournaments/schema";
 import { composePairName, pairSeedElo } from "@/lib/tournaments/pairs";
+import { loadPlayerLtInfo } from "@/lib/players/lt-links";
 import { computeRoundRobinStandings, type StandingRow } from "@/lib/tournaments/draw";
 import { sortPublicTournaments } from "@/lib/tournaments/public-order";
 import { buildLadderView, type LadderView } from "@/lib/tournaments/court-ladder-view";
@@ -274,6 +275,8 @@ export type PublicTournamentDetail = {
     partner: { name: string | null; avatar_url: string | null } | null;
     city: string | null;
     withdrawn: boolean;
+    /** Guest participant (no account): no profile page, no PlayTennis Elo. */
+    is_guest: boolean;
     external_rating: {
       source: "liga_tennisa";
       external_elo: number;
@@ -482,34 +485,25 @@ export async function loadPublicTournamentDetail(
     string,
     PublicTournamentDetail["participants"][number]["external_rating"]
   >();
+  const guestIds = new Set<string>();
   if (playerIds.length > 0) {
-    const [{ data: basics }, { data: extRows }] = await Promise.all([
+    const [{ data: basics }, ltInfo] = await Promise.all([
       supabase
         .from("public_player_basic")
         .select("id, display_name, current_elo, current_elo_doubles, avatar_url, is_coach, city")
         .in("id", playerIds) as unknown as Promise<{ data: Basic[] | null }>,
-      supabase
-        .from("external_ratings")
-        .select("player_id, external_elo, external_url, display_tier, is_calibrating_singles")
-        .eq("source", "liga_tennisa")
-        .in("player_id", playerIds) as unknown as Promise<{
-        data: Array<{
-          player_id: string;
-          external_elo: number;
-          external_url: string;
-          display_tier: string;
-          is_calibrating_singles: boolean;
-        }> | null;
-      }>,
+      loadPlayerLtInfo(supabase, playerIds),
     ]);
     basicById = new Map((basics ?? []).map((b) => [b.id, b] as const));
-    for (const r of extRows ?? []) {
-      extByPlayer.set(r.player_id, {
+    for (const [id, info] of ltInfo) {
+      if (info.isGuest) guestIds.add(id);
+      if (!info.lt || info.lt.elo == null) continue;
+      extByPlayer.set(id, {
         source: "liga_tennisa",
-        external_elo: r.external_elo,
-        external_url: r.external_url,
-        display_tier: r.display_tier,
-        is_calibrating_singles: r.is_calibrating_singles,
+        external_elo: info.lt.elo,
+        external_url: info.lt.url,
+        display_tier: info.lt.displayTier,
+        is_calibrating_singles: info.lt.isCalibrating,
       });
     }
   }
@@ -538,6 +532,7 @@ export async function loadPublicTournamentDetail(
           : null,
       city: b?.city ?? null,
       withdrawn: p.withdrawn,
+      is_guest: guestIds.has(p.player_id),
       external_rating: isDoubles ? null : (extByPlayer.get(p.player_id) ?? null),
     };
   });

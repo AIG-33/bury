@@ -25,6 +25,8 @@ function profiles(
         display_name: p.display_name ?? null,
         locale: p.locale ?? "ru",
         notification_email: p.notification_email ?? true,
+        notification_telegram: p.notification_telegram,
+        is_guest: p.is_guest,
       },
     ]),
   );
@@ -58,6 +60,33 @@ describe("buildTournamentMatchNotifications", () => {
     expect(forA.link_url).toBe(`/tournaments/${T_ID}`);
     const forB = rows.find((r) => r.recipient_id === B)!;
     expect(forB.payload.opponent_name).toBe("Alice");
+  });
+
+  it("never notifies guests, but names them as opponents (doubles ladder court)", () => {
+    const rows = buildTournamentMatchNotifications({
+      tournamentId: T_ID,
+      tournamentName: "Mandarin Slam",
+      matches: [
+        {
+          id: M_ID,
+          p1_id: A,
+          p1_partner_id: C,
+          p2_id: B,
+          p2_partner_id: D,
+          is_doubles: true,
+          stage: null,
+        },
+      ],
+      profiles: profiles([
+        [A, { display_name: "Alice" }],
+        [B, { display_name: "Boris" }],
+        [C, { display_name: "Guest C", is_guest: true, notification_telegram: true }],
+        [D, { display_name: "Guest D", is_guest: true }],
+      ]),
+      existingKeys: new Set(),
+    });
+    expect(rows.map((r) => r.recipient_id).sort()).toEqual([A, B].sort());
+    expect(rows.find((r) => r.recipient_id === A)!.payload.opponent_name).toContain("Guest D");
   });
 
   it("skips matches with an empty side (byes / TBD)", () => {

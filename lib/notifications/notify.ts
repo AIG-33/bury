@@ -31,16 +31,18 @@ export async function notifyUser(service: AnySupabase, input: NotifyInput): Prom
   try {
     const { data: prof } = (await service
       .from("profiles")
-      .select("locale, notification_email, notification_telegram")
+      .select("locale, notification_email, notification_telegram, is_guest")
       .eq("id", input.recipientId)
       .maybeSingle()) as {
       data: {
         locale: string | null;
         notification_email: boolean;
         notification_telegram: boolean;
+        is_guest: boolean | null;
       } | null;
     };
-    if (!prof) return;
+    // Guests have no account: no email, no Telegram, no in-app feed.
+    if (!prof || prof.is_guest) return;
     const locale: Locale = prof.locale === "en" ? "en" : "ru";
 
     await enqueue(service, {

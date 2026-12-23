@@ -226,6 +226,28 @@ export async function loadPublicPlayers(input: PublicFiltersInput): Promise<Publ
 
 const RECENT_MATCHES_LIMIT = 12;
 
+/**
+ * Guest participants have no profile page; when the organizer tied the guest
+ * to a Liga Tennisa player, /players/[id] forwards to /players/lt/[externalId].
+ */
+export async function loadGuestLtExternalId(playerId: string): Promise<string | null> {
+  if (!z.string().uuid().safeParse(playerId).success) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data: guest } = (await supabase
+    .from("public_player_basic")
+    .select("guest_external_player_id")
+    .eq("id", playerId)
+    .eq("is_guest", true)
+    .maybeSingle()) as { data: { guest_external_player_id: string | null } | null };
+  if (!guest?.guest_external_player_id) return null;
+  const { data: ext } = (await supabase
+    .from("external_players")
+    .select("external_id")
+    .eq("id", guest.guest_external_player_id)
+    .maybeSingle()) as { data: { external_id: string } | null };
+  return ext?.external_id ?? null;
+}
+
 export async function loadPublicPlayerProfile(
   playerId: string,
 ): Promise<PublicPlayerProfile | null> {

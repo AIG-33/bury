@@ -26,7 +26,7 @@ import {
   type MatchKind,
 } from "./elo";
 import { loadActiveRatingConfig } from "./config";
-import { isTournamentRated } from "./tournament-rated";
+import { isTournamentRated, matchHasGuestPlayer } from "./tournament-rated";
 
 // We deliberately keep the type loose; the call-sites already use the typed
 // Database client and we don't want a cyclic dep on the Database type here.
@@ -130,6 +130,9 @@ export async function recalcMatchElo(
   }
   if (!(await isTournamentRated(supabase, match.tournament_id))) {
     return { ok: true, skipped: true, reason: "tournament_unrated" };
+  }
+  if (await matchHasGuestPlayer(supabase, match)) {
+    return { ok: true, skipped: true, reason: "guest_player" };
   }
 
   // 2. Idempotency guard.

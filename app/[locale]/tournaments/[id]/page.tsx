@@ -100,6 +100,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
 
   const { tournament, participants, matches, groups, ladder } = detail;
   const tFeed = await getTranslations("matchFeed");
+  const tGuest = await getTranslations("guestParticipant");
   const eloDeltas = await loadEloDeltas(ratedOutcomeMatchIds(matches));
   const eloDeltaLabels = {
     aria: (delta: string) => tFeed("card.elo_delta_aria", { delta }),
@@ -232,23 +233,46 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-grass-50 font-mono text-xs font-bold tabular-nums text-grass-700">
               {p.seed ?? i + 1}
             </span>
-            <ParticipantIdentity id={p.name ? p.id : null} name={p.name} avatarUrl={p.avatar_url} />
-            <RatingDisplay
-              internalElo={p.elo}
-              external={
-                p.external_rating
-                  ? {
-                      source: "liga_tennisa",
-                      elo: p.external_rating.external_elo,
-                      displayTier: p.external_rating.display_tier,
-                      externalUrl: p.external_rating.external_url,
-                      isCalibrating: p.external_rating.is_calibrating_singles,
-                    }
-                  : null
-              }
-              variant="inline"
-              size="sm"
+            <ParticipantIdentity
+              id={p.name && !p.is_guest ? p.id : null}
+              name={p.name}
+              avatarUrl={p.avatar_url}
+              badge={p.is_guest ? tGuest("badge") : null}
             />
+            {p.is_guest ? (
+              p.external_rating ? (
+                <a
+                  href={p.external_rating.external_url}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer"
+                  className="shrink-0 text-xs text-ink-500 transition-colors hover:text-grass-700"
+                  title={tGuest("open_lt")}
+                >
+                  (
+                  <span className="font-semibold tabular-nums text-ink-700">
+                    {tGuest("lt_short", { elo: p.external_rating.external_elo })}
+                  </span>
+                  )
+                </a>
+              ) : null
+            ) : (
+              <RatingDisplay
+                internalElo={p.elo}
+                external={
+                  p.external_rating
+                    ? {
+                        source: "liga_tennisa",
+                        elo: p.external_rating.external_elo,
+                        displayTier: p.external_rating.display_tier,
+                        externalUrl: p.external_rating.external_url,
+                        isCalibrating: p.external_rating.is_calibrating_singles,
+                      }
+                    : null
+                }
+                variant="inline"
+                size="sm"
+              />
+            )}
             {p.city && (
               <span className="hidden shrink-0 text-xs font-semibold text-ink-500 sm:inline">
                 {p.city}
@@ -821,10 +845,13 @@ function ParticipantIdentity({
   id,
   name,
   avatarUrl,
+  badge = null,
 }: {
   id: string | null;
   name: string | null;
   avatarUrl: string | null;
+  /** Small label after the name (e.g. «Гость» for a guest participant). */
+  badge?: string | null;
 }) {
   const inner = (
     <>
@@ -839,6 +866,11 @@ function ParticipantIdentity({
       <span className="min-w-0 flex-1 truncate text-sm font-bold text-ink-900 transition-colors group-hover/pl:text-grass-800">
         {name ?? "?"}
       </span>
+      {badge && (
+        <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink-600">
+          {badge}
+        </span>
+      )}
     </>
   );
   if (!id) {

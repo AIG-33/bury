@@ -304,6 +304,27 @@ Tasks:
 
 ---
 
+## Iteration 17 — Guest participants (players without an account)
+
+**Goal**: an organizer adds a player who has no PlayTennis account (name, optionally tied to a Liga Tennisa player), runs the tournament with them, and later merges the guest into a real account. Spec: [docs/guest-participants.md](guest-participants.md).
+
+**Files**:
+
+- `supabase/migrations/<ts>_guest_participants.sql` — `profiles.is_guest` / `guest_external_player_id` / `guest_created_by`, guard trigger, RPCs `add_tournament_guest`, `merge_guest_profile` (+ internal `_merge_guest_profile`), auto-merge trigger on `external_ratings`, `public_player_basic` + guest columns, `recalc_ratings_full` skips matches with a guest.
+- `lib/tournaments/guests.ts` (+ Vitest) — input schemas, RPC error codes, name split, `matchHasGuest`.
+- `lib/players/lt-links.ts` — guest flag + LT rating/link for accounts and guests (seeding, public pages).
+- Organizer: «Добавить гостя» (LT search or manual name) and «Привязать к аккаунту» in the participants section.
+- Public web + `/m`: guest badge, LT rating with a `nofollow` link, no profile link; `/players/[guestId]` forwards to `/players/lt/[externalId]`.
+
+**Acceptance criteria**:
+
+- Guests never get notifications (email / Telegram / in-app) and never get rating rows; matches with a guest are skipped by incremental and full Elo.
+- Authenticated users can't create guests or flip guest fields directly (only through the RPCs).
+- Merge moves participant rows and every match side to the account; refused when both are in the same tournament.
+- Linking the same LT player from a real account merges the guest automatically (a conflict never blocks the LT link).
+
+---
+
 ## Install commands (used in Iteration 1)
 
 ```bash

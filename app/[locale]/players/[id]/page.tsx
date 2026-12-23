@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { ArrowLeft, Award, CalendarClock, Clock, Hand, MapPin, Trophy, Users } from "lucide-react";
@@ -17,7 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { isPlayerProfileIndexable } from "@/lib/seo/indexability";
 import { SITE_URL } from "@/lib/seo/site";
-import { loadPlayerClubs, loadPublicPlayerProfile } from "../actions";
+import { loadGuestLtExternalId, loadPlayerClubs, loadPublicPlayerProfile } from "../actions";
 import { TIME_SLOTS, WEEKDAYS } from "@/lib/profile/schema";
 import { getCountryName } from "@/lib/geo/countries";
 import { HelpTooltip } from "@/components/help/help-tooltip";
@@ -128,7 +128,11 @@ export default async function PublicPlayerProfilePage({ params }: Props) {
     createSupabaseServerClient(),
     loadLtCardForProfile(id),
   ]);
-  if (!profile) notFound();
+  if (!profile) {
+    const guestLtId = await loadGuestLtExternalId(id);
+    if (guestLtId) redirect(`/${locale}/players/lt/${guestLtId}`);
+    notFound();
+  }
   const showLtClub = ltCard != null && !playerClubs.some((c) => c.slug === LIGA_TENNISA_CLUB_SLUG);
   const tLt = await getTranslations("ltPlayer");
   const tRating = await getTranslations("rating");

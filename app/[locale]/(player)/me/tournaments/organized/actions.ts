@@ -57,6 +57,7 @@ import { recalcMatchElo } from "@/lib/rating/recalc";
 import { recalcClubRatingsForMatch } from "@/lib/rating/club-recalc";
 import { revertMatchElo, revertClubRatingsForMatch } from "@/lib/rating/revert";
 import { validateScoreLoose } from "@/lib/tournaments/score-validation";
+import { loadPlayerLtInfo, type PlayerLtInfo } from "@/lib/players/lt-links";
 import {
   TournamentBrandingSchema,
   tournamentBrandingFromRow,
@@ -151,6 +152,10 @@ export type ParticipantRow = {
   withdrawn: boolean;
   registered_at: string;
   group_id: string | null;
+  /** Guest participant (no account) — docs/guest-participants.md. */
+  is_guest: boolean;
+  /** Liga Tennisa profile of a guest (null when the guest has no LT link). */
+  guest_lt: { url: string; elo: number | null; elo_doubles: number | null } | null;
 };
 
 export type MatchRow = {
@@ -500,18 +505,29 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
     current_elo_doubles: number | null;
   };
   let basicById = new Map<string, Basic>();
+  let ltInfo = new Map<string, PlayerLtInfo>();
   if (playerIds.length > 0) {
-    const { data: basics } = (await supabase
-      .from("public_player_basic")
-      .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
-      .in("id", playerIds)) as { data: Basic[] | null };
+    const [{ data: basics }, lt] = await Promise.all([
+      supabase
+        .from("public_player_basic")
+        .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
+        .in("id", playerIds) as unknown as Promise<{ data: Basic[] | null }>,
+      loadPlayerLtInfo(supabase, playerIds),
+    ]);
     basicById = new Map((basics ?? []).map((b) => [b.id, b] as const));
+    ltInfo = lt;
   }
 
   const participants: ParticipantRow[] = (parts ?? []).map((p) => {
     const b = basicById.get(p.player_id);
     const partner = p.partner_id ? basicById.get(p.partner_id) : undefined;
+    const info = ltInfo.get(p.player_id);
+    const guestLt = info?.isGuest ? info.lt : null;
     return {
+      is_guest: info?.isGuest ?? false,
+      guest_lt: guestLt
+        ? { url: guestLt.url, elo: guestLt.elo, elo_doubles: guestLt.eloDoubles }
+        : null,
       id: p.id,
       player_id: p.player_id,
       partner_id: p.partner_id,
@@ -1391,28 +1407,36 @@ async function loadPlayerBasics(
 > {
   const unique = Array.from(new Set(playerIds));
   if (unique.length === 0) return new Map();
-  const { data } = (await supabase
-    .from("public_player_basic")
-    .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
-    .in("id", unique)) as {
-    data: Array<{
-      id: string;
-      display_name: string | null;
-      avatar_url: string | null;
-      current_elo: number | null;
-      current_elo_doubles: number | null;
-    }> | null;
-  };
+  const [{ data }, ltInfo] = await Promise.all([
+    supabase
+      .from("public_player_basic")
+      .select("id, display_name, avatar_url, current_elo, current_elo_doubles")
+      .in("id", unique) as Promise<{
+      data: Array<{
+        id: string;
+        display_name: string | null;
+        avatar_url: string | null;
+        current_elo: number | null;
+        current_elo_doubles: number | null;
+      }> | null;
+    }>,
+    loadPlayerLtInfo(supabase, unique),
+  ]);
   return new Map(
-    (data ?? []).map((b) => [
-      b.id,
-      {
-        display_name: b.display_name,
-        avatar_url: b.avatar_url,
-        current_elo: b.current_elo,
-        current_elo_doubles: b.current_elo_doubles,
-      },
-    ]),
+    (data ?? []).map((b) => {
+      // Guests have no PlayTennis Elo: seed them by their LT rating when linked.
+      const info = ltInfo.get(b.id);
+      const guestLt = info?.isGuest ? info.lt : null;
+      return [
+        b.id,
+        {
+          display_name: b.display_name,
+          avatar_url: b.avatar_url,
+          current_elo: guestLt?.elo ?? b.current_elo,
+          current_elo_doubles: guestLt?.eloDoubles ?? b.current_elo_doubles,
+        },
+      ];
+    }),
   );
 }
 

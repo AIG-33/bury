@@ -118,6 +118,10 @@
     "ladder_rest_points": {
       "title": "Rest points",
       "body": "When the player count isn't a multiple of 4 or exceeds the court places, players take turns sitting a round out. So that resting isn't a penalty, the resting player gets the round's average pair score (rounded to 0.5). Credited only once the round is fully played."
+    },
+    "guest_participant": {
+      "title": "Guest",
+      "body": "A participant without a PlayTennis account, added by the organizer. When the guest is tied to a Liga Tennisa player, their LT rating, photo and link are shown and used for seeding. Guests get no notifications and no PlayTennis Elo: matches with a guest are not rated. Once the player creates an account (or links the same LT profile) the guest is merged into it — matches and places move over."
     }
   }
 }

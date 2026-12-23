@@ -49,6 +49,8 @@ export type RecipientProfile = {
   locale: Locale;
   notification_email: boolean;
   notification_telegram?: boolean;
+  /** Guest participant (no account): appears as an opponent, never as a recipient. */
+  is_guest?: boolean;
 };
 
 export type OutboxMatchRow = {
@@ -118,7 +120,7 @@ export function buildTournamentMatchNotifications(args: {
     for (const side of sides) {
       for (const recipientId of side.recipients) {
         const profile = profiles.get(recipientId);
-        if (!profile) continue;
+        if (!profile || profile.is_guest) continue;
 
         const key = tournamentMatchDedupKey(recipientId, side.opponentCaptain, m.stage);
         if (existingKeys.has(key) || batchKeys.has(key)) continue;
@@ -194,7 +196,7 @@ export async function notifyNewTournamentMatches(
 
     const { data: profileRows } = (await service
       .from("profiles")
-      .select("id, display_name, locale, notification_email, notification_telegram")
+      .select("id, display_name, locale, notification_email, notification_telegram, is_guest")
       .in("id", playerIds)) as {
       data: Array<{
         id: string;
@@ -202,6 +204,7 @@ export async function notifyNewTournamentMatches(
         locale: Locale;
         notification_email: boolean;
         notification_telegram: boolean;
+        is_guest: boolean;
       }> | null;
     };
     const profiles = new Map<string, RecipientProfile>((profileRows ?? []).map((p) => [p.id, p]));
