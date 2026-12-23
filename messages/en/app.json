@@ -2689,7 +2689,7 @@
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Up and Down the River"
+      "court_ladder": "Mexicano"
     },
     "disciplines": {
       "singles": "Singles",
@@ -2818,7 +2818,7 @@
       "same_player_both_sides": "The same player can't be on both sides of a match.",
       "third_place_already_played": "The 3rd-place match has already been played — reset its score first, then turn it off.",
       "no_semifinals": "This playoff has no semifinals (a 2-player bracket) — a 3rd-place match is not possible.",
-      "not_court_ladder": "This action is only available for the Up and Down the River format.",
+      "not_court_ladder": "This action is only available for the Mexicano format.",
       "tournament_closed": "The tournament is finished or cancelled — rounds can't change.",
       "all_rounds_generated": "All rounds already exist. To add more, increase the number of rounds in the tournament settings.",
       "previous_round_incomplete": "Enter every court's score of the current round first (no ties — a decisive point is played).",
@@ -2826,7 +2826,7 @@
       "no_rounds": "There are no rounds yet.",
       "not_last_round": "Only the latest round can be deleted — refresh the page.",
       "round_has_results": "The round has results and the tournament is rated: reset those scores first.",
-      "ladder_single_score_only": "An Up and Down the River match takes a single score (points or games) without special outcomes.",
+      "ladder_single_score_only": "A Mexicano match takes a single score (points or games) without special outcomes.",
       "ladder_next_round_exists": "The next round was already built from this result. Delete it before changing the winner.",
       "ladder_score_invalid": "Enter whole non-negative points for both pairs.",
       "lt_player_not_found": "Liga Tennisa player not found — search again.",
@@ -3146,7 +3146,7 @@
       "col_elo": "Elo"
     },
     "ladder": {
-      "section": "Up and Down the River — settings",
+      "section": "Mexicano — settings",
       "section_hint": "Players enter individually and get a new partner every round. Winners move one court up, losers one court down; the table ranks individual points.",
       "discipline_note": "Individual entry: the system builds the pairs for every round.",
       "fields": {
@@ -3184,7 +3184,7 @@
     },
     "ladderRun": {
       "live": "Live score",
-      "title": "Up and Down the River",
+      "title": "Mexicano",
       "help": {
         "why": "This is where the event runs: the system places players on courts and builds the pairs for every round, you enter the scores. Winners move a court up and losers a court down, so by the end players of the same level meet each other.",
         "what": {
@@ -3348,7 +3348,7 @@
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Up and Down the River"
+      "court_ladder": "Mexicano"
     },
     "statuses": {
       "draft": "Draft",
@@ -4151,7 +4151,7 @@
       "group_playoff": "Groups + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Up and Down the River"
+      "court_ladder": "Mexicano"
     },
     "surfaces": {
       "hard": "Hard",
@@ -4261,7 +4261,7 @@
       "to_now": "Back to today"
     },
     "ladder": {
-      "format_line": "Up and Down the River",
+      "format_line": "Mexicano",
       "progress": "rounds: {done} of {total} · {minutes} min · courts: {courts}",
       "scoring": {
         "points": "score — tiebreak points",
@@ -5555,7 +5555,7 @@
       "format_group_playoff": "Groups + playoff",
       "format_swiss": "Swiss",
       "format_compass": "Compass",
-      "format_court_ladder": "Up and Down the River",
+      "format_court_ladder": "Mexicano",
       "meta_start": "Start",
       "website": "Tournament website",
       "meta_place": "Venue",

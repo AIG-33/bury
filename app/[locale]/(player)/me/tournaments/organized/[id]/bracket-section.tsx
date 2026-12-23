@@ -190,7 +190,7 @@ export function BracketSection({
           {isHybrid ? copy.playoff_title : copy.title}
         </h2>
         {showGenerate && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-2 text-xs text-ink-700">
               {copy.draw_method}
               <select

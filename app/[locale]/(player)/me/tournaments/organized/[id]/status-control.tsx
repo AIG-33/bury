@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DoorClosed, DoorOpen, FileEdit, Loader2, Megaphone, Undo2 } from "lucide-react";
@@ -46,10 +46,12 @@ export function StatusControl({
   const router = useRouter();
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const [pending, startT] = useTransition();
+  const [action, setAction] = useState<"status" | "registration" | null>(null);
 
   if (status !== "draft" && status !== "registration") return null;
 
   function flip(next: TournamentStatus) {
+    setAction("status");
     startT(async () => {
       const r = await setTournamentStatus(tournamentId, next);
       if (!r.ok) {
@@ -62,6 +64,7 @@ export function StatusControl({
 
   function toggleRegistration(open: boolean) {
     if (!confirm(open ? copy.reopen_confirm : copy.close_confirm)) return;
+    setAction("registration");
     startT(async () => {
       const r = await setRegistrationOpen({ tournament_id: tournamentId, open });
       if (!r.ok) {
@@ -79,7 +82,7 @@ export function StatusControl({
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-700">
             <FileEdit className="h-4 w-4" />
           </span>
-          <div className="min-w-0 flex-1 basis-60 space-y-1">
+          <div className="min-w-0 flex-1 basis-48 space-y-1">
             <p className="font-display text-sm font-semibold text-ink-900">{copy.draft_title}</p>
             <p className="text-xs text-ink-700">{copy.draft_body}</p>
           </div>
@@ -112,7 +115,7 @@ export function StatusControl({
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ball-100 text-ball-800">
           <Megaphone className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1 basis-60 space-y-1">
+        <div className="min-w-0 flex-1 basis-48 space-y-1">
           <p className="font-display text-sm font-semibold text-ball-900">
             {copy.registration_title}
           </p>
@@ -128,7 +131,7 @@ export function StatusControl({
             disabled={pending}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink-900 px-4 text-[12px] font-semibold text-white transition hover:bg-ink-800 disabled:opacity-60"
           >
-            {pending ? (
+            {pending && action === "registration" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <DoorClosed className="h-3.5 w-3.5" />
@@ -161,7 +164,7 @@ export function StatusControl({
           disabled={pending}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-[12px] font-medium text-ink-700 transition hover:bg-ink-50 disabled:opacity-60"
         >
-          {pending ? (
+          {pending && action === "status" ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {copy.reverting}

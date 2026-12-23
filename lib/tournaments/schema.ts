@@ -240,7 +240,7 @@ export const TournamentFormSchema = z.object({
   regulations_text: optionalTextMax(20000),
   regulations_file_url: optionalRegulationsFileUrl,
   // court_ladder only (null for other formats): courts, rounds, schedule,
-  // scoring — see docs/tournament-formats/up-and-down-the-river.md.
+  // scoring — see docs/tournament-formats/mexicano.md.
   format_settings: CourtLadderSettingsSchema.nullable().default(null),
   // false = the tournament's matches never move Elo.
   is_rated: z.boolean().default(true),
@@ -248,7 +248,7 @@ export const TournamentFormSchema = z.object({
 
 export type TournamentForm = z.infer<typeof TournamentFormSchema>;
 
-// ─── Court ladder («Вверх-вниз по кортам», Up and Down the River) ────────────────────────────────────────
+// ─── Court ladder (Mexicano) ────────────────────────────────────────
 
 /**
  * Columns whose stored value depends on the format. A ladder is always an
