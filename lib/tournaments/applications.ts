@@ -60,6 +60,28 @@ export function registrationDeadlinePassed(deadline: string, now: Date): boolean
 }
 
 /**
+ * Whether new players can still apply: status `registration`, deadline not
+ * passed and a free place left — the same checks as decideApplication, so the
+ * public pages never show «Регистрация открыта» for a closed roster.
+ */
+export function registrationAcceptsEntries(args: {
+  status: TournamentStatus;
+  registrationDeadline: string | null;
+  approvedCount: number;
+  maxParticipants: number | null;
+  now: Date;
+}): boolean {
+  if (args.status !== "registration") return false;
+  if (
+    args.registrationDeadline &&
+    registrationDeadlinePassed(args.registrationDeadline, args.now)
+  ) {
+    return false;
+  }
+  return hasCapacity(args.approvedCount, args.maxParticipants);
+}
+
+/**
  * Decide what happens when a player taps "Apply".
  *
  *   – manual mode → the row lands in 'pending' and waits for the organizer;

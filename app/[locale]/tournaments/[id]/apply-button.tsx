@@ -29,6 +29,7 @@ export function TournamentApplyButton({
   locale,
   tournamentId,
   status,
+  registrationOpen = true,
   discipline = "singles",
   viewer,
   copy,
@@ -36,6 +37,8 @@ export function TournamentApplyButton({
   locale: string;
   tournamentId: string;
   status: TournamentStatus;
+  /** false — deadline passed or roster full (see registrationAcceptsEntries). */
+  registrationOpen?: boolean;
   discipline?: TournamentDiscipline;
   viewer: TournamentViewerState;
   copy: ApplyButtonCopy;
@@ -46,8 +49,16 @@ export function TournamentApplyButton({
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  const closed = status !== "registration" || !registrationOpen;
+  const closedBadge = (
+    <span className="inline-flex h-10 items-center rounded-lg border border-ink-100 bg-ink-50 px-4 text-sm font-medium text-ink-500">
+      {copy.closed}
+    </span>
+  );
+
   // Anonymous visitor — route through login, then bounce back to this page.
   if (!viewer.authenticated) {
+    if (closed) return closedBadge;
     return (
       <div className="flex flex-wrap items-center gap-3">
         <a
@@ -89,13 +100,7 @@ export function TournamentApplyButton({
   }
 
   // Registration must be open for anyone (rejected included) to (re)apply.
-  if (status !== "registration") {
-    return (
-      <span className="inline-flex h-10 items-center rounded-lg border border-ink-100 bg-ink-50 px-4 text-sm font-medium text-ink-500">
-        {copy.closed}
-      </span>
-    );
-  }
+  if (closed) return closedBadge;
 
   function submit(partnerId?: string) {
     setError(null);

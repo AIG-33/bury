@@ -3,6 +3,7 @@ import {
   decideApplication,
   canSetParticipantStatus,
   hasCapacity,
+  registrationAcceptsEntries,
   registrationDeadlinePassed,
   type ExistingApplication,
 } from "./applications";
@@ -205,5 +206,29 @@ describe("canSetParticipantStatus (organizer approve/reject)", () => {
       maxParticipants: 8,
     });
     expect(r).toEqual({ ok: true });
+  });
+});
+
+describe("registrationAcceptsEntries", () => {
+  const base = {
+    status: "registration" as const,
+    registrationDeadline: null,
+    approvedCount: 11,
+    maxParticipants: 16,
+    now: NOW,
+  };
+  it("is open with free places and no deadline", () => {
+    expect(registrationAcceptsEntries(base)).toBe(true);
+  });
+  it("closes when the roster is full", () => {
+    expect(registrationAcceptsEntries({ ...base, approvedCount: 16 })).toBe(false);
+  });
+  it("closes after the deadline day (Minsk)", () => {
+    expect(registrationAcceptsEntries({ ...base, registrationDeadline: "2026-07-13" })).toBe(false);
+    expect(registrationAcceptsEntries({ ...base, registrationDeadline: "2026-07-14" })).toBe(true);
+  });
+  it("is closed outside the registration status", () => {
+    expect(registrationAcceptsEntries({ ...base, status: "in_progress" })).toBe(false);
+    expect(registrationAcceptsEntries({ ...base, status: "draft" })).toBe(false);
   });
 });

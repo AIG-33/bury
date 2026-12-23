@@ -55,6 +55,7 @@ import { shortNameOf } from "@/lib/mobile/format";
 import { getMobilePlayLabels, getMobileTabLabels } from "@/app/[locale]/m/tab-labels";
 import { TournamentApplyCta } from "./apply-cta";
 import { TournamentShareButton } from "./share-button";
+import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 
 // =============================================================================
 // Screen 03 — Карточка турнира («Tournament Page» mockup, июль 2026).
@@ -178,8 +179,17 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
     };
   };
 
+  const registrationOpen = registrationAcceptsEntries({
+    status: tournament.status,
+    registrationDeadline: tournament.registration_deadline,
+    approvedCount: tournament.participants_count,
+    maxParticipants: tournament.max_participants,
+    now: new Date(),
+  });
   const ctaState = !viewer.authenticated
-    ? ("guest" as const)
+    ? registrationOpen
+      ? ("guest" as const)
+      : ("closed" as const)
     : viewer.isOwner
       ? ("owner" as const)
       : tournament.status !== "registration"
@@ -188,7 +198,9 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           ? ("pending" as const)
           : viewer.applicationStatus === "approved"
             ? ("approved" as const)
-            : ("none" as const);
+            : registrationOpen
+              ? ("none" as const)
+              : ("closed" as const);
 
   const segHref = (nextTab: string) =>
     `/m/tournaments/${id}${nextTab === "players" ? "" : `?tab=${nextTab}`}`;
@@ -380,7 +392,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-[11px] font-extrabold shadow-[0_1px_2px_rgba(20,60,30,0.06)] ${
-              tournament.status === "registration"
+              registrationOpen
                 ? "border-[rgba(28,122,70,0.25)] text-grass-600"
                 : tournament.status === "in_progress"
                   ? "border-ball-200 text-ball-700"
@@ -390,14 +402,16 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
             <span
               aria-hidden
               className={`h-1.5 w-1.5 rounded-full ${
-                tournament.status === "registration"
+                registrationOpen
                   ? "bg-grass-500"
                   : tournament.status === "in_progress"
                     ? "bg-ball-600"
                     : "bg-[#9FB3A6]"
               }`}
             />
-            {t(`tournaments.status_${tournament.status}` as never)}
+            {tournament.status === "registration" && !registrationOpen
+              ? t("tournament.cta_closed")
+              : t(`tournaments.status_${tournament.status}` as never)}
           </span>
           <span className="rounded-full border border-[rgba(20,60,30,0.1)] bg-white px-3 py-1.5 text-[11px] font-bold text-[#3A5445] shadow-[0_1px_2px_rgba(20,60,30,0.06)]">
             {t(`tournament.format_${tournament.format}` as never)}

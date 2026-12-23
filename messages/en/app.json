@@ -4215,7 +4215,8 @@
         "result": {
           "1": "Pros and parents alike can follow along without an account."
         }
-      }
+      },
+      "reg_closed": "Registration closed"
     },
     "timeline": {
       "now": "Now",

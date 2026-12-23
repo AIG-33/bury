@@ -48,6 +48,7 @@ import { PublicLadderBlock } from "@/components/domain/court-ladder/PublicLadder
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
 import { TournamentShareActions } from "./share-actions";
+import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 
 // =============================================================================
 // Public tournament room («Tournament Page» mockup, июль 2026): full-bleed
@@ -170,6 +171,13 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   const freeSlots = tournament.max_participants
     ? Math.max(0, tournament.max_participants - tournament.participants_count)
     : null;
+  const registrationOpen = registrationAcceptsEntries({
+    status: tournament.status,
+    registrationDeadline: tournament.registration_deadline,
+    approvedCount: tournament.participants_count,
+    maxParticipants: tournament.max_participants,
+    now: new Date(),
+  });
   const feeLabel =
     tournament.entry_fee_byn == null || tournament.entry_fee_byn === 0
       ? t("entry_fee_free")
@@ -728,18 +736,20 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
             <Surface variant="card" as="section" id="apply" className="scroll-mt-24">
               <p
                 className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                  tournament.status === "registration" ? "text-grass-600" : "text-ink-500"
+                  registrationOpen ? "text-grass-600" : "text-ink-500"
                 }`}
               >
                 <span
                   aria-hidden
                   className={`h-1.5 w-1.5 rounded-full ${
-                    tournament.status === "registration" ? "bg-grass-500" : "bg-ink-300"
+                    registrationOpen ? "bg-grass-500" : "bg-ink-300"
                   }`}
                 />
-                {tournament.status === "registration"
+                {registrationOpen
                   ? t("detail.reg_open")
-                  : t(`status.${tournament.status}`)}
+                  : tournament.status === "registration"
+                    ? t("detail.reg_closed")
+                    : t(`status.${tournament.status}`)}
               </p>
               <p className="mt-2 font-display text-3xl font-extrabold tabular-nums tracking-tight text-ink-900">
                 {feeLabel}
@@ -755,6 +765,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                   locale={locale}
                   tournamentId={id}
                   status={tournament.status}
+                  registrationOpen={registrationOpen}
                   discipline={tournament.discipline}
                   viewer={viewer}
                   copy={applyCopy}
