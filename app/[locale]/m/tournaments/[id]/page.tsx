@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { PlayerNameLink } from "@/components/domain/player-name-link";
+import { TournamentWebsiteLink } from "@/components/domain/tournament-website-link";
 import { Link } from "@/i18n/routing";
 import {
   MAvatar,
@@ -373,6 +374,13 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
                 <p className="mt-1 text-[12.5px] font-semibold leading-snug text-white/75">
                   {tournament.branding.tagline}
                 </p>
+              ) : null}
+              {tournament.branding.website_url ? (
+                <TournamentWebsiteLink
+                  url={tournament.branding.website_url}
+                  label={t("tournament.website")}
+                  className="mt-2"
+                />
               ) : null}
             </div>
           </div>

@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { PlayerNameLink } from "@/components/domain/player-name-link";
+import { TournamentWebsiteLink } from "@/components/domain/tournament-website-link";
 import { HelpPanel } from "@/components/help/help-panel";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { brandingShareImage, buildRoomTheme } from "@/lib/tournaments/branding";
@@ -440,6 +441,13 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                 <p className="mt-1.5 text-sm font-medium sm:text-base" style={{ color: heroMuted }}>
                   {tournament.branding.tagline}
                 </p>
+              )}
+              {tournament.branding.website_url && (
+                <TournamentWebsiteLink
+                  url={tournament.branding.website_url}
+                  label={t("detail.website")}
+                  className="mt-3"
+                />
               )}
             </div>
           </div>

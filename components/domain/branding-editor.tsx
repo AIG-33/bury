@@ -22,6 +22,7 @@ import {
   FONT_PAIRINGS,
   type TournamentBranding,
   type Sponsor,
+  websiteUrl,
 } from "@/lib/validators/tournament-branding";
 
 // =============================================================================
@@ -124,6 +125,7 @@ export function BrandingEditor({
   }
 
   const preview = buildRoomTheme(b);
+  const websiteInvalid = !websiteUrl.safeParse(b.website_url).success;
 
   return (
     <section className={SECTION}>
@@ -334,6 +336,26 @@ export function BrandingEditor({
                 className={INPUT}
               />
             </label>
+            {namespace === "tournamentsOrganized.branding" && (
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-sm font-medium text-ink-800">{t("website")}</span>
+                <input
+                  type="url"
+                  inputMode="url"
+                  value={b.website_url ?? ""}
+                  maxLength={500}
+                  placeholder="https://"
+                  onChange={(e) => patch({ website_url: e.target.value })}
+                  aria-invalid={websiteInvalid}
+                  className={INPUT}
+                />
+                <span
+                  className={`mt-1 block text-xs ${websiteInvalid ? "text-red-600" : "text-ink-500"}`}
+                >
+                  {websiteInvalid ? t("website_invalid") : t("website_hint")}
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Sponsors */}
@@ -358,7 +380,7 @@ export function BrandingEditor({
             <button
               type="button"
               onClick={save}
-              disabled={saving || uploading != null}
+              disabled={saving || uploading != null || websiteInvalid}
               className={BTN_PRIMARY}
             >
               {saving ? (

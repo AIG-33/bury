@@ -5,6 +5,7 @@ import {
   tournamentBrandingFromRow,
   hasBranding,
   UpdateTournamentBrandingSchema,
+  websiteDisplayLabel,
 } from "@/lib/validators/tournament-branding";
 
 describe("TournamentBrandingSchema", () => {
@@ -148,5 +149,37 @@ describe("UpdateTournamentBrandingSchema", () => {
       branding: { accent_color: "#00ff00" },
     });
     expect(r.success).toBe(true);
+  });
+});
+
+describe("website_url", () => {
+  const parse = (v: unknown) => TournamentBrandingSchema.safeParse({ website_url: v });
+
+  it("keeps https URLs and defaults to null", () => {
+    expect(parse("https://aig-33.github.io/xmas/").data?.website_url).toBe(
+      "https://aig-33.github.io/xmas/",
+    );
+    expect(TournamentBrandingSchema.parse({}).website_url).toBeNull();
+    expect(parse("  ").data?.website_url).toBeNull();
+  });
+
+  it("prefixes bare domains with https://", () => {
+    expect(parse("aig-33.github.io/xmas").data?.website_url).toBe("https://aig-33.github.io/xmas");
+  });
+
+  it("rejects http, other schemes, unsafe chars and hostless input", () => {
+    expect(parse("http://example.com").success).toBe(false);
+    expect(parse("javascript:alert(1)").success).toBe(false);
+    expect(parse("ftp://example.com").success).toBe(false);
+    expect(parse('https://example.com/"><script>').success).toBe(false);
+    expect(parse("https://example.com/a b").success).toBe(false);
+    expect(parse("localhost").success).toBe(false);
+  });
+});
+
+describe("websiteDisplayLabel", () => {
+  it("strips scheme, www and trailing slash", () => {
+    expect(websiteDisplayLabel("https://aig-33.github.io/xmas/")).toBe("aig-33.github.io/xmas");
+    expect(websiteDisplayLabel("https://www.example.com/")).toBe("example.com");
   });
 });

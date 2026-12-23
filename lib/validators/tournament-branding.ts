@@ -58,6 +58,43 @@ const nullableText = (max: number) =>
     return trimmed.length === 0 ? null : trimmed;
   }, z.string().max(max).nullable());
 
+// Organizer's own event site, rendered as a plain <a href>. https only (no
+// mixed-content / downgrade); bare domains like "event.by/x" get https://.
+export const websiteUrl = z.preprocess(
+  (v) => {
+    if (v == null) return null;
+    if (typeof v !== "string") return v;
+    const trimmed = v.trim();
+    if (trimmed.length === 0) return null;
+    return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  },
+  z
+    .string()
+    .max(500)
+    .refine((u) => /^https:\/\//i.test(u), "branding_website_https")
+    .refine((u) => !UNSAFE_URL_RE.test(u), "branding_url_unsafe")
+    .refine((u) => {
+      try {
+        const host = new URL(u).hostname;
+        return host.includes(".") && !host.startsWith(".") && !host.endsWith(".");
+      } catch {
+        return false;
+      }
+    }, "branding_url_invalid")
+    .nullable(),
+);
+
+/** Short human label for a website URL: host + path, without scheme/www/trailing slash. */
+export function websiteDisplayLabel(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+    return `${u.hostname.replace(/^www\./, "")}${path}`;
+  } catch {
+    return url;
+  }
+}
+
 export const SponsorSchema = z.object({
   name: z.string().trim().min(1, "sponsor_name_required").max(80),
   logo_url: safeImageUrl,
@@ -109,6 +146,8 @@ export const TournamentBrandingSchema = z.object({
   title_override: nullableText(120),
   /** Optional short tagline shown under the title. */
   tagline: nullableText(200),
+  /** Optional external event website (organizer's own page), https only. */
+  website_url: websiteUrl,
   /** Optional sponsor logo strip. */
   sponsors: z.array(SponsorSchema).max(12).default([]),
 });
@@ -128,6 +167,7 @@ export const DEFAULT_TOURNAMENT_BRANDING: TournamentBranding = {
   font_pairing: "default",
   title_override: null,
   tagline: null,
+  website_url: null,
   sponsors: [],
 };
 
