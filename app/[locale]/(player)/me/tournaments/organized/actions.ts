@@ -20,6 +20,8 @@ import {
   TournamentAdminSchema,
   EditPlayoffSlotSchema,
   ToggleThirdPlaceSchema,
+  LADDER_LOCKED_SETTINGS,
+  formatSpecificColumns,
   type TournamentFormat,
   type TournamentStatus,
   type TournamentDiscipline,
@@ -47,6 +49,10 @@ import {
   type StandingRow,
   type GroupQualifier,
 } from "@/lib/tournaments/draw";
+import {
+  courtLadderSettingsFromRow,
+  type CourtLadderSettings,
+} from "@/lib/validators/court-ladder";
 import { recalcMatchElo } from "@/lib/rating/recalc";
 import { recalcClubRatingsForMatch } from "@/lib/rating/club-recalc";
 import { revertMatchElo, revertClubRatingsForMatch } from "@/lib/rating/revert";
@@ -106,6 +112,10 @@ export type TournamentRow = {
   regulations_text: string | null;
   /** Public URL of the attached regulations document (PDF/DOC/DOCX). */
   regulations_file_url: string | null;
+  /** court_ladder settings (null for other formats). */
+  format_settings: CourtLadderSettings | null;
+  /** false — matches of this tournament never move Elo. */
+  is_rated: boolean;
   /** false — the current user administers this tournament as an appointed
    * co-organizer (tournament_admins), not as its owner. */
   is_owner: boolean;
@@ -268,7 +278,7 @@ export async function loadOrganizedTournaments(): Promise<
     "registration_deadline, max_participants, entry_fee_byn, privacy, application_mode, club_id, status, " +
     "draw_method, prizes_description, match_rules, branding, created_at, " +
     "groups_count, advance_per_group, playoff_size, third_place_match, hide_organizer, " +
-    "regulations_text, regulations_file_url";
+    "regulations_text, regulations_file_url, format_settings, is_rated";
   type ListRow = Omit<
     TournamentRow,
     "participants_count" | "pending_count" | "venues" | "branding" | "is_owner"
@@ -337,6 +347,9 @@ export async function loadOrganizedTournaments(): Promise<
     tournaments: tournaments.map((t) => ({
       ...t,
       branding: tournamentBrandingFromRow(t.branding),
+      format_settings:
+        t.format === "court_ladder" ? courtLadderSettingsFromRow(t.format_settings) : null,
+      is_rated: t.is_rated !== false,
       participants_count: approvedCounts.get(t.id) ?? 0,
       pending_count: pendingCounts.get(t.id) ?? 0,
       venues: venuesByTournament.get(t.id) ?? [],
@@ -413,7 +426,7 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
         "ends_on, registration_deadline, max_participants, entry_fee_byn, privacy, application_mode, club_id, status, " +
         "draw_method, prizes_description, match_rules, branding, created_at, " +
         "groups_count, advance_per_group, playoff_size, third_place_match, hide_organizer, " +
-        "regulations_text, regulations_file_url",
+        "regulations_text, regulations_file_url, format_settings, is_rated",
     )
     .eq("id", tournamentId)
     .single()) as {
@@ -535,7 +548,8 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
   const sideName = (playerId: string | null, partnerId: string | null): string | null => {
     if (!playerId) return null;
     const name = nameById.get(playerId) ?? null;
-    if (!isDoubles) return name;
+    // Court ladder: singles registrations, doubles match rows.
+    if (!isDoubles && !partnerId) return name;
     return composePairName(name, partnerId ? (nameById.get(partnerId) ?? null) : null);
   };
 
@@ -603,6 +617,9 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
       hide_organizer: t.hide_organizer,
       regulations_text: t.regulations_text,
       regulations_file_url: t.regulations_file_url,
+      format_settings:
+        t.format === "court_ladder" ? courtLadderSettingsFromRow(t.format_settings) : null,
+      is_rated: t.is_rated !== false,
       is_owner: manage.isOwner,
     },
     participants,
@@ -707,7 +724,7 @@ export async function createTournament(
       name: v.name,
       description: v.description,
       format: v.format,
-      discipline: v.discipline,
+      ...formatSpecificColumns(v),
       surface: v.surface ?? null,
       starts_on: v.starts_on,
       start_time: v.start_time,
@@ -722,7 +739,6 @@ export async function createTournament(
       club_id: v.club_id,
       draw_method: v.draw_method,
       prizes_description: v.prizes_description,
-      match_rules: v.match_rules,
       third_place_match: v.format === "group_playoff" ? v.third_place_match : false,
       hide_organizer: v.hide_organizer,
       regulations_text: v.regulations_text,
@@ -766,10 +782,14 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
     return { ok: false, error: parsed.error.issues[0]?.message ?? "invalid" };
   }
   const v = parsed.data;
+  const derived = formatSpecificColumns(v);
 
   const { data: current } = (await supabase
     .from("tournaments")
-    .select("id, owner_id, status, format, discipline, draw_method, match_rules, third_place_match")
+    .select(
+      "id, owner_id, status, format, discipline, draw_method, match_rules, third_place_match, " +
+        "format_settings, is_rated",
+    )
     .eq("id", id)
     .single()) as {
     data: {
@@ -781,6 +801,8 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
       draw_method: SeedingMethod | null;
       match_rules: MatchRules;
       third_place_match: boolean;
+      format_settings: unknown;
+      is_rated: boolean | null;
     } | null;
   };
   if (!current) return { ok: false, error: "not_found" };
@@ -793,7 +815,7 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
 
   // Discipline flips would orphan the existing registrations (solo entries
   // in a doubles draw or stranded pairs in singles) — block once anyone is in.
-  if (v.discipline !== current.discipline) {
+  if (derived.discipline !== current.discipline) {
     const { data: anyPart } = (await supabase
       .from("tournament_participants")
       .select("id")
@@ -810,11 +832,21 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
   // privacy, venues, …) stay allowed.
   const locked = current.status === "in_progress" || current.status === "finished";
   if (locked) {
+    const ladderLockedChanged =
+      v.format === "court_ladder" &&
+      derived.format_settings !== null &&
+      LADDER_LOCKED_SETTINGS.some(
+        (k) =>
+          derived.format_settings?.[k] !== courtLadderSettingsFromRow(current.format_settings)[k],
+      );
     const drawAffectingChanged =
       v.format !== current.format ||
-      v.discipline !== current.discipline ||
+      derived.discipline !== current.discipline ||
       v.draw_method !== (current.draw_method ?? "rating") ||
-      stableStringify(v.match_rules) !== stableStringify(current.match_rules);
+      derived.is_rated !== (current.is_rated !== false) ||
+      ladderLockedChanged ||
+      (v.format !== "court_ladder" &&
+        stableStringify(v.match_rules) !== stableStringify(current.match_rules));
     if (drawAffectingChanged) {
       return { ok: false, error: "locked_in_progress" };
     }
@@ -837,7 +869,7 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
       name: v.name,
       description: v.description,
       format: v.format,
-      discipline: v.discipline,
+      ...derived,
       surface: v.surface ?? null,
       starts_on: v.starts_on,
       start_time: v.start_time,
@@ -852,7 +884,6 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
       club_id: v.club_id,
       draw_method: v.draw_method,
       prizes_description: v.prizes_description,
-      match_rules: v.match_rules,
       third_place_match: v.format === "group_playoff" ? v.third_place_match : false,
       hide_organizer: v.hide_organizer,
       regulations_text: v.regulations_text,
@@ -2885,6 +2916,23 @@ export async function setMatchScore(
     return { ok: false, error: "tied_score" };
   }
 
+  // Court ladder: one open-tiebreak score per match (decisive point → no
+  // ties). Points-only corrections are always fine; flipping the winner
+  // would invalidate an already generated next round.
+  const isLadder = m.tournaments.format === "court_ladder";
+  if (isLadder) {
+    if (v.outcome !== "completed" || sets.length !== 1) {
+      return { ok: false, error: "ladder_single_score_only" };
+    }
+    if (
+      m.outcome !== "pending" &&
+      m.winner_side !== winner &&
+      (await ladderHasLaterRound(supabase, m.tournament_id, m.round))
+    ) {
+      return { ok: false, error: "ladder_next_round_exists" };
+    }
+  }
+
   // Elo writes (profiles + rating_history) are service-role-only by RLS, so
   // recalcs/reverts run with the service client. Ownership was verified above.
   const eloService = createSupabaseServiceClient();
@@ -2934,6 +2982,13 @@ export async function setMatchScore(
 
   // Per-club rating: a club tournament's matches feed that club's ladder.
   await recalcClubRatingsForMatch(eloService, v.match_id);
+
+  if (isLadder) {
+    await maybeFinishLadder(supabase, m.tournament_id);
+    revalidatePath(`/me/tournaments/organized/${m.tournament_id}`);
+    revalidatePath(`/tournaments/${m.tournament_id}`);
+    return { ok: true, eloP1Delta, eloP2Delta };
+  }
 
   // ── ROUND-ROBIN (pure RR tournaments and group-stage matches inside a hybrid)
   if (isRoundRobin) {
@@ -3193,6 +3248,50 @@ type ScoredMatchState = {
  * Must run BEFORE the match row is overwritten: the club-rating revert reads
  * the OLD winner_side to fix win/loss counters.
  */
+/** A court_ladder round after `round` already exists (its draw used this result). */
+async function ladderHasLaterRound(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  tournamentId: string,
+  round: number | null,
+): Promise<boolean> {
+  const { data } = (await supabase
+    .from("matches")
+    .select("id")
+    .eq("tournament_id", tournamentId)
+    .gt("round", round ?? 0)
+    .limit(1)) as { data: Array<{ id: string }> | null };
+  return (data?.length ?? 0) > 0;
+}
+
+/** Finish a court_ladder once its last configured round is fully scored. */
+async function maybeFinishLadder(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  tournamentId: string,
+): Promise<void> {
+  const { data: t } = (await supabase
+    .from("tournaments")
+    .select("status, format_settings")
+    .eq("id", tournamentId)
+    .maybeSingle()) as { data: { status: TournamentStatus; format_settings: unknown } | null };
+  if (!t || t.status !== "in_progress") return;
+  const { rounds } = courtLadderSettingsFromRow(t.format_settings);
+  const { data: ms } = (await supabase
+    .from("matches")
+    .select("round, outcome")
+    .eq("tournament_id", tournamentId)) as {
+    data: Array<{ round: number | null; outcome: string }> | null;
+  };
+  const all = ms ?? [];
+  const lastRound = Math.max(0, ...all.map((x) => x.round ?? 0));
+  if (lastRound < rounds || all.some((x) => x.outcome === "pending")) return;
+  await supabase
+    .from("tournaments")
+    .update({ status: "finished" } as never)
+    .eq("id", tournamentId);
+}
+
 async function undoScoredMatchEffects(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,
@@ -3200,7 +3299,9 @@ async function undoScoredMatchEffects(
   service: any,
   m: ScoredMatchState,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const isRoundRobin = m.format === "round_robin" || m.stage === "group";
+  // Neither round-robin nor ladder matches feed a next-round slot.
+  const isRoundRobin =
+    m.format === "round_robin" || m.format === "court_ladder" || m.stage === "group";
   const oldWinner = m.winner_side;
 
   if (
@@ -3366,6 +3467,12 @@ export async function resetMatchScore(
     // Auto-bye "results" carry no score and no Elo — the slot editor is the
     // right tool to re-wire those.
     return { ok: false, error: "match_not_ready" };
+  }
+  if (
+    m.tournaments.format === "court_ladder" &&
+    (await ladderHasLaterRound(supabase, m.tournament_id, m.round))
+  ) {
+    return { ok: false, error: "ladder_next_round_exists" };
   }
 
   const service = createSupabaseServiceClient();

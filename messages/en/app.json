@@ -2661,7 +2661,8 @@
       "round_robin": "Round robin",
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
-      "compass": "Compass draw"
+      "compass": "Compass draw",
+      "court_ladder": "Court ladder"
     },
     "disciplines": {
       "singles": "Singles",
@@ -2781,7 +2782,18 @@
       "downstream_match_played": "The next match up the bracket has already been played — this player can't be replaced here.",
       "same_player_both_sides": "The same player can't be on both sides of a match.",
       "third_place_already_played": "The 3rd-place match has already been played — reset its score first, then turn it off.",
-      "no_semifinals": "This playoff has no semifinals (a 2-player bracket) — a 3rd-place match is not possible."
+      "no_semifinals": "This playoff has no semifinals (a 2-player bracket) — a 3rd-place match is not possible.",
+      "not_court_ladder": "This action is only available for the Court ladder format.",
+      "tournament_closed": "The tournament is finished or cancelled — rounds can't change.",
+      "all_rounds_generated": "All rounds already exist. To add more, increase the number of rounds in the tournament settings.",
+      "previous_round_incomplete": "Enter every court's score of the current round first (no ties — a decisive point is played).",
+      "not_enough_players": "At least 4 active players are required.",
+      "no_rounds": "There are no rounds yet.",
+      "not_last_round": "Only the latest round can be deleted — refresh the page.",
+      "round_has_results": "The round has results and the tournament is rated: reset those scores first.",
+      "ladder_single_score_only": "A court ladder match takes a single score (points or games) without special outcomes.",
+      "ladder_next_round_exists": "The next round was already built from this result. Delete it before changing the winner.",
+      "ladder_score_invalid": "Enter whole non-negative points for both pairs."
     },
     "match_rule_kinds": {
       "best_of_3": "Best of 3 sets",
@@ -3089,6 +3101,107 @@
       "col_sets": "Sets",
       "col_games": "Games",
       "col_elo": "Elo"
+    },
+    "ladder": {
+      "section": "Court ladder — settings",
+      "section_hint": "Players enter individually and get a new partner every round. Winners move one court up, losers one court down; the table ranks individual points.",
+      "discipline_note": "Individual entry: the system builds the pairs for every round.",
+      "fields": {
+        "courts": "Courts",
+        "rounds": "Rounds",
+        "match_minutes": "Minutes per round",
+        "transition_minutes": "Changeover, min",
+        "warmup_minutes": "Warm-up, min",
+        "awards_minutes": "Awards, min",
+        "end_time": "Court booking ends",
+        "scoring": "Match score",
+        "rest_points": "Rest points",
+        "seeding_rating": "Rating for round-1 seeding"
+      },
+      "scoring": {
+        "points": "Open tiebreak points",
+        "games": "Games"
+      },
+      "rest_points": {
+        "round_average": "Round average (to 0.5)",
+        "none": "None"
+      },
+      "seeding_rating": {
+        "lt_doubles": "Liga Tennisa doubles Elo (fallback: ours)",
+        "doubles": "Our doubles Elo",
+        "singles": "Our singles Elo"
+      },
+      "fit_rounds": "Rounds that fit the booking: {n} — use it",
+      "is_rated_label": "Count towards Elo",
+      "is_rated_hint": "Off by default: 15-minute tiebreaks with rotating partners are a party format and too random for a rating. When on, the matches feed doubles Elo under the usual rules.",
+      "schedule_title": "Schedule",
+      "schedule_needs_start": "Set the start time to see the round schedule.",
+      "schedule_summary": "Warm-up {warmup} min → round 1 at {first} · rounds: {rounds} · last ends {last} · awards until {awards}",
+      "schedule_overrun": "Doesn't fit the booking until {end} — reduce the number or length of rounds."
+    },
+    "ladderRun": {
+      "title": "Court ladder",
+      "help": {
+        "why": "This is where the event runs: the system places players on courts and builds the pairs for every round, you enter the scores. Winners move a court up and losers a court down, so by the end players of the same level meet each other.",
+        "what": {
+          "1": "Generate round 1 once everyone is added: fours are placed on courts by seed.",
+          "2": "Enter each court's score when the round ends.",
+          "3": "Create the next round — pairs follow the up/down rule without repeat partners.",
+          "4": "Delete the latest round if you need to rebuild it (e.g. after a withdrawal)."
+        },
+        "result": {
+          "1": "You see the individual points table and who plays on which court next.",
+          "2": "Players see their court, partner and opponents per round plus a live table on the public tournament page.",
+          "3": "After the last round the tournament finishes automatically and the page shows the podium."
+        }
+      },
+      "flow": {
+        "players": "Participants",
+        "round1": "Round 1",
+        "rounds": "Rounds 2–{total}",
+        "results": "Results"
+      },
+      "summary": "Rounds: {done} of {total} · courts: {courts} · {minutes} min per round · players: {players}",
+      "unrated": "no Elo impact",
+      "empty": {
+        "ready_title": "Ready to start",
+        "ready_body": "Players: {players}. Round 1 uses courts: {courts}, resting: {rest}. Seeds are fixed at generation.",
+        "wait_title": "At least 4 players needed",
+        "wait_body": "Participants now: {players}. Add players above — a full ladder needs a multiple of 4.",
+        "add_players": "Add participants"
+      },
+      "generate_first": "Generate round 1",
+      "generate_next": "Create round {n}",
+      "delete_last": "Delete round {n}",
+      "score_all_first": "Enter every court's score of the current round, then create the next one.",
+      "finished": "All rounds played — the tournament is finished.",
+      "confirm_round1": "Create round 1? Players: {players}, courts: {courts}, resting: {rest}. Seeds get fixed, the tournament switches to In progress and players are notified about their first match.",
+      "confirm_next": "Create round {n}? Pairs follow the previous round's results. No notifications are sent — players see the round on the tournament page.",
+      "confirm_delete": "Delete round {n}? Matches to be deleted: {matches} (with a result: {scored}).",
+      "confirm_delete_rated": "This tournament is rated: a round with results can't be deleted — reset those scores first to roll back Elo.",
+      "confirm_delete_unrated": "This tournament doesn't affect Elo — player ratings won't change.",
+      "confirm_reset": "Reset court {court}'s score? The match becomes unplayed again and the table is recalculated.",
+      "round": "Round {n}",
+      "court": "Court {n}",
+      "rest": "Resting",
+      "up": "Moves one court up",
+      "down": "Moves one court down",
+      "points_for": "Points of {pair}",
+      "save": "Save",
+      "reset": "Reset",
+      "standings_title": "Individual standings",
+      "standings_empty": "The table appears once participants are added.",
+      "tiebreak_note": "Order: points → point difference → seed.",
+      "col": {
+        "pos": "#",
+        "player": "Player",
+        "points": "Pts",
+        "diff": "+/−",
+        "played": "P",
+        "wins": "W",
+        "rests": "Rest",
+        "court": "Court"
+      }
     }
   },
   "tournamentsPlayer": {
@@ -3166,7 +3279,8 @@
       "round_robin": "Round robin",
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
-      "compass": "Compass draw"
+      "compass": "Compass draw",
+      "court_ladder": "Court ladder"
     },
     "statuses": {
       "draft": "Draft",
@@ -3968,7 +4082,8 @@
       "round_robin": "Round robin",
       "group_playoff": "Groups + playoff",
       "swiss": "Swiss",
-      "compass": "Compass draw"
+      "compass": "Compass draw",
+      "court_ladder": "Court ladder"
     },
     "surfaces": {
       "hard": "Hard",
@@ -4074,6 +4189,33 @@
     "timeline": {
       "now": "Now",
       "to_now": "Back to today"
+    },
+    "ladder": {
+      "format_line": "Court ladder",
+      "progress": "rounds: {done} of {total} · {minutes} min · courts: {courts}",
+      "scoring": {
+        "points": "score — tiebreak points",
+        "games": "score — games"
+      },
+      "standings_title": "Individual standings",
+      "rounds_title": "Rounds by court",
+      "tiebreak_note": "Order: points → point difference → seed.",
+      "round": "Round {n}",
+      "court": "Court {n}",
+      "rest": "Resting",
+      "up": "Moves one court up",
+      "down": "Moves one court down",
+      "pending": "Awaiting score",
+      "col": {
+        "pos": "#",
+        "player": "Player",
+        "points": "Pts",
+        "diff": "+/−",
+        "played": "P",
+        "wins": "W",
+        "rests": "Rest",
+        "court": "Court"
+      }
     }
   },
   "footer": {

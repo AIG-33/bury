@@ -282,6 +282,28 @@ Tasks:
 
 ---
 
+## Iteration 16 — «Лестница кортов» (court ladder) tournament format
+
+**Goal**: run a Mandarin Slam 27–style event — individual players, rotating doubles partners, winners up / losers down the courts, points of your pair go to your personal total. Spec: [docs/tournament-formats/court-ladder.md](tournament-formats/court-ladder.md).
+
+**Files**:
+
+- `supabase/migrations/<ts>_court_ladder_format.sql` — `court_ladder` in the format check, `tournaments.format_settings` (JSONB), `tournaments.is_rated` (bool, default true), `recalc_ratings_full` skips matches of unrated tournaments.
+- `lib/validators/court-ladder.ts` — Zod schema of `format_settings` + schedule helpers.
+- `lib/tournaments/court-ladder.ts` (+ Vitest) — round 1 by seed, ladder movement, partner/opponent-repeat-minimising pairing, rest rotation for incomplete ladders, standings (points → diff → seed).
+- Organizer: settings in the tournament form, `LadderSection` (generate round, courts, score entry, standings, delete last round with confirmation).
+- Public web + `/m`: rounds by courts with live score, standings, podium.
+- Help: HelpPanel/FlowDiagram on the ladder section, glossary terms `court_ladder`, `open_tiebreak`, `decisive_point`, `ladder_rest_points` (ru + en).
+
+**Acceptance criteria**:
+
+- Same input (players, seeds, results, tournament id) → same rounds (deterministic PRNG).
+- A pair that arrives on a court together is always split; partner repeats are avoided whenever possible.
+- Next round can be generated only when every match of the current round has a winner; the last round's final score finishes the tournament.
+- Unrated ladder tournaments never write `rating_history` (incremental and full replay).
+
+---
+
 ## Install commands (used in Iteration 1)
 
 ```bash

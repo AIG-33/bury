@@ -474,6 +474,7 @@ export const TABLES: readonly TableDef[] = [
           "group_playoff",
           "swiss",
           "compass",
+          "court_ladder",
         ],
       },
       { key: "match_rules", label: "Match rules", type: "json", required: true, hideInList: true },

@@ -43,6 +43,8 @@ import { LiveScoreStatus } from "@/components/match/live-score-status";
 import { loadLiveOverlays } from "@/lib/matches/live-score-query";
 import { isTournamentMatchLive } from "@/lib/matches/live";
 import { loadPublicTournamentDetail, type PublicTournamentRow } from "../actions";
+import { ladderPodium } from "@/lib/tournaments/court-ladder-view";
+import { PublicLadderBlock } from "@/components/domain/court-ladder/PublicLadderBlock";
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
 import { TournamentShareActions } from "./share-actions";
@@ -96,7 +98,7 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
     notFound();
   }
 
-  const { tournament, participants, matches, groups } = detail;
+  const { tournament, participants, matches, groups, ladder } = detail;
   const tFeed = await getTranslations("matchFeed");
   const eloDeltas = await loadEloDeltas(ratedOutcomeMatchIds(matches));
   const eloDeltaLabels = {
@@ -179,13 +181,15 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   // Podium of a finished tournament — computed from the same public match
   // list the page already renders (final / 3rd-place match / RR standings).
   const podium =
-    tournament.status === "finished"
-      ? computePodium(
-          tournament.format,
-          matches,
-          activeParticipants.map((p) => p.id),
-        )
-      : null;
+    tournament.status !== "finished"
+      ? null
+      : ladder
+        ? ladderPodium(ladder.view.standings)
+        : computePodium(
+            tournament.format,
+            matches,
+            activeParticipants.map((p) => p.id),
+          );
   const personById = new Map(participants.map((p) => [p.id, p] as const));
   const podiumPerson = (pid: string | null): PodiumPerson | null => {
     if (!pid) return null;
@@ -646,7 +650,11 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
               <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
                 {t("detail.matches_title")}
               </h2>
-              {matches.length === 0 ? (
+              {ladder && matches.length > 0 ? (
+                <LiveScoresProvider>
+                  <PublicLadderBlock ladder={ladder} />
+                </LiveScoresProvider>
+              ) : matches.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-grass-200 bg-grass-50/40 px-6 py-10 text-center">
                   <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-grass-100 text-grass-600">
                     <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />

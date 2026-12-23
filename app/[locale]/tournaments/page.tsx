@@ -36,6 +36,7 @@ const TOURNAMENT_FORMATS: TournamentFormat[] = [
   "group_playoff",
   "swiss",
   "compass",
+  "court_ladder",
 ];
 const SURFACES: CourtSurface[] = ["hard", "clay", "grass", "carpet"];
 

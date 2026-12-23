@@ -115,6 +115,8 @@ export function ClubTournamentsSection({
       hide_organizer: false,
       regulations_text: null,
       regulations_file_url: null,
+      format_settings: null,
+      is_rated: true,
     };
   }
 
@@ -167,6 +169,8 @@ export function ClubTournamentsSection({
       hide_organizer: src.hide_organizer,
       regulations_text: src.regulations_text,
       regulations_file_url: src.regulations_file_url,
+      format_settings: src.format_settings,
+      is_rated: src.is_rated,
     });
     setBrandingPrefill(src.branding);
     setDialogOpen(true);

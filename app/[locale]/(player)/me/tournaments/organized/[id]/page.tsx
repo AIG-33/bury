@@ -32,6 +32,9 @@ import { StandingsSection, type StandingsCopy } from "./standings-section";
 import { PrivacyControl, type PrivacyControlCopy } from "./privacy-control";
 import { StatusControl, type StatusControlCopy } from "./status-control";
 import { EditTournamentButton } from "./edit-tournament-button";
+import { LadderSection } from "./ladder-section";
+import { buildLadderView } from "@/lib/tournaments/court-ladder-view";
+import { DEFAULT_COURT_LADDER_SETTINGS } from "@/lib/validators/court-ladder";
 import { RegistrationLink, type RegistrationLinkCopy } from "./registration-link";
 import { TournamentBrandingSection } from "./branding-section";
 import { loadTournamentBranding } from "../branding-actions";
@@ -235,6 +238,7 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
   };
 
   const locked = tournament.status === "in_progress" || tournament.status === "finished";
+  const ladderSettings = tournament.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS;
 
   // Roster stays editable while the tournament runs. During the group stage
   // of a hybrid the organizer can add players straight into a group; once the
@@ -527,16 +531,32 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         />
       )}
 
-      <BracketSection
-        tournamentId={tournament.id}
-        matches={matches}
-        copy={bracketCopy}
-        participantsCount={tournament.participants_count}
-        initialMethod={tournament.draw_method ?? "rating"}
-        format={tournament.format}
-        matchRules={tournament.match_rules}
-        participants={participants}
-      />
+      {tournament.format === "court_ladder" ? (
+        <LadderSection
+          tournamentId={tournament.id}
+          view={buildLadderView({
+            settings: ladderSettings,
+            startTime: tournament.start_time ? tournament.start_time.slice(0, 5) : null,
+            participants,
+            rows: matches,
+          })}
+          names={Object.fromEntries(participants.map((p) => [p.player_id, p.display_name]))}
+          settings={ladderSettings}
+          status={tournament.status}
+          isRated={tournament.is_rated}
+        />
+      ) : (
+        <BracketSection
+          tournamentId={tournament.id}
+          matches={matches}
+          copy={bracketCopy}
+          participantsCount={tournament.participants_count}
+          initialMethod={tournament.draw_method ?? "rating"}
+          format={tournament.format}
+          matchRules={tournament.match_rules}
+          participants={participants}
+        />
+      )}
 
       {tournament.format === "round_robin" && (
         <StandingsSection

@@ -12,6 +12,11 @@ import type {
 import { composePairName, pairSeedElo } from "@/lib/tournaments/pairs";
 import { computeRoundRobinStandings, type StandingRow } from "@/lib/tournaments/draw";
 import { sortPublicTournaments } from "@/lib/tournaments/public-order";
+import { buildLadderView, type LadderView } from "@/lib/tournaments/court-ladder-view";
+import {
+  courtLadderSettingsFromRow,
+  type CourtLadderSettings,
+} from "@/lib/validators/court-ladder";
 import {
   tournamentBrandingFromRow,
   type TournamentBranding,
@@ -303,6 +308,15 @@ export type PublicTournamentDetail = {
    * generated the draw; empty for other formats / before the draw.
    */
   groups: PublicTournamentGroup[];
+  /** court_ladder only: rounds by court, rests, schedule and standings. */
+  ladder: PublicLadder | null;
+};
+
+export type PublicLadder = {
+  settings: CourtLadderSettings;
+  view: LadderView;
+  /** player id → display name (every player of the ladder). */
+  names: Record<string, string | null>;
 };
 
 export async function loadPublicTournamentDetail(
@@ -318,7 +332,7 @@ export async function loadPublicTournamentDetail(
     .select(
       "id, owner_id, name, description, format, discipline, surface, starts_on, start_time, ends_on, " +
         "registration_deadline, max_participants, entry_fee_byn, privacy, status, match_rules, branding, " +
-        "hide_organizer, regulations_text, regulations_file_url",
+        "hide_organizer, regulations_text, regulations_file_url, format_settings",
     )
     .eq("id", tournamentId)
     .maybeSingle()) as {
@@ -343,6 +357,7 @@ export async function loadPublicTournamentDetail(
       hide_organizer: boolean;
       regulations_text: string | null;
       regulations_file_url: string | null;
+      format_settings: unknown;
     } | null;
   };
 
@@ -385,7 +400,7 @@ export async function loadPublicTournamentDetail(
   const [{ data: parts }, { data: matches }, { data: groupRows }] = await Promise.all([
     supabase
       .from("tournament_participants")
-      .select("player_id, partner_id, seed, status, withdrawn, group_id")
+      .select("player_id, partner_id, seed, status, withdrawn, group_id, registered_at")
       .eq("tournament_id", tournamentId)
       .eq("status", "approved")
       .order("seed", { ascending: true, nullsFirst: false }) as unknown as Promise<{
@@ -396,6 +411,7 @@ export async function loadPublicTournamentDetail(
         status: "pending" | "approved" | "rejected";
         withdrawn: boolean;
         group_id: string | null;
+        registered_at: string;
       }> | null;
     }>,
     supabase
@@ -548,12 +564,13 @@ export async function loadPublicTournamentDetail(
       bracket_position: m.bracket_slot,
       p1_id: m.p1_id,
       p2_id: m.p2_id,
+      // Court ladder: singles registrations, doubles match rows.
       p1_name:
-        isDoubles && m.p1_id
+        (isDoubles || m.p1_partner_id) && m.p1_id
           ? composePairName(p1?.display_name ?? null, p1Partner?.display_name ?? null)
           : (p1?.display_name ?? null),
       p2_name:
-        isDoubles && m.p2_id
+        (isDoubles || m.p2_partner_id) && m.p2_id
           ? composePairName(p2?.display_name ?? null, p2Partner?.display_name ?? null)
           : (p2?.display_name ?? null),
       p1_avatar: p1?.avatar_url ?? null,
@@ -647,5 +664,64 @@ export async function loadPublicTournamentDetail(
     participants,
     matches: matchesOut,
     groups,
+    ladder:
+      row.format === "court_ladder"
+        ? buildPublicLadder(
+            row.format_settings,
+            row.start_time,
+            parts ?? [],
+            matches ?? [],
+            basicById,
+          )
+        : null,
   };
+}
+
+function buildPublicLadder(
+  rawSettings: unknown,
+  startTime: string | null,
+  parts: Array<{
+    player_id: string;
+    seed: number | null;
+    status: string;
+    withdrawn: boolean;
+    registered_at: string;
+  }>,
+  matches: Array<{
+    id: string;
+    round: number | null;
+    bracket_slot: number | null;
+    p1_id: string | null;
+    p1_partner_id: string | null;
+    p2_id: string | null;
+    p2_partner_id: string | null;
+    winner_side: "p1" | "p2" | null;
+    outcome: string;
+    sets: Array<{ p1?: number; p2?: number; p1_games?: number; p2_games?: number }> | null;
+  }>,
+  basicById: Map<string, { display_name: string | null }>,
+): PublicLadder {
+  const settings = courtLadderSettingsFromRow(rawSettings);
+  const view = buildLadderView({
+    settings,
+    startTime: startTime ? startTime.slice(0, 5) : null,
+    participants: parts,
+    rows: matches.map((m) => ({
+      ...m,
+      sets:
+        m.sets?.map((x) => ({
+          p1: (x.p1 ?? x.p1_games ?? 0) as number,
+          p2: (x.p2 ?? x.p2_games ?? 0) as number,
+        })) ?? null,
+    })),
+  });
+  const names: Record<string, string | null> = {};
+  for (const r of view.standings)
+    names[r.player_id] = basicById.get(r.player_id)?.display_name ?? null;
+  for (const round of view.rounds) {
+    for (const m of round.matches) {
+      for (const id of [...m.a, ...m.b]) names[id] ??= basicById.get(id)?.display_name ?? null;
+    }
+  }
+  return { settings, view, names };
 }

@@ -125,6 +125,8 @@ export function OrganizedTournamentsClient({
       hide_organizer: t.hide_organizer,
       regulations_text: t.regulations_text,
       regulations_file_url: t.regulations_file_url,
+      format_settings: t.format_settings,
+      is_rated: t.is_rated,
     };
   }
 

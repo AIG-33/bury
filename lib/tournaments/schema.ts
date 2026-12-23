@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  CourtLadderSettingsSchema,
+  DEFAULT_COURT_LADDER_SETTINGS,
+  type CourtLadderSettings,
+} from "@/lib/validators/court-ladder";
 
 // ─── Catalogue values ────────────────────────────────────────────────────────
 
@@ -9,6 +14,7 @@ export const TOURNAMENT_FORMATS = [
   "group_playoff",
   "swiss",
   "compass",
+  "court_ladder",
 ] as const;
 export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 
@@ -16,6 +22,7 @@ export const SUPPORTED_FORMATS_MVP: TournamentFormat[] = [
   "single_elimination",
   "round_robin",
   "group_playoff",
+  "court_ladder",
 ];
 
 // Singles (default) vs doubles. In a doubles tournament every participant
@@ -232,9 +239,61 @@ export const TournamentFormSchema = z.object({
   // reusable, and the file URL is public + permanent (branding-image style).
   regulations_text: optionalTextMax(20000),
   regulations_file_url: optionalRegulationsFileUrl,
+  // court_ladder only (null for other formats): courts, rounds, schedule,
+  // scoring — see docs/tournament-formats/court-ladder.md.
+  format_settings: CourtLadderSettingsSchema.nullable().default(null),
+  // false = the tournament's matches never move Elo.
+  is_rated: z.boolean().default(true),
 });
 
 export type TournamentForm = z.infer<typeof TournamentFormSchema>;
+
+// ─── Court ladder («Лестница кортов») ────────────────────────────────────────
+
+/**
+ * Columns whose stored value depends on the format. A ladder is always an
+ * individual draw (discipline singles, doubles match rows) and its match
+ * length lives in format_settings; match_rules only mirrors it (timed rules
+ * can't go below 15 min) so generic code paths keep working.
+ */
+export function formatSpecificColumns(v: TournamentForm): {
+  discipline: TournamentDiscipline;
+  match_rules: MatchRules;
+  format_settings: CourtLadderSettings | null;
+  is_rated: boolean;
+} {
+  if (v.format !== "court_ladder") {
+    return {
+      discipline: v.discipline,
+      match_rules: v.match_rules,
+      format_settings: null,
+      is_rated: v.is_rated,
+    };
+  }
+  const settings = v.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS;
+  return {
+    discipline: "singles",
+    match_rules: { kind: "timed", minutes: Math.max(15, settings.match_minutes), no_ad: false },
+    format_settings: settings,
+    is_rated: v.is_rated,
+  };
+}
+
+/** Ladder settings that can't change once round 1 exists (they shape the draw). */
+export const LADDER_LOCKED_SETTINGS = ["courts", "scoring", "seeding_rating", "rest_points"] as const;
+
+/** Generate the next round (round 1 when none exists yet). */
+export const GenerateLadderRoundSchema = z.object({
+  tournament_id: z.string().uuid(),
+});
+export type GenerateLadderRoundInput = z.infer<typeof GenerateLadderRoundSchema>;
+
+/** Delete the latest round (its results too) so it can be re-generated. */
+export const DeleteLastLadderRoundSchema = z.object({
+  tournament_id: z.string().uuid(),
+  round: z.coerce.number().int().min(1).max(30),
+});
+export type DeleteLastLadderRoundInput = z.infer<typeof DeleteLastLadderRoundSchema>;
 
 // ─── Hybrid (group + playoff) tournament management ──────────────────────────
 

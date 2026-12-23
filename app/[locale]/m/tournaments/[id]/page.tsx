@@ -49,6 +49,8 @@ import {
 import { loadEloDeltas } from "@/lib/matches/elo-delta-query";
 import { TournamentPodium, type PodiumPerson } from "@/components/domain/tournament-podium";
 import { computePodium } from "@/lib/tournaments/podium";
+import { ladderPodium } from "@/lib/tournaments/court-ladder-view";
+import { PublicLadderBlock } from "@/components/domain/court-ladder/PublicLadderBlock";
 import { shortNameOf } from "@/lib/mobile/format";
 import { getMobilePlayLabels, getMobileTabLabels } from "@/app/[locale]/m/tab-labels";
 import { TournamentApplyCta } from "./apply-cta";
@@ -85,7 +87,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
     notFound();
   }
 
-  const { tournament, participants, matches, groups } = detail;
+  const { tournament, participants, matches, groups, ladder } = detail;
   const hasGroups = groups.length > 0;
   const tab = sp.tab === "draw" ? "draw" : sp.tab === "info" ? "info" : "players";
   const tFeed = await getTranslations("matchFeed");
@@ -146,13 +148,15 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   // Podium of a finished tournament — computed from the same public match
   // list the page already renders (final / 3rd-place match / RR standings).
   const podium =
-    tournament.status === "finished"
-      ? computePodium(
-          tournament.format,
-          matches,
-          active.map((p) => p.id),
-        )
-      : null;
+    tournament.status !== "finished"
+      ? null
+      : ladder
+        ? ladderPodium(ladder.view.standings)
+        : computePodium(
+            tournament.format,
+            matches,
+            active.map((p) => p.id),
+          );
   const personById = new Map(participants.map((p) => [p.id, p] as const));
   const podiumPerson = (pid: string | null): PodiumPerson | null => {
     if (!pid) return null;
@@ -474,6 +478,12 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
                 </div>
               ) : null}
             </div>
+          ) : tab === "draw" && ladder && matches.length > 0 ? (
+            <LiveScoresProvider>
+              <div className="rounded-[18px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
+                <PublicLadderBlock ladder={ladder} compact />
+              </div>
+            </LiveScoresProvider>
           ) : tab === "draw" ? (
             <DrawList
               matches={matches}

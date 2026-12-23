@@ -102,6 +102,22 @@
     "tiebreak": {
       "title": "Tie-break",
       "body": "The deciding game of a set at 6:6: played to 7 points with a two-point lead. The set is recorded as 7:6, tie-break points are optional."
+    },
+    "court_ladder": {
+      "title": "Court ladder",
+      "body": "A doubles event with rotating partners. Players enter individually; in round 1 fours are placed on courts by rating (court 1 = strongest). After each round winners move one court up and losers one court down, and arriving pairs are split, so you get a new partner every round. The winner is the player with the most points scored by their pairs."
+    },
+    "open_tiebreak": {
+      "title": "Open tiebreak",
+      "body": "A round is played against the clock as one long tiebreak: points are counted continuously, no games or sets. The match score is the number of rallies each pair won, and every player gets their pair's points."
+    },
+    "decisive_point": {
+      "title": "Decisive point",
+      "body": "If the score is level when the round ends, one decisive point is played. So a ladder match never ends in a tie and it's always clear who moves up and who moves down."
+    },
+    "ladder_rest_points": {
+      "title": "Rest points",
+      "body": "When the player count isn't a multiple of 4 or exceeds the court places, players take turns sitting a round out. So that resting isn't a penalty, the resting player gets the round's average pair score (rounded to 0.5). Credited only once the round is fully played."
     }
   }
 }

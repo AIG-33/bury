@@ -217,7 +217,10 @@ export function ParticipantsSection({
   }
 
   return (
-    <section className="rounded-xl2 border border-ink-100 bg-white p-5 shadow-card">
+    <section
+      id="participants"
+      className="scroll-mt-24 rounded-xl2 border border-ink-100 bg-white p-5 shadow-card"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-ink-900">
           {copy.title} · {t("count", { n: grouped.approved.filter((p) => !p.withdrawn).length })}

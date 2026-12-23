@@ -27,7 +27,9 @@ import {
   type Surface,
   type MatchRuleKind,
 } from "@/lib/tournaments/schema";
+import { DEFAULT_COURT_LADDER_SETTINGS } from "@/lib/validators/court-ladder";
 import { createTournament, updateTournament, type VenueOption, type ClubOption } from "./actions";
+import { LadderSettingsFields } from "./ladder-settings-fields";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
 import type { TournamentBranding } from "@/lib/validators/tournament-branding";
 
@@ -164,6 +166,7 @@ export function TournamentFormDialog({
   onSaved,
 }: Props) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tLadder = useTranslations("tournamentsOrganized.ladder");
   const [pending, startT] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fileUploading, setFileUploading] = useState(false);
@@ -195,6 +198,8 @@ export function TournamentFormDialog({
         hide_organizer: false,
         regulations_text: null,
         regulations_file_url: null,
+        format_settings: null,
+        is_rated: true,
       },
   });
 
@@ -213,6 +218,7 @@ export function TournamentFormDialog({
   if (!open) return null;
 
   const matchRulesKind = form.watch("match_rules.kind") as MatchRuleKind;
+  const isLadder = form.watch("format") === "court_ladder";
 
   async function uploadRegulationsFile(file: File): Promise<string | null> {
     setFileError(null);
@@ -329,6 +335,22 @@ export function TournamentFormDialog({
                     <select
                       {...field}
                       value={field.value ?? "single_elimination"}
+                      onChange={(e) => {
+                        const next = e.target.value as TournamentForm["format"];
+                        const wasLadder = field.value === "court_ladder";
+                        field.onChange(next);
+                        if (next === "court_ladder" && !wasLadder) {
+                          form.setValue("discipline", "singles");
+                          form.setValue(
+                            "format_settings",
+                            form.getValues("format_settings") ?? DEFAULT_COURT_LADDER_SETTINGS,
+                          );
+                          form.setValue("is_rated", false);
+                        } else if (next !== "court_ladder" && wasLadder) {
+                          form.setValue("format_settings", null);
+                          form.setValue("is_rated", true);
+                        }
+                      }}
                       disabled={locked}
                       className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
                     >
@@ -344,30 +366,36 @@ export function TournamentFormDialog({
                 <p className="mt-1 text-[11px] text-ink-500">{copy.hints.format}</p>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.discipline}
-                </label>
-                <Controller
-                  control={form.control}
-                  name="discipline"
-                  render={({ field }) => (
-                    <select
-                      {...field}
-                      value={field.value ?? "singles"}
-                      disabled={locked}
-                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {TOURNAMENT_DISCIPLINES.map((d) => (
-                        <option key={d} value={d}>
-                          {copy.discipline_labels[d]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                />
-                <p className="mt-1 text-[11px] text-ink-500">{copy.hints.discipline}</p>
-              </div>
+              {isLadder ? (
+                <p className="self-end rounded-lg bg-grass-50 px-3 py-2 text-[11px] text-grass-900">
+                  {tLadder("discipline_note")}
+                </p>
+              ) : (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink-700">
+                    {copy.fields.discipline}
+                  </label>
+                  <Controller
+                    control={form.control}
+                    name="discipline"
+                    render={({ field }) => (
+                      <select
+                        {...field}
+                        value={field.value ?? "singles"}
+                        disabled={locked}
+                        className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {TOURNAMENT_DISCIPLINES.map((d) => (
+                          <option key={d} value={d}>
+                            {copy.discipline_labels[d]}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  />
+                  <p className="mt-1 text-[11px] text-ink-500">{copy.hints.discipline}</p>
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink-700">
@@ -636,174 +664,180 @@ export function TournamentFormDialog({
               />
             </div>
 
+            {isLadder && <LadderSettingsFields form={form} locked={locked} />}
+
             {/* Match rules */}
-            <div className="rounded-xl border border-ink-100 bg-grass-50/40 p-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-grass-800">
-                {copy.fields.match_rules}
-              </p>
-              <p className="mb-3 text-[11px] text-ink-600">{copy.hints.match_rules}</p>
+            {!isLadder && (
+              <div className="rounded-xl border border-ink-100 bg-grass-50/40 p-4">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-grass-800">
+                  {copy.fields.match_rules}
+                </p>
+                <p className="mb-3 text-[11px] text-ink-600">{copy.hints.match_rules}</p>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Controller
-                    control={form.control}
-                    name="match_rules.kind"
-                    render={({ field }) => (
-                      <select
-                        value={field.value}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Controller
+                      control={form.control}
+                      name="match_rules.kind"
+                      render={({ field }) => (
+                        <select
+                          value={field.value}
+                          disabled={locked}
+                          onChange={(e) => {
+                            const k = e.target.value as MatchRuleKind;
+                            if (k === "best_of_3") {
+                              form.setValue("match_rules", {
+                                kind: "best_of_3",
+                                set_target: 6,
+                                no_ad: false,
+                                super_tiebreak_decider: false,
+                                set_tiebreak_at: 6,
+                              });
+                            } else if (k === "best_of_5") {
+                              form.setValue("match_rules", {
+                                kind: "best_of_5",
+                                set_target: 6,
+                                no_ad: false,
+                                set_tiebreak_at: 6,
+                              });
+                            } else if (k === "single_set") {
+                              form.setValue("match_rules", {
+                                kind: "single_set",
+                                set_target: 6,
+                                no_ad: false,
+                                set_tiebreak_at: 6,
+                              });
+                            } else if (k === "pro_set") {
+                              form.setValue("match_rules", {
+                                kind: "pro_set",
+                                target_games: 8,
+                                no_ad: false,
+                              });
+                            } else if (k === "first_to_games") {
+                              form.setValue("match_rules", {
+                                kind: "first_to_games",
+                                target_games: 4,
+                                no_ad: false,
+                              });
+                            } else if (k === "timed") {
+                              form.setValue("match_rules", {
+                                kind: "timed",
+                                minutes: 45,
+                                no_ad: false,
+                              });
+                            }
+                          }}
+                          className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {MATCH_RULE_KINDS.map((k) => (
+                            <option key={k} value={k}>
+                              {copy.match_rule_labels[k]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    />
+                  </div>
+
+                  {(matchRulesKind === "best_of_3" ||
+                    matchRulesKind === "best_of_5" ||
+                    matchRulesKind === "single_set") && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                        {copy.fields.set_target}
+                      </label>
+                      <input
+                        type="number"
+                        min={4}
+                        max={10}
                         disabled={locked}
-                        onChange={(e) => {
-                          const k = e.target.value as MatchRuleKind;
-                          if (k === "best_of_3") {
-                            form.setValue("match_rules", {
-                              kind: "best_of_3",
-                              set_target: 6,
-                              no_ad: false,
-                              super_tiebreak_decider: false,
-                              set_tiebreak_at: 6,
-                            });
-                          } else if (k === "best_of_5") {
-                            form.setValue("match_rules", {
-                              kind: "best_of_5",
-                              set_target: 6,
-                              no_ad: false,
-                              set_tiebreak_at: 6,
-                            });
-                          } else if (k === "single_set") {
-                            form.setValue("match_rules", {
-                              kind: "single_set",
-                              set_target: 6,
-                              no_ad: false,
-                              set_tiebreak_at: 6,
-                            });
-                          } else if (k === "pro_set") {
-                            form.setValue("match_rules", {
-                              kind: "pro_set",
-                              target_games: 8,
-                              no_ad: false,
-                            });
-                          } else if (k === "first_to_games") {
-                            form.setValue("match_rules", {
-                              kind: "first_to_games",
-                              target_games: 4,
-                              no_ad: false,
-                            });
-                          } else if (k === "timed") {
-                            form.setValue("match_rules", {
-                              kind: "timed",
-                              minutes: 45,
-                              no_ad: false,
-                            });
-                          }
-                        }}
-                        className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {MATCH_RULE_KINDS.map((k) => (
-                          <option key={k} value={k}>
-                            {copy.match_rule_labels[k]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  />
-                </div>
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        {...form.register("match_rules.set_target" as any, {
+                          valueAsNumber: true,
+                          // Keep the tiebreak threshold in sync for long sets:
+                          // a set to 10 plays its tiebreak at 10-all, not 6-all.
+                          onChange: (e) => {
+                            const v = Number(e.target.value);
+                            if (Number.isFinite(v)) {
+                              form.setValue(
+                                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                "match_rules.set_tiebreak_at" as any,
+                                Math.max(6, Math.min(Math.round(v), 10)),
+                              );
+                            }
+                          },
+                        })}
+                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                      />
+                    </div>
+                  )}
 
-                {(matchRulesKind === "best_of_3" ||
-                  matchRulesKind === "best_of_5" ||
-                  matchRulesKind === "single_set") && (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                      {copy.fields.set_target}
-                    </label>
-                    <input
-                      type="number"
-                      min={4}
-                      max={10}
-                      disabled={locked}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      {...form.register("match_rules.set_target" as any, {
-                        valueAsNumber: true,
-                        // Keep the tiebreak threshold in sync for long sets:
-                        // a set to 10 plays its tiebreak at 10-all, not 6-all.
-                        onChange: (e) => {
-                          const v = Number(e.target.value);
-                          if (Number.isFinite(v)) {
-                            form.setValue(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              "match_rules.set_tiebreak_at" as any,
-                              Math.max(6, Math.min(Math.round(v), 10)),
-                            );
-                          }
-                        },
-                      })}
-                      className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    />
-                  </div>
-                )}
+                  {(matchRulesKind === "pro_set" || matchRulesKind === "first_to_games") && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                        {copy.fields.target_games}
+                      </label>
+                      <input
+                        type="number"
+                        min={2}
+                        max={15}
+                        disabled={locked}
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        {...form.register("match_rules.target_games" as any, {
+                          valueAsNumber: true,
+                        })}
+                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                      />
+                    </div>
+                  )}
 
-                {(matchRulesKind === "pro_set" || matchRulesKind === "first_to_games") && (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                      {copy.fields.target_games}
-                    </label>
-                    <input
-                      type="number"
-                      min={2}
-                      max={15}
-                      disabled={locked}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      {...form.register("match_rules.target_games" as any, { valueAsNumber: true })}
-                      className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    />
-                  </div>
-                )}
+                  {matchRulesKind === "timed" && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                        {copy.fields.minutes}
+                      </label>
+                      <input
+                        type="number"
+                        min={15}
+                        max={180}
+                        disabled={locked}
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        {...form.register("match_rules.minutes" as any, { valueAsNumber: true })}
+                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                      />
+                    </div>
+                  )}
 
-                {matchRulesKind === "timed" && (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                      {copy.fields.minutes}
-                    </label>
-                    <input
-                      type="number"
-                      min={15}
-                      max={180}
-                      disabled={locked}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      {...form.register("match_rules.minutes" as any, { valueAsNumber: true })}
-                      className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    />
-                  </div>
-                )}
-
-                <label className="inline-flex items-center gap-2 text-xs text-ink-700">
-                  <input
-                    type="checkbox"
-                    disabled={locked}
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    {...form.register("match_rules.no_ad" as any)}
-                  />
-                  <span className="inline-flex items-center gap-1">
-                    {copy.fields.no_ad}
-                    <HelpTooltip term="no_ad" />
-                  </span>
-                </label>
-
-                {matchRulesKind === "best_of_3" && (
                   <label className="inline-flex items-center gap-2 text-xs text-ink-700">
                     <input
                       type="checkbox"
                       disabled={locked}
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      {...form.register("match_rules.super_tiebreak_decider" as any)}
+                      {...form.register("match_rules.no_ad" as any)}
                     />
                     <span className="inline-flex items-center gap-1">
-                      {copy.fields.super_tiebreak}
-                      <HelpTooltip term="super_tiebreak" />
+                      {copy.fields.no_ad}
+                      <HelpTooltip term="no_ad" />
                     </span>
                   </label>
-                )}
+
+                  {matchRulesKind === "best_of_3" && (
+                    <label className="inline-flex items-center gap-2 text-xs text-ink-700">
+                      <input
+                        type="checkbox"
+                        disabled={locked}
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        {...form.register("match_rules.super_tiebreak_decider" as any)}
+                      />
+                      <span className="inline-flex items-center gap-1">
+                        {copy.fields.super_tiebreak}
+                        <HelpTooltip term="super_tiebreak" />
+                      </span>
+                    </label>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink-700">

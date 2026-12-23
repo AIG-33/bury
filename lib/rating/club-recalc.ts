@@ -31,6 +31,7 @@ import {
   clubRatingConfigFromRow,
   clubRatingConfigToRatingConfig,
 } from "@/lib/clubs/rating-schema";
+import { isTournamentRated } from "./tournament-rated";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySupabase = SupabaseClient<any, any, any>;
@@ -156,6 +157,9 @@ export async function recalcClubMatchElo(
   if (!match.p2_id) return { ok: true, skipped: true, reason: "no_opponent" };
   if (match.is_doubles && (!match.p1_partner_id || !match.p2_partner_id)) {
     return { ok: true, skipped: true, reason: "missing_partner" };
+  }
+  if (!(await isTournamentRated(service, match.tournament_id))) {
+    return { ok: true, skipped: true, reason: "tournament_unrated" };
   }
 
   // Idempotency guard (DB unique index backs this).
