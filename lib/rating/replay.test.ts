@@ -386,3 +386,67 @@ describe("replayRatings", () => {
     expect(res.history).toHaveLength(4);
   });
 });
+
+describe("replayRatings — doubles start from singles", () => {
+  const doubles = (id: string, ts: string, winnerSide: "p1" | "p2" = "p1"): ReplayEvent => ({
+    type: "match",
+    source: "playtennis",
+    id,
+    ts,
+    tieKey: "0000:00000",
+    discipline: "doubles",
+    side1: ["A", "B"],
+    side2: ["C", "D"],
+    winnerSide,
+    kind: "friendly",
+  });
+  const singles = (id: string, ts: string): ReplayEvent => ({
+    type: "match",
+    source: "playtennis",
+    id,
+    ts,
+    tieKey: "0000:00000",
+    discipline: "singles",
+    side1: ["A"],
+    side2: ["E"],
+    winnerSide: "p1",
+    kind: "friendly",
+  });
+
+  it("first doubles match starts from the current singles Elo once singles has a result", () => {
+    const r = replayRatings({
+      cfg,
+      seeds: seeds([
+        ["A|singles", 1700, 10],
+        ["A|doubles", 1350],
+        ["B|doubles", 1200],
+      ]),
+      defaultSeed: 1000,
+      events: [doubles("d1", "2026-05-01T10:00:00Z")],
+    });
+    const rowA = r.history.find((h) => h.key === "A")!;
+    const rowB = r.history.find((h) => h.key === "B")!;
+    expect(rowA.oldElo).toBe(1700);
+    // B has no singles ladder: keeps its own seed.
+    expect(rowB.oldElo).toBe(1200);
+  });
+
+  it("keeps the doubles seed without singles results, and never resets a played ladder", () => {
+    const r = replayRatings({
+      cfg,
+      seeds: seeds([
+        ["A|singles", 1700, 0],
+        ["A|doubles", 1350],
+      ]),
+      defaultSeed: 1000,
+      events: [
+        doubles("d1", "2026-05-01T10:00:00Z"),
+        singles("s1", "2026-05-02T10:00:00Z"),
+        doubles("d2", "2026-05-03T10:00:00Z"),
+      ],
+    });
+    const aRows = r.history.filter((h) => h.key === "A" && h.discipline === "doubles");
+    expect(aRows[0].oldElo).toBe(1350);
+    expect(aRows[1].oldElo).toBe(aRows[0].newElo);
+  });
+});

@@ -4,6 +4,7 @@ import {
   kFactorFor,
   computeMatchEloDelta,
   computeDoublesMatchEloDelta,
+  doublesStartElo,
   eloStatusFor,
   DEFAULT_RATING_CONFIG,
 } from "../elo";
@@ -215,5 +216,26 @@ describe("eloStatusFor", () => {
   it("flips to established at the threshold", () => {
     expect(eloStatusFor(4)).toBe("provisional");
     expect(eloStatusFor(5)).toBe("established");
+  });
+});
+
+describe("doublesStartElo", () => {
+  it("uses singles Elo for an untouched doubles ladder once singles has a result", () => {
+    expect(
+      doublesStartElo({ doublesElo: 1350, doublesMatches: 0, singlesElo: 1712, singlesMatches: 1 }),
+    ).toBe(1712);
+  });
+  it("keeps the doubles Elo otherwise", () => {
+    expect(
+      doublesStartElo({ doublesElo: 1350, doublesMatches: 0, singlesElo: 1712, singlesMatches: 0 }),
+    ).toBe(1350);
+    expect(
+      doublesStartElo({
+        doublesElo: 1230,
+        doublesMatches: 3,
+        singlesElo: 1712,
+        singlesMatches: 30,
+      }),
+    ).toBe(1230);
   });
 });

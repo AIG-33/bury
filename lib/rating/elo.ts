@@ -79,10 +79,7 @@ export function kFactorFor(
   return cfg.k_established;
 }
 
-export function multiplierFor(
-  kind: MatchKind,
-  cfg: RatingConfig = DEFAULT_RATING_CONFIG,
-): number {
+export function multiplierFor(kind: MatchKind, cfg: RatingConfig = DEFAULT_RATING_CONFIG): number {
   return cfg.multipliers[kind] ?? 1;
 }
 
@@ -195,6 +192,21 @@ export type DoublesEloUpdate = {
  *     they won/lost the same match.
  *   – Multiplier and floor behave exactly like singles.
  */
+/**
+ * Doubles Elo a player enters a doubles match with. A doubles ladder without
+ * any rated match starts from the singles Elo once the player has a rated
+ * singles result — a better prior than the flat / event-level seed. Mirrors
+ * the «First doubles match» block of recalc_ratings_full.
+ */
+export function doublesStartElo(p: {
+  doublesElo: number;
+  doublesMatches: number;
+  singlesElo: number;
+  singlesMatches: number;
+}): number {
+  return p.doublesMatches === 0 && p.singlesMatches >= 1 ? p.singlesElo : p.doublesElo;
+}
+
 export function computeDoublesMatchEloDelta(args: {
   team1: [DoublesPlayerInput, DoublesPlayerInput];
   team2: [DoublesPlayerInput, DoublesPlayerInput];
@@ -211,11 +223,7 @@ export function computeDoublesMatchEloDelta(args: {
   const e1 = expectedScore(t1Avg, t2Avg, cfg);
   const s1 = args.winnerSide === "p1" ? 1 : 0;
 
-  const updateFor = (
-    p: DoublesPlayerInput,
-    s: number,
-    e: number,
-  ): DoublesPlayerUpdate => {
+  const updateFor = (p: DoublesPlayerInput, s: number, e: number): DoublesPlayerUpdate => {
     const k = kFactorFor(p.matches, p.elo, cfg);
     const raw = Math.round(k * (s - e) * m);
     const newElo = Math.max(cfg.floor, p.elo + raw);
@@ -223,14 +231,8 @@ export function computeDoublesMatchEloDelta(args: {
   };
 
   return {
-    team1: [
-      updateFor(args.team1[0], s1, e1),
-      updateFor(args.team1[1], s1, e1),
-    ],
-    team2: [
-      updateFor(args.team2[0], 1 - s1, 1 - e1),
-      updateFor(args.team2[1], 1 - s1, 1 - e1),
-    ],
+    team1: [updateFor(args.team1[0], s1, e1), updateFor(args.team1[1], s1, e1)],
+    team2: [updateFor(args.team2[0], 1 - s1, 1 - e1), updateFor(args.team2[1], 1 - s1, 1 - e1)],
     multiplier: m,
     team1Expected: e1,
   };
@@ -244,7 +246,5 @@ export function eloStatusFor(
   ratedMatchesCount: number,
   cfg: RatingConfig = DEFAULT_RATING_CONFIG,
 ): "provisional" | "established" {
-  return ratedMatchesCount >= cfg.provisional_threshold
-    ? "established"
-    : "provisional";
+  return ratedMatchesCount >= cfg.provisional_threshold ? "established" : "provisional";
 }

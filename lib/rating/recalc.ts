@@ -21,6 +21,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   computeDoublesMatchEloDelta,
+  doublesStartElo,
   computeMatchEloDelta,
   eloStatusFor,
   type MatchKind,
@@ -178,15 +179,22 @@ export async function recalcMatchElo(
   let multiplier: number;
 
   if (match.is_doubles) {
+    const startElo = (p: ProfileRow) =>
+      doublesStartElo({
+        doublesElo: p.current_elo_doubles,
+        doublesMatches: p.rated_matches_count_doubles,
+        singlesElo: p.current_elo,
+        singlesMatches: p.rated_matches_count,
+      });
     const [t1a, t1b, t2a, t2b] = participantIds.map((id) => byId.get(id)!);
     const update = computeDoublesMatchEloDelta({
       team1: [
-        { elo: t1a.current_elo_doubles, matches: t1a.rated_matches_count_doubles },
-        { elo: t1b.current_elo_doubles, matches: t1b.rated_matches_count_doubles },
+        { elo: startElo(t1a), matches: t1a.rated_matches_count_doubles },
+        { elo: startElo(t1b), matches: t1b.rated_matches_count_doubles },
       ],
       team2: [
-        { elo: t2a.current_elo_doubles, matches: t2a.rated_matches_count_doubles },
-        { elo: t2b.current_elo_doubles, matches: t2b.rated_matches_count_doubles },
+        { elo: startElo(t2a), matches: t2a.rated_matches_count_doubles },
+        { elo: startElo(t2b), matches: t2b.rated_matches_count_doubles },
       ],
       winnerSide: match.winner_side,
       kind,
@@ -198,7 +206,7 @@ export async function recalcMatchElo(
       const p = byId.get(id)!;
       return {
         id,
-        oldElo: p.current_elo_doubles,
+        oldElo: startElo(p),
         newElo: flat[i].newElo,
         newCount: p.rated_matches_count_doubles + 1,
         delta: flat[i].delta,

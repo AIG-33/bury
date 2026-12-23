@@ -20,6 +20,7 @@
 import {
   computeDoublesMatchEloDelta,
   computeMatchEloDelta,
+  doublesStartElo,
   type MatchKind,
   type RatingConfig,
 } from "./elo";
@@ -258,6 +259,10 @@ export function replayRatings(args: {
     return s;
   };
 
+  /** Current state without creating it (seeded ladders count as existing). */
+  const peek = (key: string, d: Discipline): RatingState | undefined =>
+    state.get(stateKey(key, d)) ?? seeds.get(stateKey(key, d));
+
   const history: ReplayHistoryRow[] = [];
   const ordered = [...args.events].sort(compareEvents);
 
@@ -284,6 +289,18 @@ export function replayRatings(args: {
 
     const keys = [...ev.side1, ...ev.side2];
     const before = keys.map((k) => get(k, ev.discipline));
+    if (ev.discipline === "doubles") {
+      keys.forEach((k, i) => {
+        const singles = peek(k, "singles");
+        if (!singles) return;
+        before[i].elo = doublesStartElo({
+          doublesElo: before[i].elo,
+          doublesMatches: before[i].count,
+          singlesElo: singles.elo,
+          singlesMatches: singles.count,
+        });
+      });
+    }
     let updates: Array<{ newElo: number; k: number }>;
     let multiplier: number;
 
