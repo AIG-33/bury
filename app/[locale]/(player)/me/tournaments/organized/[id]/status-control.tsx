@@ -79,7 +79,7 @@ export function StatusControl({
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-700">
             <FileEdit className="h-4 w-4" />
           </span>
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 basis-60 space-y-1">
             <p className="font-display text-sm font-semibold text-ink-900">{copy.draft_title}</p>
             <p className="text-xs text-ink-700">{copy.draft_body}</p>
           </div>
@@ -112,7 +112,7 @@ export function StatusControl({
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ball-100 text-ball-800">
           <Megaphone className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 basis-60 space-y-1">
           <p className="font-display text-sm font-semibold text-ball-900">
             {copy.registration_title}
           </p>

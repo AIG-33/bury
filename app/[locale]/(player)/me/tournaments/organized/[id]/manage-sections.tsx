@@ -76,7 +76,7 @@ export async function TournamentManageToolbar({
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-grass-700 text-white">
           <Settings2 className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="font-display text-sm font-bold text-ink-900">{tm("title")}</p>
           <p className="text-xs text-ink-600">
             {tournament.is_owner ? tm("role_owner") : tm("role_manager")}
