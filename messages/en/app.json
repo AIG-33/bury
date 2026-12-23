@@ -2716,7 +2716,9 @@
       "registration_body": "Players can apply, and a public tournament is listed in the catalogue. Generating the draw will automatically move the tournament to In progress.",
       "revert_to_draft": "Revert to draft",
       "reverting": "Reverting…",
-      "revert_confirm": "Revert this tournament to draft? It will disappear from the public catalogue and players won't be able to submit new applications. Existing applications are kept."
+      "revert_confirm": "Revert this tournament to draft? It will disappear from the public catalogue and players won't be able to submit new applications. Existing applications are kept.",
+      "registration_closed_title": "Registration closed",
+      "registration_closed_body": "No new applications: the deadline has passed or all places are taken. You can still change the roster manually; the draw moves the tournament to “In progress”."
     },
     "errors": {
       "generic": "Something went wrong ({code}). Please try again.",

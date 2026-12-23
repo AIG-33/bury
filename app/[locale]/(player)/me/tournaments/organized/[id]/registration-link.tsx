@@ -21,12 +21,15 @@ export type RegistrationLinkCopy = {
 export function RegistrationLink({
   path,
   status,
+  registrationOpen = true,
   privacy,
   copy,
 }: {
   /** Locale-prefixed public tournament path, e.g. "/ru/tournaments/<id>". */
   path: string;
   status: TournamentStatus;
+  /** false — deadline passed or roster full (see registrationAcceptsEntries). */
+  registrationOpen?: boolean;
   privacy: Privacy;
   copy: RegistrationLinkCopy;
 }) {
@@ -55,7 +58,7 @@ export function RegistrationLink({
   const hint =
     status === "draft"
       ? copy.hint_draft
-      : status !== "registration"
+      : status !== "registration" || !registrationOpen
         ? copy.hint_closed
         : privacy === "club"
           ? copy.hint_club

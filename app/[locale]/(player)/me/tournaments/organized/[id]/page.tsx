@@ -38,6 +38,7 @@ import { DEFAULT_COURT_LADDER_SETTINGS } from "@/lib/validators/court-ladder";
 import { RegistrationLink, type RegistrationLinkCopy } from "./registration-link";
 import { TournamentBrandingSection } from "./branding-section";
 import { loadTournamentBranding } from "../branding-actions";
+import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 import {
   TOURNAMENT_FORMATS,
   TOURNAMENT_STATUSES,
@@ -274,6 +275,13 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
   };
 
   const dialogCopy = buildTournamentDialogCopy(t);
+  const registrationOpen = registrationAcceptsEntries({
+    status: tournament.status,
+    registrationDeadline: tournament.registration_deadline,
+    approvedCount: tournament.participants_count,
+    maxParticipants: tournament.max_participants,
+    now: new Date(),
+  });
   const registrationLinkCopy: RegistrationLinkCopy = {
     title: t("registration_link.title"),
     description: t("registration_link.description"),
@@ -418,8 +426,12 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
             draft_body: t("status_control.draft_body"),
             open_registration: t("status_control.open_registration"),
             opening: t("status_control.opening"),
-            registration_title: t("status_control.registration_title"),
-            registration_body: t("status_control.registration_body"),
+            registration_title: registrationOpen
+              ? t("status_control.registration_title")
+              : t("status_control.registration_closed_title"),
+            registration_body: registrationOpen
+              ? t("status_control.registration_body")
+              : t("status_control.registration_closed_body"),
             revert_to_draft: t("status_control.revert_to_draft"),
             reverting: t("status_control.reverting"),
             revert_confirm: t("status_control.revert_confirm"),
@@ -430,6 +442,7 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
       <RegistrationLink
         path={`/${locale}/tournaments/${tournament.id}`}
         status={tournament.status}
+        registrationOpen={registrationOpen}
         privacy={tournament.privacy}
         copy={registrationLinkCopy}
       />

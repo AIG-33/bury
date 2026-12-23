@@ -428,9 +428,22 @@ export function ParticipantsSection({
             {grouped.approved.map((p, i) => {
               const busy = pending && busyId === p.id;
               return (
-                <li key={p.id} className="flex items-center justify-between gap-2 py-2">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ball-100 text-xs font-semibold text-ball-800">
+                <li
+                  key={p.id}
+                  className={
+                    p.is_guest
+                      ? "flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 py-2"
+                      : "flex items-center justify-between gap-2 py-2"
+                  }
+                >
+                  <div
+                    className={
+                      p.is_guest
+                        ? "flex min-w-0 flex-1 basis-56 items-center gap-3"
+                        : "flex min-w-0 items-center gap-3"
+                    }
+                  >
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ball-100 text-xs font-semibold text-ball-800">
                       {p.seed ?? i + 1}
                     </span>
                     <span className="truncate text-sm text-ink-900">
@@ -469,7 +482,13 @@ export function ParticipantsSection({
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div
+                    className={
+                      p.is_guest
+                        ? "ml-auto flex flex-wrap items-center justify-end gap-2"
+                        : "flex items-center gap-2"
+                    }
+                  >
                     {p.is_guest ? (
                       <span className="font-mono text-xs tabular-nums text-ink-500">
                         {p.guest_lt
@@ -479,9 +498,7 @@ export function ParticipantsSection({
                           : tGuests("no_rating")}
                       </span>
                     ) : (
-                      <span className="font-mono text-xs tabular-nums text-ink-500">
-                        Elo {p.current_elo}
-                      </span>
+                      <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
                     )}
                     {p.is_guest && (
                       <GuestMergeControl

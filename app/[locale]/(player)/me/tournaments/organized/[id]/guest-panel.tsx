@@ -134,9 +134,9 @@ export function GuestPanel({ tournamentId }: { tournamentId: string }) {
             return (
               <li
                 key={h.id}
-                className="flex items-center justify-between gap-2 border-b border-ink-50 px-3 py-2 last:border-b-0"
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-ink-50 px-3 py-2 last:border-b-0"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="flex items-center gap-1.5 text-sm text-ink-800">
                     <span className="[overflow-wrap:anywhere]">{h.display_name}</span>
                     <a
@@ -162,7 +162,7 @@ export function GuestPanel({ tournamentId }: { tournamentId: string }) {
                   type="button"
                   disabled={busy || h.account_id != null}
                   onClick={() => add(splitGuestName(h.display_name), h.id)}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[11px] bg-pt-primary px-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+                  className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-[11px] bg-pt-primary px-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
                 >
                   {busy ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
