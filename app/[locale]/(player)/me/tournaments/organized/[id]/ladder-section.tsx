@@ -3,7 +3,17 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, Coffee, Loader2, RotateCcw, Shuffle, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Coffee,
+  Loader2,
+  Radio,
+  RotateCcw,
+  Shuffle,
+  Trash2,
+} from "lucide-react";
+import { Link } from "@/i18n/routing";
 import { HelpPanel } from "@/components/help/help-panel";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { FlowDiagram } from "@/components/help/flow-diagram";
@@ -30,6 +40,7 @@ export function LadderSection({
   settings,
   status,
   isRated,
+  notifyCounts,
 }: {
   tournamentId: string;
   view: LadderView;
@@ -37,6 +48,8 @@ export function LadderSection({
   settings: CourtLadderSettings;
   status: TournamentStatus;
   isRated: boolean;
+  /** Who gets the round-1 notification: account holders yes, guests never. */
+  notifyCounts: { accounts: number; guests: number };
 }) {
   const t = useTranslations("tournamentsOrganized.ladderRun");
   const tErrors = useTranslations("tournamentsOrganized.errors");
@@ -70,6 +83,8 @@ export function LadderSection({
             players: view.activePlayers,
             courts: playing / 4,
             rest: view.activePlayers - playing,
+            accounts: notifyCounts.accounts,
+            guests: notifyCounts.guests,
           })
         : t("confirm_next", { n: round });
     if (!confirm(msg)) return;
@@ -391,7 +406,13 @@ function CourtCard({
         {row(match.b, b, setB, played && !aWon)}
       </div>
       {editable && (
-        <div className="mt-2 flex items-center justify-end gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+          {!played && (
+            <Link href={`/m/live/${match.id}` as never} className={cn(btnGhost, "mr-auto")}>
+              <Radio className="h-3.5 w-3.5" />
+              {t("live")}
+            </Link>
+          )}
           {played && resettable && (
             <button type="button" className={btnGhost} disabled={pending} onClick={reset}>
               <RotateCcw className="h-3.5 w-3.5" />

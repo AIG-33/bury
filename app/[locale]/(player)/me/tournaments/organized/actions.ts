@@ -2,6 +2,7 @@
 
 import { scoreEntryAccess } from "@/lib/tournaments/score-access";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { notifyUser } from "@/lib/notifications/notify";
@@ -33,7 +34,11 @@ import {
   type MatchStage,
 } from "@/lib/tournaments/schema";
 import { validatePairRegistration, pairSeedElo, composePairName } from "@/lib/tournaments/pairs";
-import { canSetParticipantStatus } from "@/lib/tournaments/applications";
+import {
+  canSetParticipantStatus,
+  closedRegistrationDeadline,
+  hasCapacity,
+} from "@/lib/tournaments/applications";
 import {
   buildMatchesForNewGroupMember,
   buildRoundRobinSchedule,
@@ -223,7 +228,8 @@ async function isTournamentCoAdmin(
 
 /**
  * Every administrative action goes through this gate: the caller must be the
- * tournament owner or a co-organizer from `tournament_admins`. Pass `ownerId`
+ * tournament owner, a co-organizer from `tournament_admins` or a site admin
+ * (RLS lets `is_admin()` write every tournament table). Pass `ownerId`
  * when the caller already fetched the tournament row to skip a query.
  * Owner-only actions (delete tournament, manage the admin list) keep their
  * own strict `owner_id === userId` checks.
@@ -249,6 +255,7 @@ async function assertCanManageTournament(
   if (await isTournamentCoAdmin(supabase, tournamentId, userId)) {
     return { ok: true, isOwner: false };
   }
+  if (await callerIsSiteAdmin(supabase)) return { ok: true, isOwner: false };
   return { ok: false, error: "not_owner" };
 }
 
@@ -955,6 +962,70 @@ export async function setTournamentStatus(
   revalidatePath(`/me/tournaments/organized/${id}`);
   revalidatePath("/me/tournaments/organized");
   revalidatePath("/me/tournaments");
+  revalidatePath("/tournaments");
+  return { ok: true };
+}
+
+const SetRegistrationOpenSchema = z.object({
+  tournament_id: z.string().uuid(),
+  open: z.boolean(),
+});
+
+/**
+ * Close / reopen registration of a tournament in `registration` status.
+ * Closing moves the deadline into the past (new applications stop, the roster
+ * stays); reopening clears it. A full roster can't reopen — the organizer has
+ * to raise the participant limit first.
+ */
+export async function setRegistrationOpen(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = SetRegistrationOpenSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_payload" };
+  const { tournament_id: id, open } = parsed.data;
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const { supabase, userId } = auth;
+
+  const { data: t } = (await supabase
+    .from("tournaments")
+    .select("id, owner_id, status, max_participants")
+    .eq("id", id)
+    .maybeSingle()) as {
+    data: {
+      id: string;
+      owner_id: string;
+      status: TournamentStatus;
+      max_participants: number | null;
+    } | null;
+  };
+  if (!t) return { ok: false, error: "not_found" };
+  const manage = await assertCanManageTournament(supabase, id, userId, t.owner_id);
+  if (!manage.ok) return manage;
+  if (t.status !== "registration") return { ok: false, error: "invalid_transition" };
+
+  if (open && t.max_participants != null) {
+    const { count } = await supabase
+      .from("tournament_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", id)
+      .eq("status", "approved")
+      .eq("withdrawn", false);
+    if (!hasCapacity(count ?? 0, t.max_participants)) {
+      return { ok: false, error: "registration_full" };
+    }
+  }
+
+  const { error } = await supabase
+    .from("tournaments")
+    .update({
+      registration_deadline: open ? null : closedRegistrationDeadline(new Date()),
+    } as never)
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/me/tournaments/organized/${id}`);
+  revalidatePath(`/tournaments/${id}`);
+  revalidatePath(`/m/tournaments/${id}`);
   revalidatePath("/tournaments");
   return { ok: true };
 }

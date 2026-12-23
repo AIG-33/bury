@@ -46,6 +46,13 @@ import { loadPublicTournamentDetail, type PublicTournamentRow } from "../actions
 import { ladderPodium } from "@/lib/tournaments/court-ladder-view";
 import { PublicLadderBlock } from "@/components/domain/court-ladder/PublicLadderBlock";
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
+import { loadTournamentDetail } from "@/app/[locale]/(player)/me/tournaments/organized/actions";
+import {
+  TournamentManageToolbar,
+  TournamentParticipantsManage,
+  TournamentRunManage,
+} from "@/app/[locale]/(player)/me/tournaments/organized/[id]/manage-sections";
+import { ManageViewToggle } from "@/components/domain/ManageViewToggle";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
 import { TournamentShareActions } from "./share-actions";
 import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
@@ -87,10 +94,15 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
 
   if (!tournamentIdSchema.safeParse(id).success) notFound();
 
-  const [detail, viewer] = await Promise.all([
+  const [detail, viewer, manage] = await Promise.all([
     loadPublicTournamentDetail(id),
     loadTournamentViewerState(id),
+    loadTournamentDetail(id),
   ]);
+  // Owner, co-organizer or site admin: the page doubles as the control room.
+  const manageDetail = manage.ok ? manage : null;
+  const tManage = await getTranslations("tournamentManage");
+  const manageLabels = { manage: tManage("view_manage"), view: tManage("view_public") };
   if (!detail) {
     // RLS hides non-public tournaments from guests; proxy.ts already turned
     // missing ids into a 404, so a guest here is looking at a closed one.
@@ -145,6 +157,13 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const withManage = (manageNode: React.ReactNode, publicNode: React.ReactNode) =>
+    manageNode ? (
+      <ManageViewToggle manage={manageNode} view={publicNode} labels={manageLabels} />
+    ) : (
+      publicNode
+    );
 
   const city = tournament.venues[0]?.city ?? null;
   const theme = buildRoomTheme(tournament.branding);
@@ -460,6 +479,8 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* ── Main column ── */}
           <div className="min-w-0 space-y-6">
+            {manageDetail && <TournamentManageToolbar detail={manageDetail} />}
+
             {/* Meta tiles */}
             <div className="grid gap-3 sm:grid-cols-2">
               <MetaTile
@@ -648,88 +669,94 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
 
             {/* Participants — once groups are shown the flat list collapses
                 behind a shutter (the groups above already list everyone). */}
-            <Surface variant="card" as="section">
-              {hasGroups ? (
-                <details className="group/plist">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                    <h2 className="section-title text-[18px] md:text-[20px]">
-                      {t("detail.participants_all", { count: activeParticipants.length })}
-                    </h2>
-                    <ChevronDown
-                      className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-open/plist:rotate-180"
-                      strokeWidth={2}
-                    />
-                  </summary>
-                  <div className="mt-4">{participantsBody}</div>
-                </details>
-              ) : (
-                <>
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <h2 className="section-title text-[18px] md:text-[20px]">
-                      {t("detail.participants_title")}
-                    </h2>
-                    <span className="rounded-full bg-grass-50 px-3 py-1 text-xs font-bold tabular-nums text-grass-700">
-                      {t("detail.registered_count", { count: activeParticipants.length })}
-                    </span>
-                  </div>
-                  {participantsBody}
-                </>
-              )}
-            </Surface>
+            {withManage(
+              manageDetail && <TournamentParticipantsManage detail={manageDetail} />,
+              <Surface variant="card" as="section">
+                {hasGroups ? (
+                  <details className="group/plist">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                      <h2 className="section-title text-[18px] md:text-[20px]">
+                        {t("detail.participants_all", { count: activeParticipants.length })}
+                      </h2>
+                      <ChevronDown
+                        className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-open/plist:rotate-180"
+                        strokeWidth={2}
+                      />
+                    </summary>
+                    <div className="mt-4">{participantsBody}</div>
+                  </details>
+                ) : (
+                  <>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <h2 className="section-title text-[18px] md:text-[20px]">
+                        {t("detail.participants_title")}
+                      </h2>
+                      <span className="rounded-full bg-grass-50 px-3 py-1 text-xs font-bold tabular-nums text-grass-700">
+                        {t("detail.registered_count", { count: activeParticipants.length })}
+                      </span>
+                    </div>
+                    {participantsBody}
+                  </>
+                )}
+              </Surface>,
+            )}
 
             {/* Matches — same scorecard look as /matches; grouped by round so a
               long bracket reads top → down by stage. */}
-            <Surface variant="card" as="section">
-              <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
-                {t("detail.matches_title")}
-              </h2>
-              {ladder && matches.length > 0 ? (
-                <LiveScoresProvider>
-                  <PublicLadderBlock ladder={ladder} />
-                </LiveScoresProvider>
-              ) : matches.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-grass-200 bg-grass-50/40 px-6 py-10 text-center">
-                  <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-grass-100 text-grass-600">
-                    <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />
-                  </span>
-                  <p className="font-display text-[15px] font-extrabold text-ink-900">
-                    {t("detail.draw_empty_title")}
-                  </p>
-                  <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ink-500">
-                    {t("detail.draw_empty_body")}
-                  </p>
-                </div>
-              ) : (
-                <LiveScoresProvider>
-                  <TournamentMatchesByRound
-                    matches={matches}
-                    eloDeltas={eloDeltas}
-                    eloDeltaLabels={eloDeltaLabels}
-                    groups={groups.map((g) => ({ id: g.id, name: g.name }))}
-                    format={tournament.format}
-                    locale={locale}
-                    labels={{
-                      round_short: t("detail.round_short"),
-                      scheduled: t("detail.scheduled"),
-                      live: tFeed("badge.live"),
-                      liveFinished: tFeed("live_score.finished_tournament"),
-                      liveAria: tFeed.raw("live_score.aria") as string,
-                      winner: t("detail.winner"),
-                      countLabel: (n: number) => t("detail.matches_count", { n }),
-                      tba: t("detail.tba"),
-                      groupLabel: (name: string) => t("detail.group_label", { name }),
-                      stage_final: t("detail.stage_final"),
-                      stage_semifinal: t("detail.stage_semifinal"),
-                      stage_quarterfinal: t("detail.stage_quarterfinal"),
-                      stage_round_of_16: t("detail.stage_round_of_16"),
-                      stage_round_of_32: t("detail.stage_round_of_32"),
-                      stage_round: (n: number) => t("detail.stage_round", { n }),
-                      stageThirdPlace: t("detail.stage_third_place"),
-                    }}
-                  />
-                </LiveScoresProvider>
-              )}
-            </Surface>
+            {withManage(
+              manageDetail && <TournamentRunManage detail={manageDetail} />,
+              <Surface variant="card" as="section">
+                <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
+                  {t("detail.matches_title")}
+                </h2>
+                {ladder && matches.length > 0 ? (
+                  <LiveScoresProvider>
+                    <PublicLadderBlock ladder={ladder} />
+                  </LiveScoresProvider>
+                ) : matches.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-grass-200 bg-grass-50/40 px-6 py-10 text-center">
+                    <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-grass-100 text-grass-600">
+                      <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />
+                    </span>
+                    <p className="font-display text-[15px] font-extrabold text-ink-900">
+                      {t("detail.draw_empty_title")}
+                    </p>
+                    <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ink-500">
+                      {t("detail.draw_empty_body")}
+                    </p>
+                  </div>
+                ) : (
+                  <LiveScoresProvider>
+                    <TournamentMatchesByRound
+                      matches={matches}
+                      eloDeltas={eloDeltas}
+                      eloDeltaLabels={eloDeltaLabels}
+                      groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+                      format={tournament.format}
+                      locale={locale}
+                      labels={{
+                        round_short: t("detail.round_short"),
+                        scheduled: t("detail.scheduled"),
+                        live: tFeed("badge.live"),
+                        liveFinished: tFeed("live_score.finished_tournament"),
+                        liveAria: tFeed.raw("live_score.aria") as string,
+                        winner: t("detail.winner"),
+                        countLabel: (n: number) => t("detail.matches_count", { n }),
+                        tba: t("detail.tba"),
+                        groupLabel: (name: string) => t("detail.group_label", { name }),
+                        stage_final: t("detail.stage_final"),
+                        stage_semifinal: t("detail.stage_semifinal"),
+                        stage_quarterfinal: t("detail.stage_quarterfinal"),
+                        stage_round_of_16: t("detail.stage_round_of_16"),
+                        stage_round_of_32: t("detail.stage_round_of_32"),
+                        stage_round: (n: number) => t("detail.stage_round", { n }),
+                        stageThirdPlace: t("detail.stage_third_place"),
+                      }}
+                    />
+                  </LiveScoresProvider>
+                )}
+              </Surface>,
+            )}
           </div>
 
           {/* ── Sidebar: sticky registration card + organizer ── */}

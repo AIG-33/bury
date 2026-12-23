@@ -240,7 +240,7 @@ export const TournamentFormSchema = z.object({
   regulations_text: optionalTextMax(20000),
   regulations_file_url: optionalRegulationsFileUrl,
   // court_ladder only (null for other formats): courts, rounds, schedule,
-  // scoring — see docs/tournament-formats/court-ladder.md.
+  // scoring — see docs/tournament-formats/up-and-down-the-river.md.
   format_settings: CourtLadderSettingsSchema.nullable().default(null),
   // false = the tournament's matches never move Elo.
   is_rated: z.boolean().default(true),
@@ -248,7 +248,7 @@ export const TournamentFormSchema = z.object({
 
 export type TournamentForm = z.infer<typeof TournamentFormSchema>;
 
-// ─── Court ladder («Лестница кортов») ────────────────────────────────────────
+// ─── Court ladder («Вверх-вниз по кортам», Up and Down the River) ────────────────────────────────────────
 
 /**
  * Columns whose stored value depends on the format. A ladder is always an
@@ -280,7 +280,12 @@ export function formatSpecificColumns(v: TournamentForm): {
 }
 
 /** Ladder settings that can't change once round 1 exists (they shape the draw). */
-export const LADDER_LOCKED_SETTINGS = ["courts", "scoring", "seeding_rating", "rest_points"] as const;
+export const LADDER_LOCKED_SETTINGS = [
+  "courts",
+  "scoring",
+  "seeding_rating",
+  "rest_points",
+] as const;
 
 /** Generate the next round (round 1 when none exists yet). */
 export const GenerateLadderRoundSchema = z.object({
@@ -349,9 +354,12 @@ export const CloseGroupsSchema = z.object({
   tournament_id: z.string().uuid(),
   advance_per_group: z.coerce.number().int().min(1).max(8),
   extra_qualifiers: z.coerce.number().int().min(0).max(16).default(0),
-  playoff_size: z.coerce.number().int().refine((n) => PLAYOFF_SIZES.includes(n as PlayoffSize), {
-    message: "expected one of 2/4/8/16/32",
-  }),
+  playoff_size: z.coerce
+    .number()
+    .int()
+    .refine((n) => PLAYOFF_SIZES.includes(n as PlayoffSize), {
+      message: "expected one of 2/4/8/16/32",
+    }),
 });
 export type CloseGroupsInput = z.infer<typeof CloseGroupsSchema>;
 

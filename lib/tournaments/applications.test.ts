@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   decideApplication,
   canSetParticipantStatus,
+  closedRegistrationDeadline,
   hasCapacity,
   registrationAcceptsEntries,
   registrationDeadlinePassed,
@@ -230,5 +231,45 @@ describe("registrationAcceptsEntries", () => {
   it("is closed outside the registration status", () => {
     expect(registrationAcceptsEntries({ ...base, status: "in_progress" })).toBe(false);
     expect(registrationAcceptsEntries({ ...base, status: "draft" })).toBe(false);
+  });
+});
+
+describe("closedRegistrationDeadline", () => {
+  it("closes registration immediately", () => {
+    for (const iso of [
+      "2026-12-23T00:30:00Z",
+      "2026-12-23T12:00:00Z",
+      "2026-12-23T20:59:00Z",
+      "2026-12-23T21:30:00Z",
+    ]) {
+      const now = new Date(iso);
+      expect(registrationDeadlinePassed(closedRegistrationDeadline(now), now)).toBe(true);
+    }
+  });
+
+  it("uses yesterday's Minsk calendar day", () => {
+    expect(closedRegistrationDeadline(new Date("2026-12-23T12:00:00Z"))).toBe(
+      "2026-12-22T12:00:00+03:00",
+    );
+    // 22:30 UTC is already Dec 24 in Minsk.
+    expect(closedRegistrationDeadline(new Date("2026-12-23T22:30:00Z"))).toBe(
+      "2026-12-23T12:00:00+03:00",
+    );
+    expect(closedRegistrationDeadline(new Date("2027-01-01T06:00:00Z"))).toBe(
+      "2026-12-31T12:00:00+03:00",
+    );
+  });
+
+  it("makes the roster closed for registrationAcceptsEntries", () => {
+    const now = new Date("2026-12-23T12:00:00Z");
+    expect(
+      registrationAcceptsEntries({
+        status: "registration",
+        registrationDeadline: closedRegistrationDeadline(now),
+        approvedCount: 3,
+        maxParticipants: 16,
+        now,
+      }),
+    ).toBe(false);
   });
 });

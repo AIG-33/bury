@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// `tournaments.format_settings` of a court_ladder («Лестница кортов»)
-// tournament. Spec: docs/tournament-formats/court-ladder.md.
+// `tournaments.format_settings` of a court_ladder («Вверх-вниз по кортам», Up and Down the River)
+// tournament. Spec: docs/tournament-formats/up-and-down-the-river.md.
 
 export const LADDER_SCORING = ["points", "games"] as const;
 export type LadderScoring = (typeof LADDER_SCORING)[number];

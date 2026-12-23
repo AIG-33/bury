@@ -1,4 +1,26 @@
 {
+  "tournamentManage": {
+    "title": "You manage this tournament",
+    "role_owner": "Organizer — run it right from this page",
+    "role_manager": "Co-organizer or admin — run it right from this page",
+    "edit": "Edit details",
+    "open_full": "Full organizer panel",
+    "view_manage": "Manage",
+    "view_public": "Public view",
+    "help": {
+      "why": "So you can run the tournament without leaving the page players see: enter scores, build rounds and change the roster right here. Regular visitors don't see these controls.",
+      "what": {
+        "1": "Open or close registration and adjust the tournament details.",
+        "2": "Add a participant or a guest, approve or reject applications.",
+        "3": "Build the bracket, groups or the next round and enter match scores.",
+        "4": "Switch to «Public view» to check what players see."
+      },
+      "result": {
+        "1": "For you: changes show up on this page and in the organizer panel right away.",
+        "2": "For players: scores, standings and the roster update; a notification is sent only about the first match (never to guests)."
+      }
+    }
+  },
   "levels": {
     "beginner": "Beginner",
     "improver": "Improver",
@@ -2664,7 +2686,7 @@
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Court ladder"
+      "court_ladder": "Up and Down the River"
     },
     "disciplines": {
       "singles": "Singles",
@@ -2719,10 +2741,16 @@
       "revert_to_draft": "Revert to draft",
       "reverting": "Reverting…",
       "revert_confirm": "Revert this tournament to draft? It will disappear from the public catalogue and players won't be able to submit new applications. Existing applications are kept.",
+      "close_registration": "Close registration",
+      "close_confirm": "Close registration? New applications stop and the «Apply» button disappears from the tournament page. Existing applications and participants stay, and you can still edit the roster manually. You can reopen it any time.",
+      "reopen_registration": "Reopen registration",
+      "reopen_confirm": "Reopen registration? The application deadline is cleared: players can apply until the start while places are left.",
+      "reopen_full_hint": "All places are taken. To accept applications again, raise the participant limit in the tournament settings.",
       "registration_closed_title": "Registration closed",
       "registration_closed_body": "No new applications: the deadline has passed or all places are taken. You can still change the roster manually; the draw moves the tournament to “In progress”."
     },
     "errors": {
+      "registration_full": "All places are taken — raise the participant limit in the tournament settings first.",
       "generic": "Something went wrong ({code}). Please try again.",
       "not_authenticated": "You need to sign in.",
       "not_found": "Tournament not found.",
@@ -2787,7 +2815,7 @@
       "same_player_both_sides": "The same player can't be on both sides of a match.",
       "third_place_already_played": "The 3rd-place match has already been played — reset its score first, then turn it off.",
       "no_semifinals": "This playoff has no semifinals (a 2-player bracket) — a 3rd-place match is not possible.",
-      "not_court_ladder": "This action is only available for the Court ladder format.",
+      "not_court_ladder": "This action is only available for the Up and Down the River format.",
       "tournament_closed": "The tournament is finished or cancelled — rounds can't change.",
       "all_rounds_generated": "All rounds already exist. To add more, increase the number of rounds in the tournament settings.",
       "previous_round_incomplete": "Enter every court's score of the current round first (no ties — a decisive point is played).",
@@ -2795,7 +2823,7 @@
       "no_rounds": "There are no rounds yet.",
       "not_last_round": "Only the latest round can be deleted — refresh the page.",
       "round_has_results": "The round has results and the tournament is rated: reset those scores first.",
-      "ladder_single_score_only": "A court ladder match takes a single score (points or games) without special outcomes.",
+      "ladder_single_score_only": "An Up and Down the River match takes a single score (points or games) without special outcomes.",
       "ladder_next_round_exists": "The next round was already built from this result. Delete it before changing the winner.",
       "ladder_score_invalid": "Enter whole non-negative points for both pairs.",
       "lt_player_not_found": "Liga Tennisa player not found — search again.",
@@ -2971,6 +2999,7 @@
       "bye": "Bye",
       "tbd": "TBD",
       "edit_score": "Score",
+      "live_score": "Live score",
       "change_score": "Change score",
       "reset_score": "Reset result",
       "reset_confirm": "Reset this match result? The match returns to \"not played\": the score is erased, applied Elo (including club ratings) is rolled back, and the winner is removed from the next playoff round. If the next match has already been played, reset that one first.",
@@ -3114,7 +3143,7 @@
       "col_elo": "Elo"
     },
     "ladder": {
-      "section": "Court ladder — settings",
+      "section": "Up and Down the River — settings",
       "section_hint": "Players enter individually and get a new partner every round. Winners move one court up, losers one court down; the table ranks individual points.",
       "discipline_note": "Individual entry: the system builds the pairs for every round.",
       "fields": {
@@ -3151,7 +3180,8 @@
       "schedule_overrun": "Doesn't fit the booking until {end} — reduce the number or length of rounds."
     },
     "ladderRun": {
-      "title": "Court ladder",
+      "live": "Live score",
+      "title": "Up and Down the River",
       "help": {
         "why": "This is where the event runs: the system places players on courts and builds the pairs for every round, you enter the scores. Winners move a court up and losers a court down, so by the end players of the same level meet each other.",
         "what": {
@@ -3178,7 +3208,7 @@
         "ready_title": "Ready to start",
         "ready_body": "Players: {players}. Round 1 uses courts: {courts}, resting: {rest}. Seeds are fixed at generation.",
         "wait_title": "At least 4 players needed",
-        "wait_body": "Participants now: {players}. Add players above — a full ladder needs a multiple of 4.",
+        "wait_body": "Participants now: {players}. Add players above — filling every court needs a multiple of 4.",
         "add_players": "Add participants"
       },
       "generate_first": "Generate round 1",
@@ -3186,7 +3216,7 @@
       "delete_last": "Delete round {n}",
       "score_all_first": "Enter every court's score of the current round, then create the next one.",
       "finished": "All rounds played — the tournament is finished.",
-      "confirm_round1": "Create round 1? Players: {players}, courts: {courts}, resting: {rest}. Seeds get fixed, the tournament switches to In progress and players are notified about their first match.",
+      "confirm_round1": "Create round 1? Players: {players}, courts: {courts}, resting: {rest}. Seeds get fixed and the tournament switches to In progress. Players with an account get a notification about their first match: {accounts}. Guests ({guests}) are never notified.",
       "confirm_next": "Create round {n}? Pairs follow the previous round's results. No notifications are sent — players see the round on the tournament page.",
       "confirm_delete": "Delete round {n}? Matches to be deleted: {matches} (with a result: {scored}).",
       "confirm_delete_rated": "This tournament is rated: a round with results can't be deleted — reset those scores first to roll back Elo.",
@@ -3315,7 +3345,7 @@
       "group_playoff": "Group + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Court ladder"
+      "court_ladder": "Up and Down the River"
     },
     "statuses": {
       "draft": "Draft",
@@ -4118,7 +4148,7 @@
       "group_playoff": "Groups + playoff",
       "swiss": "Swiss",
       "compass": "Compass draw",
-      "court_ladder": "Court ladder"
+      "court_ladder": "Up and Down the River"
     },
     "surfaces": {
       "hard": "Hard",
@@ -4227,7 +4257,7 @@
       "to_now": "Back to today"
     },
     "ladder": {
-      "format_line": "Court ladder",
+      "format_line": "Up and Down the River",
       "progress": "rounds: {done} of {total} · {minutes} min · courts: {courts}",
       "scoring": {
         "points": "score — tiebreak points",
@@ -5518,7 +5548,7 @@
       "format_group_playoff": "Groups + playoff",
       "format_swiss": "Swiss",
       "format_compass": "Compass",
-      "format_court_ladder": "Court ladder",
+      "format_court_ladder": "Up and Down the River",
       "meta_start": "Start",
       "meta_place": "Venue",
       "meta_participants": "Participants",

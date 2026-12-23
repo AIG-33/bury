@@ -282,9 +282,9 @@ Tasks:
 
 ---
 
-## Iteration 16 — «Лестница кортов» (court ladder) tournament format
+## Iteration 16 — «Вверх-вниз по кортам» (Up and Down the River, key `court_ladder`) tournament format
 
-**Goal**: run a Mandarin Slam 27–style event — individual players, rotating doubles partners, winners up / losers down the courts, points of your pair go to your personal total. Spec: [docs/tournament-formats/court-ladder.md](tournament-formats/court-ladder.md).
+**Goal**: run a Mandarin Slam 27–style event — individual players, rotating doubles partners, winners up / losers down the courts, points of your pair go to your personal total. Spec: [docs/tournament-formats/up-and-down-the-river.md](tournament-formats/up-and-down-the-river.md).
 
 **Files**:
 

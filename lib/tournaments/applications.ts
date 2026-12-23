@@ -60,6 +60,17 @@ export function registrationDeadlinePassed(deadline: string, now: Date): boolean
 }
 
 /**
+ * Deadline that closes registration right now: noon (Minsk) of yesterday's
+ * Minsk calendar day. The deadline is valid through the end of its day, so
+ * "today" would keep the form open until midnight.
+ */
+export function closedRegistrationDeadline(now: Date): string {
+  const minsk = new Date(now.getTime() + MINSK_UTC_OFFSET_MS);
+  const y = new Date(Date.UTC(minsk.getUTCFullYear(), minsk.getUTCMonth(), minsk.getUTCDate() - 1));
+  return `${y.toISOString().slice(0, 10)}T12:00:00+03:00`;
+}
+
+/**
  * Whether new players can still apply: status `registration`, deadline not
  * passed and a free place left — the same checks as decideApplication, so the
  * public pages never show «Регистрация открыта» for a closed roster.

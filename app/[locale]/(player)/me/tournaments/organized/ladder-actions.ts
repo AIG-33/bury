@@ -72,7 +72,12 @@ async function requireLadderManager(tournamentId: string) {
       .eq("tournament_id", tournamentId)
       .eq("player_id", user.id)
       .maybeSingle()) as { data: { id: string } | null };
-    if (!coAdmin) return { ok: false as const, error: "not_owner" };
+    if (!coAdmin) {
+      const { data: isAdmin } = (await supabase.rpc("is_admin" as never)) as unknown as {
+        data: unknown;
+      };
+      if (isAdmin !== true) return { ok: false as const, error: "not_owner" };
+    }
   }
   return {
     ok: true as const,

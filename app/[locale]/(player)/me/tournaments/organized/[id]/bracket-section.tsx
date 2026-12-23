@@ -3,7 +3,8 @@
 import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, Trophy, Shuffle, UserRoundPen } from "lucide-react";
+import { Loader2, Radio, Trophy, Shuffle, UserRoundPen } from "lucide-react";
+import { Link } from "@/i18n/routing";
 import {
   generateBracket,
   setMatchScore,
@@ -40,6 +41,8 @@ export type BracketCopy = {
   bye: string;
   tbd: string;
   edit_score: string;
+  /** Opens the live scorer (/m/live) for an unplayed match. */
+  live_score?: string;
   change_score?: string;
   reset_score?: string;
   reset_confirm?: string;
@@ -98,7 +101,9 @@ export function BracketSection({
   // everything (legacy behaviour: stage is null).
   const visibleMatches = useMemo(
     () =>
-      isHybrid ? matches.filter((m) => m.stage === "playoff" || m.stage === "third_place") : matches,
+      isHybrid
+        ? matches.filter((m) => m.stage === "playoff" || m.stage === "third_place")
+        : matches,
     [matches, isHybrid],
   );
 
@@ -206,7 +211,11 @@ export function BracketSection({
               disabled={pending || participantsCount < 2}
               className="inline-flex h-8 items-center gap-1 rounded-[11px] bg-pt-primary px-3 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
             >
-              {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Shuffle className="h-3 w-3" />}
+              {pending ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Shuffle className="h-3 w-3" />
+              )}
               {pending ? copy.generating : copy.generate}
             </button>
           </div>
@@ -364,6 +373,15 @@ export function MatchCard({
                     : copy.edit_score}
                 </button>
               )}
+              {match.p1_id && match.p2_id && match.outcome === "pending" && copy.live_score && (
+                <Link
+                  href={`/m/live/${match.id}` as never}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-ink-200 bg-white px-2.5 text-xs font-medium text-ink-700 hover:bg-ink-50"
+                >
+                  <Radio className="h-3 w-3" />
+                  {copy.live_score}
+                </Link>
+              )}
               {match.p1_id && match.p2_id && match.outcome !== "pending" && (
                 <button
                   type="button"
@@ -486,7 +504,9 @@ function SlotEditor({
 
   return (
     <div className="mt-2 space-y-1.5 rounded-md border border-ink-200 bg-white p-2">
-      {copy.edit_players_hint && <p className="text-[10px] text-ink-500">{copy.edit_players_hint}</p>}
+      {copy.edit_players_hint && (
+        <p className="text-[10px] text-ink-500">{copy.edit_players_hint}</p>
+      )}
       {row("p1")}
       {row("p2")}
     </div>
@@ -602,9 +622,7 @@ function ScoreEditor({
                 <div
                   key={i}
                   className={`rounded-lg border p-2 transition ${
-                    activeIdx === i
-                      ? "border-grass-400 bg-grass-50/60"
-                      : "border-ink-100 bg-white"
+                    activeIdx === i ? "border-grass-400 bg-grass-50/60" : "border-ink-100 bg-white"
                   }`}
                   onPointerDown={() => setActiveIdx(i)}
                 >

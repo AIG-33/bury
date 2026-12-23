@@ -3,8 +3,8 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { FileEdit, Loader2, Megaphone, Undo2 } from "lucide-react";
-import { setTournamentStatus } from "../actions";
+import { DoorClosed, DoorOpen, FileEdit, Loader2, Megaphone, Undo2 } from "lucide-react";
+import { setRegistrationOpen, setTournamentStatus } from "../actions";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
 import type { TournamentStatus } from "@/lib/tournaments/schema";
 
@@ -18,20 +18,29 @@ export type StatusControlCopy = {
   revert_to_draft: string;
   reverting: string;
   revert_confirm: string;
+  close_registration: string;
+  close_confirm: string;
+  reopen_registration: string;
+  reopen_confirm: string;
+  reopen_full_hint: string;
 };
 
 /**
- * Draft ↔ registration switch. Only rendered while the tournament hasn't
- * started — once the draw is generated the status is owned by the
- * bracket/score flow.
+ * Draft ↔ registration switch plus close / reopen of the registration form.
+ * Only rendered while the tournament hasn't started — once the draw is
+ * generated the status is owned by the bracket/score flow.
  */
 export function StatusControl({
   tournamentId,
   status,
+  registrationOpen = true,
+  rosterFull = false,
   copy,
 }: {
   tournamentId: string;
   status: TournamentStatus;
+  registrationOpen?: boolean;
+  rosterFull?: boolean;
   copy: StatusControlCopy;
 }) {
   const router = useRouter();
@@ -51,6 +60,18 @@ export function StatusControl({
     });
   }
 
+  function toggleRegistration(open: boolean) {
+    if (!confirm(open ? copy.reopen_confirm : copy.close_confirm)) return;
+    startT(async () => {
+      const r = await setRegistrationOpen({ tournament_id: tournamentId, open });
+      if (!r.ok) {
+        alert(localizeActionError(tErrors, r.error));
+        return;
+      }
+      router.refresh();
+    });
+  }
+
   if (status === "draft") {
     return (
       <section className="rounded-xl2 border border-ink-200 bg-ink-50/60 p-4 shadow-card">
@@ -59,9 +80,7 @@ export function StatusControl({
             <FileEdit className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-display text-sm font-semibold text-ink-900">
-              {copy.draft_title}
-            </p>
+            <p className="font-display text-sm font-semibold text-ink-900">{copy.draft_title}</p>
             <p className="text-xs text-ink-700">{copy.draft_body}</p>
           </div>
           <button
@@ -98,7 +117,41 @@ export function StatusControl({
             {copy.registration_title}
           </p>
           <p className="text-xs text-ball-800">{copy.registration_body}</p>
+          {!registrationOpen && rosterFull && (
+            <p className="text-xs font-medium text-ink-700">{copy.reopen_full_hint}</p>
+          )}
         </div>
+        {registrationOpen ? (
+          <button
+            type="button"
+            onClick={() => toggleRegistration(false)}
+            disabled={pending}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink-900 px-4 text-[12px] font-semibold text-white transition hover:bg-ink-800 disabled:opacity-60"
+          >
+            {pending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <DoorClosed className="h-3.5 w-3.5" />
+            )}
+            {copy.close_registration}
+          </button>
+        ) : (
+          !rosterFull && (
+            <button
+              type="button"
+              onClick={() => toggleRegistration(true)}
+              disabled={pending}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-grass-700 px-4 text-[12px] font-semibold text-white transition hover:bg-grass-800 disabled:opacity-60"
+            >
+              {pending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <DoorOpen className="h-3.5 w-3.5" />
+              )}
+              {copy.reopen_registration}
+            </button>
+          )
+        )}
         <button
           type="button"
           onClick={() => {

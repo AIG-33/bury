@@ -27,6 +27,13 @@ import {
   type PublicTournamentDetail,
 } from "@/app/[locale]/tournaments/actions";
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
+import { loadTournamentDetail } from "@/app/[locale]/(player)/me/tournaments/organized/actions";
+import {
+  TournamentManageToolbar,
+  TournamentParticipantsManage,
+  TournamentRunManage,
+} from "@/app/[locale]/(player)/me/tournaments/organized/[id]/manage-sections";
+import { ManageViewToggle } from "@/components/domain/ManageViewToggle";
 import { buildRoomTheme } from "@/lib/tournaments/branding";
 import { SponsorsCarousel } from "@/components/domain/SponsorsCarousel";
 import { PlayoffBracketView } from "@/components/domain/playoff-bracket";
@@ -75,10 +82,24 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   setRequestLocale(locale);
   const t = await getTranslations("mobile");
 
-  const [detail, viewer] = await Promise.all([
+  const [detail, viewer, manage] = await Promise.all([
     loadPublicTournamentDetail(id),
     loadTournamentViewerState(id),
+    loadTournamentDetail(id),
   ]);
+  // Owner, co-organizer or site admin: the page doubles as the control room.
+  const manageDetail = manage.ok ? manage : null;
+  const tManage = await getTranslations("tournamentManage");
+  const withManage = (manageNode: React.ReactNode, publicNode: React.ReactNode) =>
+    manageNode ? (
+      <ManageViewToggle
+        manage={manageNode}
+        view={publicNode}
+        labels={{ manage: tManage("view_manage"), view: tManage("view_public") }}
+      />
+    ) : (
+      publicNode
+    );
   if (!detail) {
     // Missing ids are answered with a real 404 by proxy.ts (this page streams
     // behind loading.tsx); a guest here is looking at a closed tournament.
@@ -459,6 +480,12 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           />
         </div>
 
+        {manageDetail && (
+          <div className="mt-4">
+            <TournamentManageToolbar detail={manageDetail} compact />
+          </div>
+        )}
+
         <div className="mt-4">
           <MSegment
             items={[
@@ -475,68 +502,76 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
 
         <div className="mt-4">
           {tab === "players" ? (
-            <div className="space-y-[8px]">
-              {hasGroups ? (
-                <>
-                  {/* Group stage: per-group standings (same math as the
+            withManage(
+              manageDetail && <TournamentParticipantsManage detail={manageDetail} />,
+              <div className="space-y-[8px]">
+                {hasGroups ? (
+                  <>
+                    {/* Group stage: per-group standings (same math as the
                       organizer page), flat list collapses below. */}
-                  {groups.map((g) => (
-                    <GroupCard key={g.id} group={g} t={t} />
-                  ))}
-                  {bracketBlock}
-                  <details className="group/mplist">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] [&::-webkit-details-marker]:hidden">
-                      <span className="text-[13.5px] font-bold text-ink-900">
-                        {t("tournament.participants_all", { count: active.length })}
-                      </span>
-                      <ChevronDown
-                        className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-transform group-open/mplist:rotate-180"
-                        strokeWidth={2}
-                      />
-                    </summary>
-                    <div className="mt-2 space-y-[8px]">{playersList}</div>
-                  </details>
-                </>
-              ) : active.length === 0 ? (
-                <MEmptyState
-                  icon={<Users className="h-[22px] w-[22px]" strokeWidth={1.8} />}
-                  title={t("tournament.no_players_title")}
-                  body={t("tournament.no_players_body")}
-                />
-              ) : (
-                <>
-                  {bracketBlock}
-                  {playersList}
-                </>
-              )}
-              {freeSlots && freeSlots > 0 ? (
-                <div className="rounded-[14px] border border-dashed border-[rgba(20,60,30,0.18)] px-3 py-3 text-center text-[12.5px] font-bold text-[#8AA093]">
-                  {t("tournament.free_slots", { count: freeSlots })}
-                </div>
-              ) : null}
-            </div>
-          ) : tab === "draw" && ladder && matches.length > 0 ? (
-            <LiveScoresProvider>
-              <div className="rounded-[18px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
-                <PublicLadderBlock ladder={ladder} compact />
-              </div>
-            </LiveScoresProvider>
+                    {groups.map((g) => (
+                      <GroupCard key={g.id} group={g} t={t} />
+                    ))}
+                    {bracketBlock}
+                    <details className="group/mplist">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] [&::-webkit-details-marker]:hidden">
+                        <span className="text-[13.5px] font-bold text-ink-900">
+                          {t("tournament.participants_all", { count: active.length })}
+                        </span>
+                        <ChevronDown
+                          className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-transform group-open/mplist:rotate-180"
+                          strokeWidth={2}
+                        />
+                      </summary>
+                      <div className="mt-2 space-y-[8px]">{playersList}</div>
+                    </details>
+                  </>
+                ) : active.length === 0 ? (
+                  <MEmptyState
+                    icon={<Users className="h-[22px] w-[22px]" strokeWidth={1.8} />}
+                    title={t("tournament.no_players_title")}
+                    body={t("tournament.no_players_body")}
+                  />
+                ) : (
+                  <>
+                    {bracketBlock}
+                    {playersList}
+                  </>
+                )}
+                {freeSlots && freeSlots > 0 ? (
+                  <div className="rounded-[14px] border border-dashed border-[rgba(20,60,30,0.18)] px-3 py-3 text-center text-[12.5px] font-bold text-[#8AA093]">
+                    {t("tournament.free_slots", { count: freeSlots })}
+                  </div>
+                ) : null}
+              </div>,
+            )
           ) : tab === "draw" ? (
-            <DrawList
-              matches={matches}
-              eloDeltas={eloDeltas}
-              eloDeltaLabels={eloDeltaLabels}
-              groups={groups.map((g) => ({ id: g.id, name: g.name }))}
-              format={tournament.format}
-              t={t}
-              liveLabel={tFeed("badge.live")}
-              liveLabels={{
-                live: tFeed("badge.live"),
-                finished: tFeed("live_score.finished_tournament"),
-                scoreAria: tFeed.raw("live_score.aria") as string,
-              }}
-              locale={locale}
-            />
+            withManage(
+              manageDetail && <TournamentRunManage detail={manageDetail} />,
+              ladder && matches.length > 0 ? (
+                <LiveScoresProvider>
+                  <div className="rounded-[18px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
+                    <PublicLadderBlock ladder={ladder} compact />
+                  </div>
+                </LiveScoresProvider>
+              ) : (
+                <DrawList
+                  matches={matches}
+                  eloDeltas={eloDeltas}
+                  eloDeltaLabels={eloDeltaLabels}
+                  groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+                  format={tournament.format}
+                  t={t}
+                  liveLabel={tFeed("badge.live")}
+                  liveLabels={{
+                    live: tFeed("badge.live"),
+                    finished: tFeed("live_score.finished_tournament"),
+                    scoreAria: tFeed.raw("live_score.aria") as string,
+                  }}
+                  locale={locale}
+                />
+              ),
+            )
           ) : (
             <InfoTab tournament={tournament} t={t} />
           )}

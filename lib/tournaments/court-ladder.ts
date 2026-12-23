@@ -1,5 +1,5 @@
 // =============================================================================
-// «Лестница кортов» (court_ladder): rotating-partner doubles ladder.
+// «Вверх-вниз по кортам», Up and Down the River (court_ladder): rotating-partner doubles ladder.
 //
 // Individual players, doubles matches. Round 1 groups players into fours by
 // seed (court 1 = top four); afterwards winners move one court up and losers
@@ -9,7 +9,7 @@
 // seeded from the tournament id + round, so the same results always produce
 // the same draw. Incomplete ladders (player count not a multiple of 4, or
 // more players than courts × 4) fall back to regrouping by standings with
-// rest rotation. Full spec: docs/tournament-formats/court-ladder.md.
+// rest rotation. Full spec: docs/tournament-formats/up-and-down-the-river.md.
 // =============================================================================
 
 import { mulberry32 } from "./draw";
