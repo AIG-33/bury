@@ -126,6 +126,10 @@
     "ladder_seeding": {
       "title": "Round-1 seeding",
       "body": "The player order before round 1. By default PlayTennis Elo: doubles Elo if the player has rated doubles matches, otherwise singles Elo. Guests have no Elo of their own: we use the Elo on our scale replayed from their Liga Tennisa matches (if the guest is linked to an LT player), otherwise the LT rating as is; unlinked guests go last. Seeds 1–4 play court 1 (1+4 vs 2+3), 5–8 court 2, and so on."
+    },
+    "ladder_outcomes": {
+      "title": "Retirement and walkover (W/O)",
+      "body": "Retirement — a pair cannot finish (injury): enter the score as it stood, the retiring pair loses and moves down even if it was ahead. Walkover (W/O) — a pair did not show up: enter 0:0 (or as the referee decides), the pair present wins and moves up. The table counts exactly the points entered. If a player leaves for good, first «Swap players» with a substitute / resting player, then withdraw them under «Participants» before the next round."
     }
   }
 }

@@ -83,6 +83,7 @@ export function ParticipantsSection({
   isDoubles = false,
   groups = [],
   canAddToGroup = false,
+  canLateAdd = false,
   canWithdraw = false,
   withdrawMode = "bracket",
   pendingByPlayer = {},
@@ -97,6 +98,8 @@ export function ParticipantsSection({
   groups?: GroupRow[];
   /** Running hybrid, group stage still open — late add into a chosen group. */
   canAddToGroup?: boolean;
+  /** Running Mexicano: late entries join from the next round. */
+  canLateAdd?: boolean;
   /** Running tournament — organizer can withdraw a participant. */
   canWithdraw?: boolean;
   /** "group": unplayed matches get deleted; "bracket": matches stay (walkover). */
@@ -120,9 +123,7 @@ export function ParticipantsSection({
     const q = search.trim().toLowerCase();
     const pool = pairFirst ? options.filter((o) => o.id !== pairFirst.id) : options;
     if (q.length === 0) return pool.slice(0, 20);
-    return pool
-      .filter((o) => (o.display_name ?? "").toLowerCase().includes(q))
-      .slice(0, 20);
+    return pool.filter((o) => (o.display_name ?? "").toLowerCase().includes(q)).slice(0, 20);
   }, [search, options, pairFirst]);
 
   const grouped = useMemo(() => {
@@ -312,7 +313,7 @@ export function ParticipantsSection({
       {/* Owner can also add players directly without the application step.
           While the group stage of a running hybrid is open, the same picker
           performs a late add into a chosen group instead. */}
-      {(!locked || canAddToGroup) && (
+      {(!locked || canAddToGroup || canLateAdd) && (
         <div className="mt-4">
           <p className="mb-2 text-[11px] text-ink-500">
             {canAddToGroup ? copy.add_to_group_hint : copy.add_directly_hint}
@@ -351,9 +352,7 @@ export function ParticipantsSection({
                       <XIcon className="h-3 w-3" />
                     </button>
                   </span>
-                  <span className="text-[11px] text-ink-600">
-                    {copy.pair_second_hint}
-                  </span>
+                  <span className="text-[11px] text-ink-600">{copy.pair_second_hint}</span>
                 </>
               ) : (
                 <span className="text-[11px] text-ink-600">{copy.pair_first_hint}</span>
@@ -383,9 +382,7 @@ export function ParticipantsSection({
                   >
                     <span className="text-sm text-ink-800">
                       {p.display_name ?? "—"}{" "}
-                      <span className="font-mono text-xs text-ink-500">
-                        Elo {p.current_elo}
-                      </span>
+                      <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
                     </span>
                     <button
                       type="button"
@@ -411,7 +408,7 @@ export function ParticipantsSection({
               })}
             </ul>
           )}
-          {!locked && !isDoubles && <GuestPanel tournamentId={tournamentId} />}
+          {(!locked || canLateAdd) && !isDoubles && <GuestPanel tournamentId={tournamentId} />}
         </div>
       )}
 

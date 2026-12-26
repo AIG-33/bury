@@ -2826,8 +2826,8 @@
       "no_rounds": "There are no rounds yet.",
       "not_last_round": "Only the latest round can be deleted — refresh the page.",
       "round_has_results": "The round has results and the tournament is rated: reset those scores first.",
-      "ladder_single_score_only": "A Mexicano match takes a single score (points or games) without special outcomes.",
-      "ladder_next_round_exists": "The next round was already built from this result. Delete it before changing the winner.",
+      "ladder_single_score_only": "A Mexicano match takes a single score (points or games); the only special outcomes are retirement and walkover (W/O).",
+      "ladder_next_round_exists": "The next round was already built from this result and the new score changes the winner. Press «Delete round N+1», fix the score, then «Create round» again. Points-only fixes that keep the winner work right away.",
       "ladder_score_invalid": "Enter whole non-negative points for both pairs.",
       "lt_player_not_found": "Liga Tennisa player not found — search again.",
       "guest_lt_has_account": "This Liga Tennisa player already has a PlayTennis account — add them with the regular player search.",
@@ -2837,7 +2837,13 @@
       "guest_merge_conflict": "This account already plays in one of the guest's tournaments — remove one of the entries first.",
       "unknown": "Something went wrong. Please try again.",
       "seeding_not_manual": "The seed order can only be changed by hand with the manual draw method.",
-      "ladder_already_started": "Round 1 already exists — seeding is fixed."
+      "ladder_already_started": "Round 1 already exists — seeding is fixed.",
+      "ladder_tied_score": "No draws: at a level score a deciding point is played on the signal — add it to the winner.",
+      "round_already_generated": "This round already exists (double tap or another organizer). The page was refreshed.",
+      "ladder_swap_not_current": "Players can only be swapped in the latest (current) round — refresh the page.",
+      "ladder_swap_scored": "The match already has a score — reset it first, then swap players.",
+      "ladder_swap_stale": "The match line-up already changed (double tap or another organizer) — refresh the page.",
+      "ladder_swap_not_participant": "Only approved, non-withdrawn participants can come in. Add a newcomer under «Participants» first."
     },
     "match_rule_kinds": {
       "best_of_3": "Best of 3 sets",
@@ -3286,6 +3292,31 @@
         "move_down": "Move down",
         "manual_hint": "The seed is saved right away; players get nothing until the round is generated.",
         "change_hint": "To change how players are seeded, open «Edit details» → draw method and seeding rating."
+      },
+      "outcome_label": "Outcome",
+      "outcome": {
+        "completed": "Regular score",
+        "retired_p1": "Pair 1 retired",
+        "retired_p2": "Pair 2 retired",
+        "walkover_p1": "Pair 2 no-show (W/O)",
+        "walkover_p2": "Pair 1 no-show (W/O)"
+      },
+      "outcome_badge": {
+        "completed": "",
+        "retired_p1": "retired",
+        "retired_p2": "retired",
+        "walkover_p1": "W/O",
+        "walkover_p2": "W/O"
+      },
+      "swap": {
+        "open": "Swap players",
+        "out_label": "Who leaves the match",
+        "in_label": "Who comes in",
+        "resting": "resting / not in round",
+        "hint": "A player from another court swaps places with the removed one; a resting or new player takes the spot and the removed player rests. Unscored matches of the current round only.",
+        "apply": "Swap",
+        "cancel": "Cancel",
+        "repeat_warning": "Heads-up: after the swap a pair repeats partners — marked «Repeat pair»."
       }
     },
     "guests": {

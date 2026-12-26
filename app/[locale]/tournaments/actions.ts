@@ -420,7 +420,7 @@ export async function loadPublicTournamentDetail(
     supabase
       .from("matches")
       .select(
-        "id, round, bracket_slot, p1_id, p2_id, p1_partner_id, p2_partner_id, winner_side, sets, outcome, scheduled_at, played_at, stage, group_id",
+        "id, round, bracket_slot, p1_id, p2_id, p1_partner_id, p2_partner_id, winner_side, sets, outcome, scheduled_at, played_at, stage, group_id, created_at",
       )
       .eq("tournament_id", tournamentId)
       .order("round", { ascending: true })
@@ -449,6 +449,7 @@ export async function loadPublicTournamentDetail(
         played_at: string | null;
         stage: "group" | "playoff" | "third_place" | null;
         group_id: string | null;
+        created_at: string | null;
       }> | null;
     }>,
     (row.format === "group_playoff"
@@ -693,6 +694,7 @@ function buildPublicLadder(
     winner_side: "p1" | "p2" | null;
     outcome: string;
     sets: Array<{ p1?: number; p2?: number; p1_games?: number; p2_games?: number }> | null;
+    created_at?: string | null;
   }>,
   basicById: Map<string, { display_name: string | null }>,
 ): PublicLadder {

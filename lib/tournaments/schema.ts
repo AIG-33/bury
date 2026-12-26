@@ -306,6 +306,22 @@ export const DeleteLastLadderRoundSchema = z.object({
 });
 export type DeleteLastLadderRoundInput = z.infer<typeof DeleteLastLadderRoundSchema>;
 
+/**
+ * Put `replacement_id` where `player_id` stands in an unscored match of the
+ * latest round. If the replacement plays another unscored match of that
+ * round the two swap places; otherwise (resting, late entry, substitute)
+ * they take the spot and `player_id` sits out.
+ */
+export const SwapLadderPlayerSchema = z
+  .object({
+    tournament_id: z.string().uuid(),
+    match_id: z.string().uuid(),
+    player_id: z.string().uuid(),
+    replacement_id: z.string().uuid(),
+  })
+  .refine((v) => v.player_id !== v.replacement_id, { message: "same_player" });
+export type SwapLadderPlayerInput = z.infer<typeof SwapLadderPlayerSchema>;
+
 // ─── Hybrid (group + playoff) tournament management ──────────────────────────
 
 /**

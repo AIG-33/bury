@@ -9,6 +9,7 @@ import {
   DeleteLastLadderRoundSchema,
   GenerateLadderRoundSchema,
   SetLadderSeedOrderSchema,
+  SwapLadderPlayerSchema,
   type MatchRules,
   type SeedingMethod,
   type TournamentStatus,
@@ -18,6 +19,7 @@ import {
   buildLadderRound,
   ladderMatchesFromRows,
   ladderRngSeed,
+  pairHistory,
 } from "@/lib/tournaments/court-ladder";
 import {
   buildLadderView,
@@ -100,7 +102,7 @@ async function loadLadderSource(supabase: Supa, tournamentId: string) {
     supabase
       .from("matches")
       .select(
-        "id, round, bracket_slot, p1_id, p1_partner_id, p2_id, p2_partner_id, sets, outcome, winner_side",
+        "id, round, bracket_slot, p1_id, p1_partner_id, p2_id, p2_partner_id, sets, outcome, winner_side, created_at",
       )
       .eq("tournament_id", tournamentId) as unknown as Promise<{
       data: LadderSourceRow[] | null;
@@ -211,8 +213,10 @@ export async function generateLadderRound(
       p2_partner_id: string | null;
       stage: string | null;
     }> | null;
-    error: { message: string } | null;
+    error: { message: string; code?: string } | null;
   };
+  // Unique (tournament, round, court): a double tap / second admin lost the race.
+  if (insErr?.code === "23505") return { ok: false, error: "round_already_generated" };
   if (insErr) return { ok: false, error: insErr.message };
 
   if (t.status !== "in_progress") {
@@ -322,4 +326,101 @@ export async function setLadderSeedOrder(input: unknown): Promise<Result<{ playe
   revalidatePath(`/tournaments/${t.id}`);
   revalidatePath(`/m/tournaments/${t.id}`);
   return { ok: true, data: { players: order.length } };
+}
+
+type Side = "p1_id" | "p1_partner_id" | "p2_id" | "p2_partner_id";
+const SIDES: Side[] = ["p1_id", "p1_partner_id", "p2_id", "p2_partner_id"];
+const sideOf = (r: LadderSourceRow, playerId: string): Side | null =>
+  SIDES.find((s) => r[s] === playerId) ?? null;
+
+/**
+ * Edit the pairs of the current round before it is played: swap two players
+ * (same match or two matches) or put a resting / late / substitute player in
+ * someone's place. Only unscored matches of the latest round; the caller's
+ * view must still be current (`player_id` where they saw it) so a repeated
+ * submit can't swap the players back.
+ */
+export async function swapLadderPlayer(
+  input: unknown,
+): Promise<Result<{ mode: "swap" | "replace"; repeat: boolean }>> {
+  const parsed = SwapLadderPlayerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const v = parsed.data;
+  const gate = await requireLadderManager(v.tournament_id);
+  if (!gate.ok) return gate;
+  const { supabase, t } = gate;
+  if (t.status === "finished" || t.status === "cancelled") {
+    return { ok: false, error: "tournament_closed" };
+  }
+
+  const { participants, rows } = await loadLadderSource(supabase, t.id);
+  const lastRound = Math.max(0, ...rows.map((r) => r.round ?? 0));
+  const match = rows.find((r) => r.id === v.match_id);
+  if (!match || match.round !== lastRound) return { ok: false, error: "ladder_swap_not_current" };
+  if (match.outcome !== "pending") return { ok: false, error: "ladder_swap_scored" };
+  const from = sideOf(match, v.player_id);
+  if (!from) return { ok: false, error: "ladder_swap_stale" };
+
+  const other = rows.find((r) => r.round === lastRound && sideOf(r, v.replacement_id) != null);
+  const patches: Array<{ id: string; patch: Partial<Record<Side, string>> }> = [];
+  if (other) {
+    if (other.outcome !== "pending") return { ok: false, error: "ladder_swap_scored" };
+    const to = sideOf(other, v.replacement_id)!;
+    if (other.id === match.id) {
+      patches.push({ id: match.id, patch: { [from]: v.replacement_id, [to]: v.player_id } });
+    } else {
+      patches.push({ id: match.id, patch: { [from]: v.replacement_id } });
+      patches.push({ id: other.id, patch: { [to]: v.player_id } });
+    }
+  } else {
+    const p = participants.find((x) => x.player_id === v.replacement_id);
+    if (!p || p.status !== "approved" || p.withdrawn) {
+      return { ok: false, error: "ladder_swap_not_participant" };
+    }
+    patches.push({ id: match.id, patch: { [from]: v.replacement_id } });
+  }
+
+  const done: typeof patches = [];
+  for (const x of patches) {
+    const { data, error } = (await supabase
+      .from("matches")
+      .update(x.patch as never)
+      .eq("id", x.id)
+      .eq("outcome", "pending")
+      .select("id")) as { data: Array<{ id: string }> | null; error: { message: string } | null };
+    if (error || !data || data.length === 0) {
+      for (const d of done) {
+        const back = rows.find((r) => r.id === d.id)!;
+        const undo = Object.fromEntries(Object.keys(d.patch).map((k) => [k, back[k as Side]]));
+        await supabase
+          .from("matches")
+          .update(undo as never)
+          .eq("id", d.id);
+      }
+      return { ok: false, error: error?.message ?? "ladder_swap_scored" };
+    }
+    done.push(x);
+  }
+
+  const after = rows
+    .filter((r) => r.round === lastRound)
+    .map((r) => {
+      const own = patches.filter((x) => x.id === r.id).map((x) => x.patch);
+      return Object.assign({ ...r }, ...own) as LadderSourceRow;
+    });
+  const history = pairHistory(
+    ladderMatchesFromRows(rows.filter((r) => (r.round ?? 0) < lastRound)),
+  );
+  const repeat = after
+    .filter((r) => patches.some((x) => x.id === r.id))
+    .some(
+      (r) =>
+        (r.p1_id && r.p1_partner_id && history.partners(r.p1_id, r.p1_partner_id) > 0) ||
+        (r.p2_id && r.p2_partner_id && history.partners(r.p2_id, r.p2_partner_id) > 0),
+    );
+
+  revalidatePath(`/me/tournaments/organized/${t.id}`);
+  revalidatePath(`/tournaments/${t.id}`);
+  revalidatePath(`/m/tournaments/${t.id}`);
+  return { ok: true, data: { mode: other ? "swap" : "replace", repeat: Boolean(repeat) } };
 }

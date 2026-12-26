@@ -183,6 +183,7 @@ export type MatchRow = {
   played_at: string | null;
   stage: MatchStage | null;
   group_id: string | null;
+  created_at?: string | null;
 };
 
 export type PlayerOption = {
@@ -556,7 +557,7 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
     .from("matches")
     .select(
       "id, round, bracket_slot, p1_id, p2_id, is_doubles, p1_partner_id, p2_partner_id, " +
-        "winner_side, outcome, sets, scheduled_at, played_at, stage, group_id",
+        "winner_side, outcome, sets, scheduled_at, played_at, stage, group_id, created_at",
     )
     .eq("tournament_id", tournamentId)
     .order("stage", { ascending: true, nullsFirst: true })
@@ -1109,13 +1110,14 @@ export async function addParticipant(input: unknown): Promise<SaveResult> {
 
   const { data: t } = (await supabase
     .from("tournaments")
-    .select("id, owner_id, status, discipline, max_participants")
+    .select("id, owner_id, status, format, discipline, max_participants")
     .eq("id", v.tournament_id)
     .single()) as {
     data: {
       id: string;
       owner_id: string;
       status: TournamentStatus;
+      format: TournamentFormat;
       discipline: TournamentDiscipline;
       max_participants: number | null;
     } | null;
@@ -1123,7 +1125,9 @@ export async function addParticipant(input: unknown): Promise<SaveResult> {
   if (!t) return { ok: false, error: "tournament_not_found" };
   const manage = await assertCanManageTournament(supabase, t.id, userId, t.owner_id);
   if (!manage.ok) return manage;
-  if (t.status === "in_progress" || t.status === "finished") {
+  // A running Mexicano takes late entries: every round is drawn afresh.
+  const lateLadderEntry = t.format === "court_ladder" && t.status === "in_progress";
+  if ((t.status === "in_progress" && !lateLadderEntry) || t.status === "finished") {
     return { ok: false, error: "tournament_locked" };
   }
 
@@ -2912,6 +2916,8 @@ export async function setThirdPlaceMatch(
 // Score entry → updates match + propagates winner into the next round.
 // =============================================================================
 
+const LADDER_SPECIAL_OUTCOMES = ["retired_p1", "retired_p2", "walkover_p1", "walkover_p2"] as const;
+
 export async function setMatchScore(
   input: unknown,
 ): Promise<
@@ -2990,7 +2996,11 @@ export async function setMatchScore(
   // determinable winner. Special outcomes (walkover / retired / DSQ) skip
   // validation — their score is whatever was played before the stoppage.
   const sets = [...v.sets];
-  while (sets.length > 0) {
+  const isLadder = m.tournaments.format === "court_ladder";
+  const ladderSpecial =
+    isLadder &&
+    LADDER_SPECIAL_OUTCOMES.includes(v.outcome as (typeof LADDER_SPECIAL_OUTCOMES)[number]);
+  while (sets.length > (ladderSpecial ? 1 : 0)) {
     const last = sets[sets.length - 1];
     if (last.p1 === 0 && last.p2 === 0 && last.tb_p1 == null && last.tb_p2 == null) {
       sets.pop();
@@ -3012,11 +3022,11 @@ export async function setMatchScore(
   }
 
   // Court ladder: one open-tiebreak score per match (decisive point → no
-  // ties). Points-only corrections are always fine; flipping the winner
-  // would invalidate an already generated next round.
-  const isLadder = m.tournaments.format === "court_ladder";
+  // ties). Retirement / walkover keep the points as they stood (level is
+  // fine — the outcome names the loser). Points-only corrections are always
+  // fine; flipping the winner would invalidate an already generated next round.
   if (isLadder) {
-    if (v.outcome !== "completed" || sets.length !== 1) {
+    if ((v.outcome !== "completed" && !ladderSpecial) || sets.length !== 1) {
       return { ok: false, error: "ladder_single_score_only" };
     }
     if (

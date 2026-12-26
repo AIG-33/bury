@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Coffee,
   Loader2,
@@ -27,8 +28,17 @@ import type { LadderView, LadderViewMatch } from "@/lib/tournaments/court-ladder
 import type { CourtLadderSettings } from "@/lib/validators/court-ladder";
 import type { TournamentStatus } from "@/lib/tournaments/schema";
 import { resetMatchScore, setMatchScore } from "../actions";
-import { deleteLastLadderRound, generateLadderRound } from "../ladder-actions";
+import { deleteLastLadderRound, generateLadderRound, swapLadderPlayer } from "../ladder-actions";
 import { LadderSeedPreview, type LadderSeedPreviewData } from "./ladder-seed-preview";
+
+const LADDER_OUTCOMES = [
+  "completed",
+  "retired_p1",
+  "retired_p2",
+  "walkover_p1",
+  "walkover_p2",
+] as const;
+type LadderOutcome = (typeof LADDER_OUTCOMES)[number];
 
 const btnPrimary =
   "inline-flex h-10 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50";
@@ -70,13 +80,25 @@ export function LadderSection({
     !closed && view.nextRound != null && view.lastRoundComplete && view.activePlayers >= 4;
   const currentStep = generated === 0 ? (view.activePlayers >= 4 ? 1 : 0) : view.finished ? 3 : 2;
   const playing = Math.min(settings.courts, Math.floor(view.activePlayers / 4)) * 4;
+  // Swap / replace candidates for the current round: every active player,
+  // labelled with where they stand now (court N or resting).
+  const courtOf = new Map<string, number>();
+  for (const m of last?.matches ?? []) for (const id of [...m.a, ...m.b]) courtOf.set(id, m.court);
+  const candidates = [...new Set([...view.activeIds, ...courtOf.keys()])]
+    .map((id) => ({
+      id,
+      label: `${names[id] ?? "—"} · ${
+        courtOf.has(id) ? t("court", { n: courtOf.get(id)! }) : t("swap.resting")
+      }`,
+    }))
+    .sort((x, y) => x.label.localeCompare(y.label));
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
     setError(null);
     startT(async () => {
       const r = await fn();
       if (!r.ok) setError(localizeActionError(tErrors, r.error));
-      else router.refresh();
+      router.refresh();
     });
   }
 
@@ -241,6 +263,9 @@ export function LadderSection({
                       showMovement={!hasRests}
                       editable={status !== "cancelled"}
                       resettable={r.round === generated}
+                      swappable={!closed && r.round === generated && m.sa == null}
+                      candidates={candidates}
+                      tournamentId={tournamentId}
                       onError={(code) => setError(localizeActionError(tErrors, code))}
                     />
                   ))}
@@ -297,6 +322,9 @@ function CourtCard({
   showMovement,
   editable,
   resettable,
+  swappable,
+  candidates,
+  tournamentId,
   onError,
 }: {
   match: LadderViewMatch;
@@ -305,6 +333,9 @@ function CourtCard({
   showMovement: boolean;
   editable: boolean;
   resettable: boolean;
+  swappable: boolean;
+  candidates: Array<{ id: string; label: string }>;
+  tournamentId: string;
   onError: (code: string) => void;
 }) {
   const t = useTranslations("tournamentsOrganized.ladderRun");
@@ -312,11 +343,21 @@ function CourtCard({
   const [pending, startT] = useTransition();
   const [a, setA] = useState(match.sa != null ? String(match.sa) : "");
   const [b, setB] = useState(match.sb != null ? String(match.sb) : "");
+  const storedOutcome = (
+    LADDER_OUTCOMES.includes(match.outcome as LadderOutcome) ? match.outcome : "completed"
+  ) as LadderOutcome;
+  const [outcome, setOutcome] = useState<LadderOutcome>(storedOutcome);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const [swapOut, setSwapOut] = useState("");
+  const [swapIn, setSwapIn] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const played = match.sa != null && match.sb != null;
-  const aWon = played && match.sa! > match.sb!;
+  const aWon = played && (match.winner_side ? match.winner_side === "p1" : match.sa! > match.sb!);
+  const special = outcome !== "completed";
   const dirty =
     a !== (match.sa != null ? String(match.sa) : "") ||
-    b !== (match.sb != null ? String(match.sb) : "");
+    b !== (match.sb != null ? String(match.sb) : "") ||
+    outcome !== storedOutcome;
 
   const pairName = (p: LadderPair) => p.map((id) => names[id] ?? "—").join(" / ");
   const move = (won: boolean): "up" | "down" | null =>
@@ -331,11 +372,13 @@ function CourtCard({
           : null;
 
   function save() {
-    const pa = Number(a);
-    const pb = Number(b);
+    const ra = special && a === "" ? "0" : a;
+    const rb = special && b === "" ? "0" : b;
+    const pa = Number(ra);
+    const pb = Number(rb);
     if (
-      a === "" ||
-      b === "" ||
+      ra === "" ||
+      rb === "" ||
       !Number.isInteger(pa) ||
       !Number.isInteger(pb) ||
       pa < 0 ||
@@ -344,18 +387,41 @@ function CourtCard({
       onError("ladder_score_invalid");
       return;
     }
-    if (pa === pb) {
-      onError("tied_score");
+    if (pa === pb && !special) {
+      onError("ladder_tied_score");
       return;
     }
     startT(async () => {
       const r = await setMatchScore({
         match_id: match.id,
-        outcome: "completed",
+        outcome,
         sets: [{ p1: pa, p2: pb }],
       });
       if (!r.ok) onError(r.error);
       else router.refresh();
+    });
+  }
+
+  function swap() {
+    if (!swapOut || !swapIn) return;
+    setNotice(null);
+    startT(async () => {
+      const r = await swapLadderPlayer({
+        tournament_id: tournamentId,
+        match_id: match.id,
+        player_id: swapOut,
+        replacement_id: swapIn,
+      });
+      if (!r.ok) {
+        onError(r.error);
+        router.refresh();
+        return;
+      }
+      setSwapOpen(false);
+      setSwapOut("");
+      setSwapIn("");
+      if (r.data.repeat) setNotice(t("swap.repeat_warning"));
+      router.refresh();
     });
   }
 
@@ -411,6 +477,11 @@ function CourtCard({
         <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-500">
           {t("court", { n: match.court })}
         </p>
+        {played && special && (
+          <span className="rounded-full bg-clay-50 px-2 py-0.5 text-[10px] font-semibold text-clay-700">
+            {t(`outcome_badge.${storedOutcome}`)}
+          </span>
+        )}
         {match.repeat && (
           <span
             className="inline-flex items-center gap-1 rounded-full bg-sun-50 px-2 py-0.5 text-[10px] font-semibold text-sun-700"
@@ -425,8 +496,82 @@ function CourtCard({
         {row(match.a, a, setA, aWon)}
         {row(match.b, b, setB, played && !aWon)}
       </div>
+      {notice && <p className="mt-1 text-[11px] font-semibold text-sun-700">{notice}</p>}
+      {editable && (
+        <label className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-600">
+          <span className="shrink-0">{t("outcome_label")}</span>
+          <HelpTooltip term="ladder_outcomes" />
+          <select
+            value={outcome}
+            disabled={pending}
+            onChange={(e) => setOutcome(e.target.value as LadderOutcome)}
+            className="h-8 min-w-0 flex-1 rounded-[10px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-1 text-[12px] text-ink-800"
+          >
+            {LADDER_OUTCOMES.map((o) => (
+              <option key={o} value={o}>
+                {t(`outcome.${o}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {swappable && swapOpen && (
+        <div className="mt-2 space-y-1.5 rounded-lg border border-ink-100 bg-ink-50/40 p-2">
+          <select
+            value={swapOut}
+            disabled={pending}
+            onChange={(e) => setSwapOut(e.target.value)}
+            aria-label={t("swap.out_label")}
+            className="h-9 w-full rounded-[10px] border border-[rgba(20,60,30,0.12)] bg-white px-1 text-[13px]"
+          >
+            <option value="">{t("swap.out_label")}</option>
+            {[...match.a, ...match.b].map((id) => (
+              <option key={id} value={id}>
+                {names[id] ?? "—"}
+              </option>
+            ))}
+          </select>
+          <select
+            value={swapIn}
+            disabled={pending}
+            onChange={(e) => setSwapIn(e.target.value)}
+            aria-label={t("swap.in_label")}
+            className="h-9 w-full rounded-[10px] border border-[rgba(20,60,30,0.12)] bg-white px-1 text-[13px]"
+          >
+            <option value="">{t("swap.in_label")}</option>
+            {candidates
+              .filter((c) => c.id !== swapOut)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+          </select>
+          <p className="text-[11px] text-ink-500">{t("swap.hint")}</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={btnGhost} onClick={() => setSwapOpen(false)}>
+              {t("swap.cancel")}
+            </button>
+            <button
+              type="button"
+              className={btnGhost}
+              disabled={pending || !swapOut || !swapIn}
+              onClick={swap}
+            >
+              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {t("swap.apply")}
+            </button>
+          </div>
+        </div>
+      )}
       {editable && (
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+          {swappable && !swapOpen && (
+            <button type="button" className={btnGhost} onClick={() => setSwapOpen(true)}>
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              {t("swap.open")}
+            </button>
+          )}
           {!played && (
             <Link href={`/m/live/${match.id}` as never} className={cn(btnGhost, "mr-auto")}>
               <Radio className="h-3.5 w-3.5" />
@@ -443,7 +588,7 @@ function CourtCard({
             <button
               type="button"
               className={btnGhost}
-              disabled={pending || a === "" || b === ""}
+              disabled={pending || (!special && (a === "" || b === ""))}
               onClick={save}
             >
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

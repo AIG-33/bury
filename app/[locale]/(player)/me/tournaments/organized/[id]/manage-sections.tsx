@@ -352,6 +352,7 @@ export async function TournamentParticipantsManage({ detail }: { detail: ManageD
       isDoubles={tournament.discipline === "doubles"}
       groups={groups}
       canAddToGroup={canAddToGroup}
+      canLateAdd={tournament.format === "court_ladder" && tournament.status === "in_progress"}
       canWithdraw={canWithdraw}
       withdrawMode={withdrawMode}
       pendingByPlayer={pendingByPlayer}

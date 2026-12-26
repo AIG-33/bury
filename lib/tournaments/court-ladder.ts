@@ -28,6 +28,11 @@ export type LadderMatch = {
   /** Points (or games) of pair a / b; null while unplayed. */
   sa: number | null;
   sb: number | null;
+  /**
+   * Winner fixed by the outcome (retirement / walkover) rather than by the
+   * points — the score then is whatever stood at the stoppage and may be level.
+   */
+  winner?: "a" | "b" | null;
 };
 
 export type LadderDrawMatch = {
@@ -143,15 +148,20 @@ export function pairUp(
   return { a: pick.a, b: pick.b, repeat: best[0] > 0 };
 }
 
+/** "a" / "b" for a scored match, null while unplayed or level without a fixed winner. */
+export function ladderWinner(m: LadderMatch): "a" | "b" | null {
+  if (m.sa == null || m.sb == null) return null;
+  if (m.winner) return m.winner;
+  if (m.sa === m.sb) return null;
+  return m.sa > m.sb ? "a" : "b";
+}
+
 const winnersLosers = (m: LadderMatch): { w: LadderPair; l: LadderPair } =>
-  (m.sa ?? 0) > (m.sb ?? 0) ? { w: m.a, l: m.b } : { w: m.b, l: m.a };
+  ladderWinner(m) === "a" ? { w: m.a, l: m.b } : { w: m.b, l: m.a };
 
 /** Every match has both scores and a winner (decisive point = no ties). */
 export function isRoundComplete(roundMatches: LadderMatch[]): boolean {
-  return (
-    roundMatches.length > 0 &&
-    roundMatches.every((m) => m.sa != null && m.sb != null && m.sa !== m.sb)
-  );
+  return roundMatches.length > 0 && roundMatches.every((m) => ladderWinner(m) != null);
 }
 
 /**
@@ -252,12 +262,15 @@ export function buildLadderRound(opts: {
 /**
  * Who sat out each round: everybody in `playerIds` missing from that round.
  * A withdrawn player stops "resting" after their last played round — pass
- * `withdrawn` so they don't collect rest points afterwards.
+ * `withdrawn` so they don't collect rest points afterwards. A late entry is
+ * not resting in the rounds created before they joined — pass `joinedRound`
+ * (player id → first round they could be drawn into).
  */
 export function restsByRound(
   matches: LadderMatch[],
   playerIds: string[],
   withdrawn: ReadonlySet<string> = new Set(),
+  joinedRound: ReadonlyMap<string, number> = new Map(),
 ): Array<{ round: number; rest: string[] }> {
   const rounds = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
   const lastRoundOf = new Map<string, number>();
@@ -271,7 +284,10 @@ export function restsByRound(
       matches.filter((m) => m.round === round).flatMap((m) => [...m.a, ...m.b]),
     );
     const rest = playerIds.filter(
-      (id) => !inRound.has(id) && (!withdrawn.has(id) || (lastRoundOf.get(id) ?? 0) > round),
+      (id) =>
+        !inRound.has(id) &&
+        (joinedRound.get(id) ?? 1) <= round &&
+        (!withdrawn.has(id) || (lastRoundOf.get(id) ?? 0) > round),
     );
     return { round, rest };
   });
@@ -310,8 +326,9 @@ export function computeLadderStandings(opts: {
   matches: LadderMatch[];
   restPoints: LadderRestPoints;
   withdrawn?: ReadonlySet<string>;
+  joinedRound?: ReadonlyMap<string, number>;
 }): LadderStandingRow[] {
-  const { playerIds, seedRank, matches, restPoints, withdrawn } = opts;
+  const { playerIds, seedRank, matches, restPoints, withdrawn, joinedRound } = opts;
   const rows = new Map<string, LadderStandingRow>();
   for (const id of playerIds) {
     rows.set(id, {
@@ -333,21 +350,22 @@ export function computeLadderStandings(opts: {
       if (r) r.court = m.court;
     }
     if (m.sa == null || m.sb == null) continue;
-    const credit = (pair: LadderPair, own: number, other: number) => {
+    const winner = ladderWinner(m);
+    const credit = (pair: LadderPair, own: number, other: number, won: boolean) => {
       for (const id of pair) {
         const r = rows.get(id);
         if (!r) continue;
         r.points += own;
         r.diff += own - other;
         r.played += 1;
-        if (own > other) r.wins += 1;
+        if (won) r.wins += 1;
       }
     };
-    credit(m.a, m.sa, m.sb);
-    credit(m.b, m.sb, m.sa);
+    credit(m.a, m.sa, m.sb, winner === "a");
+    credit(m.b, m.sb, m.sa, winner === "b");
   }
   if (restPoints === "round_average") {
-    for (const { round, rest } of restsByRound(matches, playerIds, withdrawn)) {
+    for (const { round, rest } of restsByRound(matches, playerIds, withdrawn, joinedRound)) {
       const rm = matches.filter((m) => m.round === round);
       if (!isRoundComplete(rm)) continue;
       const value = restValue(rm);
@@ -383,6 +401,7 @@ export function ladderMatchesFromRows(
     p2_partner_id: string | null;
     sets: Array<{ p1: number; p2: number }> | null;
     outcome: string;
+    winner_side?: "p1" | "p2" | null;
   }>,
 ): LadderMatch[] {
   const out: LadderMatch[] = [];
@@ -392,6 +411,7 @@ export function ladderMatchesFromRows(
     const played = r.outcome !== "pending" && r.sets != null && r.sets.length > 0;
     const sa = played ? r.sets!.reduce((s, x) => s + x.p1, 0) : null;
     const sb = played ? r.sets!.reduce((s, x) => s + x.p2, 0) : null;
+    const fixed = played && r.outcome !== "completed" && r.winner_side != null;
     out.push({
       round: r.round,
       court: r.bracket_slot,
@@ -399,6 +419,7 @@ export function ladderMatchesFromRows(
       b: [r.p2_id, r.p2_partner_id],
       sa,
       sb,
+      ...(fixed ? { winner: r.winner_side === "p1" ? ("a" as const) : ("b" as const) } : {}),
     });
   }
   return out;

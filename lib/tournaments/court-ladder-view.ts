@@ -23,6 +23,8 @@ export type LadderSourceRow = {
   sets: Array<{ p1: number; p2: number }> | null;
   outcome: string;
   winner_side: "p1" | "p2" | null;
+  /** Insert time — tells which rounds existed before a late entry joined. */
+  created_at?: string | null;
 };
 
 export type LadderSourceParticipant = {
@@ -67,6 +69,8 @@ export type LadderView = {
   lastRoundComplete: boolean;
   finished: boolean;
   activePlayers: number;
+  /** Approved, not withdrawn — who the next round is drawn from. */
+  activeIds: string[];
 };
 
 /** Approved participants by seed (then registration) — round-1 order for manual draws. */
@@ -83,6 +87,33 @@ export function ladderSeedOrder(participants: LadderSourceParticipant[]): string
       return x.p.registered_at.localeCompare(y.p.registered_at) || x.i - y.i;
     })
     .map((x) => x.p.player_id);
+}
+
+/**
+ * First round each participant could be drawn into: a player registered after
+ * round r was created (late entry) joins at the next round that was created
+ * after them. Unknown times count as joined from round 1.
+ */
+export function ladderJoinedRounds(
+  participants: LadderSourceParticipant[],
+  rows: LadderSourceRow[],
+): Map<string, number> {
+  const createdAt = new Map<number, string>();
+  for (const r of rows) {
+    if (r.round == null || !r.created_at) continue;
+    const prev = createdAt.get(r.round);
+    if (!prev || r.created_at < prev) createdAt.set(r.round, r.created_at);
+  }
+  const rounds = [...createdAt.entries()].sort((a, b) => a[0] - b[0]);
+  const out = new Map<string, number>();
+  for (const p of participants) {
+    const joinedAt = Date.parse(p.registered_at);
+    if (!Number.isFinite(joinedAt)) continue;
+    const first = rounds.find(([, at]) => Date.parse(at) >= joinedAt);
+    const round = first ? first[0] : (rounds.at(-1)?.[0] ?? 0) + 1;
+    if (round > 1) out.set(p.player_id, round);
+  }
+  return out;
 }
 
 /** Individual podium of a finished ladder: the standings' top three. */
@@ -111,6 +142,7 @@ export function buildLadderView(opts: {
   const withdrawn = new Set(approved.filter((p) => p.withdrawn).map((p) => p.player_id));
 
   const matches: LadderMatch[] = ladderMatchesFromRows(rows);
+  const joinedRound = ladderJoinedRounds(approved, rows);
   const pairKey = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`);
   const firstPartnered = new Map<string, number>();
   for (const m of matches) {
@@ -145,7 +177,7 @@ export function buildLadderView(opts: {
   const schedule = startTime ? ladderSchedule(settings, startTime) : [];
   const slotOf = new Map(schedule.map((s) => [s.round, s] as const));
   const rests = new Map(
-    restsByRound(matches, playerIds, withdrawn).map((r) => [r.round, r.rest] as const),
+    restsByRound(matches, playerIds, withdrawn, joinedRound).map((r) => [r.round, r.rest] as const),
   );
   const roundNumbers = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
   const rounds: LadderViewRound[] = roundNumbers.map((round) => {
@@ -168,6 +200,7 @@ export function buildLadderView(opts: {
     matches,
     restPoints: settings.rest_points,
     withdrawn,
+    joinedRound,
   });
 
   const last = rounds.at(-1);
@@ -181,5 +214,6 @@ export function buildLadderView(opts: {
     lastRoundComplete,
     finished: generated >= settings.rounds && lastRoundComplete,
     activePlayers: approved.filter((p) => !p.withdrawn).length,
+    activeIds: playerIds.filter((id) => !withdrawn.has(id)),
   };
 }
