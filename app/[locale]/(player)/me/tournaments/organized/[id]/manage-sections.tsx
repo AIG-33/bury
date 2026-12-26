@@ -346,7 +346,16 @@ export async function TournamentParticipantsManage({ detail }: { detail: ManageD
       tournamentId={tournament.id}
       participants={participants}
       options={playerOptions}
-      copy={participantsCopy(t)}
+      copy={
+        tournament.format === "court_ladder"
+          ? {
+              ...participantsCopy(t),
+              withdraw_confirm_bracket: t("participants.withdraw_confirm_ladder", {
+                name: "{name}",
+              }),
+            }
+          : participantsCopy(t)
+      }
       locked={locked}
       applicationMode={tournament.application_mode}
       isDoubles={tournament.discipline === "doubles"}

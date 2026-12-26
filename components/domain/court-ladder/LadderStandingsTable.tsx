@@ -1,3 +1,4 @@
+import { useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { LadderStandingRow } from "@/lib/tournaments/court-ladder";
 
@@ -11,9 +12,6 @@ export type LadderStandingsLabels = {
   rests: string;
   court: string;
 };
-
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 
 /** Individual standings of a court ladder: points → diff → seed. */
 export function LadderStandingsTable({
@@ -30,6 +28,10 @@ export function LadderStandingsTable({
   showRests: boolean;
   compact?: boolean;
 }) {
+  // Rest points are halves: «61,5» in Russian, «61.5» in English.
+  const nf = new Intl.NumberFormat(useLocale(), { maximumFractionDigits: 1 });
+  const fmt = (n: number) => nf.format(n);
+  const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : fmt(n));
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm tabular-nums">

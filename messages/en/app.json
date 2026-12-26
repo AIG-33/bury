@@ -2987,7 +2987,8 @@
       "withdraw_button": "Withdraw",
       "withdrawing": "Withdrawing…",
       "withdraw_confirm_group": "Withdraw “{name}” from the tournament? Unplayed matches to be deleted: {n}. Played matches and their Elo impact are preserved, but the participant drops out of the group standings.",
-      "withdraw_confirm_bracket": "Withdraw “{name}” from the tournament? They will be flagged as withdrawn; bracket matches stay untouched — award their opponent a walkover via the “Score” button."
+      "withdraw_confirm_bracket": "Withdraw “{name}” from the tournament? They will be flagged as withdrawn; bracket matches stay untouched — award their opponent a walkover via the “Score” button.",
+      "withdraw_confirm_ladder": "Withdraw «{name}» from the tournament? They are left out of the next rounds; points already played stay in the table. If they are in an unplayed match of the current round, put a resting player or a substitute in their place with «Swap players» on that court."
     },
     "bracket": {
       "title": "Bracket",
