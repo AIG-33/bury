@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { ArrowRight, Award, Flame, Medal, ShieldCheck, Trophy } from "lucide-react";
 import { EmptyState } from "@/components/help/empty-state";
@@ -268,6 +269,7 @@ function MatchRow({
 // =============================================================================
 
 function EloSparkline({ history, emptyLabel }: { history: EloPoint[]; emptyLabel: string }) {
+  const tUnits = useTranslations("units");
   if (history.length < 2) {
     return <p className="mt-3 text-[13px] text-white/60">{emptyLabel}</p>;
   }
@@ -295,7 +297,7 @@ function EloSparkline({ history, emptyLabel }: { history: EloPoint[]; emptyLabel
         viewBox={`0 0 ${W} ${H}`}
         className="h-auto w-full"
         role="img"
-        aria-label={`ELO ${min}–${max}`}
+        aria-label={`${tUnits("elo")} ${min}–${max}`}
       >
         <polygon points={area} fill="rgba(195,232,79,0.14)" />
         <polyline

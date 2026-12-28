@@ -124,7 +124,7 @@ type Strings = {
   footer: string;
 };
 
-const COPY: Record<Locale, Strings> = {
+export const COPY: Record<Locale, Strings> = {
   en: {
     invitation_created: {
       subject: "Your invitation to PlayTennis.by 🎾",

@@ -28,6 +28,7 @@ export function TournamentPartnerPicker({
   submitting: boolean;
 }) {
   const t = useTranslations("tournamentsPlayer.partner_picker");
+  const tUnits = useTranslations("units");
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<OpponentOption[]>([]);
   const [selected, setSelected] = useState<OpponentOption | null>(null);
@@ -107,7 +108,7 @@ export function TournamentPartnerPicker({
                         )}
                       </span>
                       <span className="shrink-0 font-mono text-xs tabular-nums text-ink-500">
-                        Elo {o.current_elo}
+                        {tUnits("elo")} {o.current_elo}
                       </span>
                     </button>
                   </li>

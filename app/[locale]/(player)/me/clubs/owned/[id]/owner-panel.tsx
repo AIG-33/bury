@@ -195,6 +195,7 @@ function ApplicationsSection({
 
 function ApplicationRowItem({ row }: { row: ApplicationRow }) {
   const t = useTranslations("clubsOwned.detail.applications");
+  const tUnits = useTranslations("units");
   const router = useRouter();
   const [showReject, setShowReject] = useState(false);
   const [reason, setReason] = useState("");
@@ -223,7 +224,8 @@ function ApplicationRowItem({ row }: { row: ApplicationRow }) {
           )}
         </p>
         <p className="text-xs text-ink-500">
-          Elo <span className="font-mono tabular-nums text-ink-800">{row.current_elo}</span>
+          {tUnits("elo")}{" "}
+          <span className="font-mono tabular-nums text-ink-800">{row.current_elo}</span>
           {row.city && ` · ${row.city}`}
         </p>
         {row.message && (
@@ -413,6 +415,7 @@ function MemberRowItem({
   canManageAdmins: boolean;
 }) {
   const t = useTranslations("clubsOwned.detail.members");
+  const tUnits = useTranslations("units");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -452,7 +455,8 @@ function MemberRowItem({
           )}
         </p>
         <p className="text-xs text-ink-500">
-          Elo <span className="font-mono tabular-nums text-ink-800">{row.current_elo}</span>
+          {tUnits("elo")}{" "}
+          <span className="font-mono tabular-nums text-ink-800">{row.current_elo}</span>
         </p>
       </Link>
       <div className="flex items-center gap-1">
@@ -701,6 +705,7 @@ function InviteSection({ club }: { club: OwnedClubDetail }) {
 
 function TransferSection({ club, members }: { club: OwnedClubDetail; members: MemberRow[] }) {
   const t = useTranslations("clubsOwned.detail.transfer");
+  const tUnits = useTranslations("units");
   const router = useRouter();
   const [selected, setSelected] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -760,7 +765,7 @@ function TransferSection({ club, members }: { club: OwnedClubDetail; members: Me
               <option value="">{t("select_placeholder")}</option>
               {eligible.map((m) => (
                 <option key={m.member_id} value={m.user_id}>
-                  {m.display_name ?? "—"} (Elo {m.current_elo})
+                  {m.display_name ?? "—"} ({tUnits("elo")} {m.current_elo})
                 </option>
               ))}
             </select>

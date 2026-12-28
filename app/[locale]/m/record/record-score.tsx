@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { Minus, Plus, Radio, Trophy, X } from "lucide-react";
 import {
@@ -74,6 +75,7 @@ const LIVE_PRESET: Record<Format, LiveFormatPreset> = {
 };
 
 export function RecordScore({ me, labels, live = false }: Props) {
+  const tUnits = useTranslations("units");
   const router = useRouter();
   const [opponent, setOpponent] = useState<OpponentOption | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -212,7 +214,7 @@ export function RecordScore({ me, labels, live = false }: Props) {
               {labels.you}
             </p>
             <p className="font-mono text-[11px] font-bold tabular-nums text-grass-600">
-              ELO {me.elo}
+              {tUnits("elo")} {me.elo}
             </p>
           </div>
 
@@ -237,7 +239,7 @@ export function RecordScore({ me, labels, live = false }: Props) {
                   {opponent.display_name}
                 </p>
                 <p className="font-mono text-[11px] font-bold tabular-nums text-grass-600">
-                  ELO {opponent.current_elo}
+                  {tUnits("elo")} {opponent.current_elo}
                 </p>
               </>
             ) : (
@@ -346,7 +348,7 @@ export function RecordScore({ me, labels, live = false }: Props) {
             {winner === "p1" ? labels.win_forecast : labels.loss_forecast}
             {forecast != null ? (
               <span className="font-mono tabular-nums">
-                · {forecast >= 0 ? `+${forecast}` : forecast} ELO
+                · {forecast >= 0 ? `+${forecast}` : forecast} {tUnits("elo")}
               </span>
             ) : null}
           </div>

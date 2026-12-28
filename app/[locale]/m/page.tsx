@@ -120,6 +120,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   const now = new Date();
   const nowIso = now.toISOString();
   const tf = await getTranslations("matchFeed");
+  const tUnits = await getTranslations("units");
 
   const [
     profileRes,
@@ -627,7 +628,7 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
                       {nextEvent.elo ? (
                         <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                           <TrendingUp className="h-[13px] w-[13px]" strokeWidth={2.2} />
-                          ELO {nextEvent.elo}
+                          {tUnits("elo")} {nextEvent.elo}
                         </span>
                       ) : null}
                     </p>

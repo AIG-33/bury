@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useRef, useState, useTransition } from "react";
 import { useForm, Controller, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -74,6 +75,7 @@ type Props = {
 };
 
 export function ProfileForm({ locale, profile, copy, countryOptions }: Props) {
+  const tUnits = useTranslations("units");
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -183,7 +185,7 @@ export function ProfileForm({ locale, profile, copy, countryOptions }: Props) {
               {profile.display_name ?? profile.email}
             </p>
             <p className="text-xs text-ink-500">
-              Elo {profile.current_elo} · {copy.matches_count}
+              {tUnits("elo")} {profile.current_elo} · {copy.matches_count}
             </p>
           </div>
         </div>

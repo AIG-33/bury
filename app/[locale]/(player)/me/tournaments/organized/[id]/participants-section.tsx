@@ -109,6 +109,7 @@ export function ParticipantsSection({
 }) {
   const t = useTranslations("tournamentsOrganized.participants");
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tUnits = useTranslations("units");
   const tGuests = useTranslations("tournamentsOrganized.guests");
   const locale = useLocale();
   // Explicit locale and zone: the server and the browser must print the same day.
@@ -277,7 +278,8 @@ export function ParticipantsSection({
                           )}
                         </p>
                         <p className="text-[11px] text-ink-500">
-                          Elo {p.current_elo} · {dateFmt.format(new Date(p.registered_at))}
+                          {tUnits("elo")} {p.current_elo} ·{" "}
+                          {dateFmt.format(new Date(p.registered_at))}
                         </p>
                       </div>
                     </div>
@@ -389,7 +391,9 @@ export function ParticipantsSection({
                   >
                     <span className="text-sm text-ink-800">
                       {p.display_name ?? "—"}{" "}
-                      <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
+                      <span className="font-mono text-xs text-ink-500">
+                        {tUnits("elo")} {p.current_elo}
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -502,7 +506,9 @@ export function ParticipantsSection({
                           : tGuests("no_rating")}
                       </span>
                     ) : (
-                      <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
+                      <span className="font-mono text-xs text-ink-500">
+                        {tUnits("elo")} {p.current_elo}
+                      </span>
                     )}
                     {p.is_guest && (
                       <GuestMergeControl
@@ -578,7 +584,9 @@ export function ParticipantsSection({
                         </>
                       )}
                     </p>
-                    <p className="text-[11px] text-ink-400">Elo {p.current_elo}</p>
+                    <p className="text-[11px] text-ink-400">
+                      {tUnits("elo")} {p.current_elo}
+                    </p>
                   </div>
                   {!locked && (
                     <div className="flex items-center gap-1.5">

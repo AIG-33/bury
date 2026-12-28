@@ -1944,8 +1944,8 @@
     "header": {
       "rating_cta": "My rating & matches",
       "stats": {
-        "elo_singles": "ELO · singles",
-        "elo_doubles": "ELO · doubles",
+        "elo_singles": "Elo · singles",
+        "elo_doubles": "Elo · doubles",
         "elo_lt_singles": "Liga Tennisa · singles",
         "elo_lt_doubles": "Liga Tennisa · doubles",
         "matches": "Matches",
@@ -1973,7 +1973,7 @@
         "locked_hint": "Not unlocked yet — keep playing"
       },
       "chart": {
-        "title": "ELO trend",
+        "title": "Elo trend",
         "empty": "The chart appears after your first rated matches."
       }
     },
@@ -5452,7 +5452,7 @@
       "slogan": "Find a game, run a tournament\nand climb the rating",
       "chip_sparring": "Sparring",
       "chip_tournaments": "Tournaments",
-      "chip_elo": "ELO rating",
+      "chip_elo": "Elo rating",
       "proof": "{players}+ players · {clubs, plural, one {# club} other {# clubs}}",
       "login_email": "Sign in with e-mail",
       "oauth_apple": "Sign in with Apple",
@@ -5471,7 +5471,7 @@
       "greeting": "Hi,",
       "player_fallback": "Player",
       "notifications": "Notifications",
-      "elo_label": "ELO · SINGLES",
+      "elo_label": "Elo · singles",
       "club_rank": "#{rank}",
       "club_rank_label": "in club",
       "no_club": "—",
@@ -5744,15 +5744,15 @@
     "profile": {
       "title": "Profile",
       "edit": "Edit",
-      "stat_elo_singles": "ELO · singles",
-      "stat_elo_doubles": "ELO · doubles",
+      "stat_elo_singles": "Elo · singles",
+      "stat_elo_doubles": "Elo · doubles",
       "stat_matches": "matches",
       "stat_wins": "wins",
       "stat_winrate": "win rate",
-      "chart_title": "ELO trend · 30 days",
+      "chart_title": "Elo trend · 30 days",
       "recent_matches": "Recent matches",
       "empty_matches_title": "No matches yet",
-      "empty_matches_body": "Play your first match and the history with ELO changes will appear here.",
+      "empty_matches_body": "Play your first match and the history with Elo changes will appear here.",
       "stat_lt_singles": "Liga Tennisa · singles",
       "stat_lt_doubles": "Liga Tennisa · doubles",
       "all_matches": "All my matches",
@@ -5858,7 +5858,7 @@
       "logout": "Sign out",
       "version": "PlayTennis.by · version {version}",
       "club_place": "#{rank} in club",
-      "elo_singles": "ELO {elo}",
+      "elo_singles": "Elo {elo}",
       "elo_doubles": "Doubles {elo}",
       "guest_title": "You are not signed in",
       "guest_body": "Sign in to join tournaments, keep score and track your rating",
@@ -6441,5 +6441,8 @@
     "back_to_clubs": "All clubs",
     "club_empty_title": "No tournaments of this club match the filters",
     "club_empty_body": "Reset the filters or go back to all clubs."
+  },
+  "units": {
+    "elo": "Elo"
   }
 }

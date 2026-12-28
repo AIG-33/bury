@@ -42,6 +42,7 @@ export function AdminsSection({
   copy: AdminsCopy;
 }) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tUnits = useTranslations("units");
   const router = useRouter();
   const [pending, startT] = useTransition();
   const [search, setSearch] = useState("");
@@ -109,7 +110,9 @@ export function AdminsSection({
                 >
                   <span className="text-sm text-ink-800">
                     {p.display_name ?? "—"}{" "}
-                    <span className="font-mono text-xs text-ink-500">Elo {p.current_elo}</span>
+                    <span className="font-mono text-xs text-ink-500">
+                      {tUnits("elo")} {p.current_elo}
+                    </span>
                   </span>
                   <button
                     type="button"
