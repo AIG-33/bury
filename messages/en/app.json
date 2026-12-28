@@ -3343,6 +3343,14 @@
       "merge_pick": "Pick an account",
       "merge_apply": "Link",
       "merge_confirm": "Guest “{guest}” will be replaced by the account “{account}” in every tournament: entries, matches and results move to the account and the guest record is deleted. This cannot be undone. Continue?"
+    },
+    "clone": {
+      "cta": "Create a tournament based on this",
+      "dialog_title": "New tournament based on another",
+      "banner": "Settings copied from “<link>{name}</link>”.",
+      "banner_not_copied": "Branding, sponsors, participants and dates are not copied.",
+      "starts_on_required": "Pick a start date for the new tournament.",
+      "source_unavailable": "The source tournament wasn’t found or isn’t visible to you — start from scratch or pick another one."
     }
   },
   "tournamentsPlayer": {
@@ -4327,7 +4335,9 @@
           "1": "Pros and parents alike can follow along without an account."
         }
       },
-      "reg_closed": "Registration closed"
+      "reg_closed": "Registration closed",
+      "clone_cta": "Create a tournament based on this",
+      "clone_hint": "The format and settings carry over to your new tournament. Branding, sponsors and participants don’t."
     },
     "timeline": {
       "now": "Now",
@@ -5683,7 +5693,9 @@
       "cta_closed": "Registration closed",
       "cta_owner": "You're the organizer",
       "cta_withdraw": "Withdraw",
-      "cta_withdraw_confirm": "Confirm withdraw"
+      "cta_withdraw_confirm": "Confirm withdraw",
+      "clone_cta": "Create a tournament based on this",
+      "clone_hint": "The format and settings carry over to your new tournament. Branding, sponsors and participants don’t."
     },
     "clubs": {
       "title": "Clubs",

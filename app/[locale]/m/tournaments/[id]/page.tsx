@@ -63,6 +63,7 @@ import { shortNameOf } from "@/lib/mobile/format";
 import { getMobilePlayLabels, getMobileTabLabels } from "@/app/[locale]/m/tab-labels";
 import { TournamentApplyCta } from "./apply-cta";
 import { TournamentShareButton } from "./share-button";
+import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
 import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 
 // =============================================================================
@@ -584,6 +585,15 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
             <InfoTab tournament={tournament} t={t} />
           )}
         </div>
+
+        <CloneTournamentLink
+          className="mt-5"
+          locale={locale}
+          tournamentId={id}
+          authenticated={viewer.authenticated}
+          label={t("tournament.clone_cta")}
+          hint={t("tournament.clone_hint")}
+        />
       </MContent>
 
       <MCtaBar

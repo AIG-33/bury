@@ -56,6 +56,7 @@ import {
 import { ManageViewToggle } from "@/components/domain/ManageViewToggle";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
 import { TournamentShareActions } from "./share-actions";
+import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
 import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 
 // =============================================================================
@@ -816,6 +817,14 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                     copied: t("detail.share_copied"),
                     calendar: t("detail.add_to_calendar"),
                   }}
+                />
+                <CloneTournamentLink
+                  className="mt-2"
+                  locale={locale}
+                  tournamentId={id}
+                  authenticated={viewer.authenticated}
+                  label={t("detail.clone_cta")}
+                  hint={t("detail.clone_hint")}
                 />
               </div>
             </Surface>

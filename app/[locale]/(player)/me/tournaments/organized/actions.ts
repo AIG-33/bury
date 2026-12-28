@@ -710,15 +710,23 @@ async function userAdministersClub(
   return !!member;
 }
 
+const CreateTournamentOptionsSchema = z.object({
+  based_on_tournament_id: z.string().uuid().nullable().optional(),
+});
+
 /**
  * `brandingInput` (optional) — the public-page branding to apply to the new
  * tournament. Used by the duplicate / create-from-template flows so the copy
  * keeps the source's look (logo, banner, colors, sponsors). Plain creates
  * omit it and get the DB default (`{}` → default look).
+ *
+ * `optionsInput.based_on_tournament_id` — set by «Создать турнир на основе
+ * этого»; stored for attribution only when the caller can read the source.
  */
 export async function createTournament(
   input: unknown,
   brandingInput?: unknown,
+  optionsInput?: unknown,
 ): Promise<SaveResult> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
@@ -729,6 +737,18 @@ export async function createTournament(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "invalid" };
   }
   const v = parsed.data;
+
+  const options = CreateTournamentOptionsSchema.safeParse(optionsInput ?? {});
+  if (!options.success) return { ok: false, error: "invalid" };
+  let basedOnId: string | null = null;
+  if (options.data.based_on_tournament_id) {
+    const { data: src } = (await supabase
+      .from("tournaments")
+      .select("id")
+      .eq("id", options.data.based_on_tournament_id)
+      .maybeSingle()) as { data: { id: string } | null };
+    basedOnId = src?.id ?? null;
+  }
 
   let branding: TournamentBranding | null = null;
   if (brandingInput != null) {
@@ -769,6 +789,7 @@ export async function createTournament(
       regulations_file_url: v.regulations_file_url,
       status: "draft",
       ...(branding ? { branding } : {}),
+      ...(basedOnId ? { based_on_tournament_id: basedOnId } : {}),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any)
     .select("id")

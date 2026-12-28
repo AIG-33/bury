@@ -6,6 +6,7 @@ import { HelpPanel } from "@/components/help/help-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { loadOrganizedTournaments, loadVenueOptions, loadAdministrableClubs } from "./actions";
 import { loadMyTemplates } from "./template-actions";
+import { loadTournamentCloneDraft } from "@/lib/tournaments/clone-query";
 import { OrganizedTournamentsClient, type OrganizedTournamentsCopy } from "./organized-client";
 import {
   buildTournamentDialogCopy,
@@ -14,25 +15,38 @@ import {
   buildSurfaceLabels,
 } from "./dialog-copy";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  /** `from` — «Создать турнир на основе этого»: id of the source tournament. */
+  searchParams: Promise<{ from?: string }>;
+};
 
-export default async function OrganizedTournamentsPage({ params }: Props) {
+export default async function OrganizedTournamentsPage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const { from } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("tournamentsOrganized");
 
-  const [result, venueOptions, clubOptions, templatesResult] = await Promise.all([
+  const [result, venueOptions, clubOptions, templatesResult, cloneResult] = await Promise.all([
     loadOrganizedTournaments(),
     loadVenueOptions(),
     loadAdministrableClubs(),
     loadMyTemplates(),
+    from ? loadTournamentCloneDraft(from, t("list.copy_suffix")) : Promise.resolve(null),
   ]);
   if (!result.ok) {
     if (result.error === "not_authenticated") {
-      redirect(`/${locale}/login?next=/me/tournaments/organized`);
+      const next = from
+        ? `/${locale}/me/tournaments/organized?from=${encodeURIComponent(from)}`
+        : `/${locale}/me/tournaments/organized`;
+      redirect(`/${locale}/login?next=${encodeURIComponent(next)}`);
     }
     redirect(`/${locale}/login`);
   }
+  const cloneDraft =
+    cloneResult?.ok === true
+      ? { ...cloneResult.data, href: `/${locale}/tournaments/${cloneResult.data.source.id}` }
+      : null;
 
   const formatLabels = buildFormatLabels(t);
   const statusLabels = buildStatusLabels(t);
@@ -91,6 +105,8 @@ export default async function OrganizedTournamentsPage({ params }: Props) {
         venueOptions={venueOptions}
         clubOptions={clubOptions}
         templates={templatesResult.ok ? templatesResult.templates : []}
+        cloneDraft={cloneDraft}
+        cloneUnavailable={cloneResult != null && !cloneResult.ok}
         copy={copy}
       />
     </div>

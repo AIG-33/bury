@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Plus,
@@ -20,6 +20,7 @@ import {
   Inbox,
   BookmarkPlus,
   LayoutTemplate,
+  CircleAlert,
 } from "lucide-react";
 import { EmptyState } from "@/components/help/empty-state";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
@@ -29,6 +30,7 @@ import {
   type TournamentTemplatePayload,
 } from "@/lib/tournaments/template-schema";
 import type { TournamentBranding } from "@/lib/validators/tournament-branding";
+import type { TournamentCloneDraft } from "@/lib/tournaments/clone";
 import { deleteTournament, type TournamentRow, type VenueOption, type ClubOption } from "./actions";
 import type { TemplateRow } from "./template-actions";
 import { SaveTemplateDialog, TemplatePickerDialog } from "./template-dialogs";
@@ -74,6 +76,8 @@ export function OrganizedTournamentsClient({
   venueOptions,
   clubOptions,
   templates,
+  cloneDraft = null,
+  cloneUnavailable = false,
   copy,
 }: {
   locale: string;
@@ -81,15 +85,21 @@ export function OrganizedTournamentsClient({
   venueOptions: VenueOption[];
   clubOptions: ClubOption[];
   templates: TemplateRow[];
+  /** Prefill from «Создать турнир на основе этого» (`?from=<id>`). */
+  cloneDraft?: (TournamentCloneDraft & { href: string }) | null;
+  /** `?from=` pointed at a tournament the user can't view (or none). */
+  cloneUnavailable?: boolean;
   copy: OrganizedTournamentsCopy;
 }) {
   const t = useTranslations("tournamentsOrganized");
   const tTemplates = useTranslations("tournamentsOrganized.templates");
   const tErrors = useTranslations("tournamentsOrganized.errors");
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<TournamentDialogMode>("create");
+  const tClone = useTranslations("tournamentsOrganized.clone");
+  const pathname = usePathname();
+  const [open, setOpen] = useState(cloneDraft != null);
+  const [mode, setMode] = useState<TournamentDialogMode>(cloneDraft ? "clone" : "create");
   const [editing, setEditing] = useState<TournamentRow | null>(null);
-  const [prefill, setPrefill] = useState<TournamentForm | null>(null);
+  const [prefill, setPrefill] = useState<TournamentForm | null>(cloneDraft?.form ?? null);
   const [brandingPrefill, setBrandingPrefill] = useState<TournamentBranding | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -130,6 +140,11 @@ export function OrganizedTournamentsClient({
     };
   }
 
+  function closeDialog() {
+    setOpen(false);
+    // Drop `?from=` so a reload doesn't reopen the clone draft.
+    if (mode === "clone") router.replace(pathname as never);
+  }
   function openCreate() {
     setMode("create");
     setEditing(null);
@@ -205,6 +220,16 @@ export function OrganizedTournamentsClient({
 
   return (
     <>
+      {cloneUnavailable && (
+        <p
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-clay-200 bg-clay-50 px-3 py-2 text-sm text-clay-800"
+        >
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          {tClone("source_unavailable")}
+        </p>
+      )}
+
       <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
@@ -371,11 +396,16 @@ export function OrganizedTournamentsClient({
 
       <TournamentFormDialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeDialog}
         initial={initialForm}
         prefill={prefill}
         branding={brandingPrefill}
         mode={mode}
+        cloneSource={
+          mode === "clone" && cloneDraft
+            ? { id: cloneDraft.source.id, name: cloneDraft.source.name, href: cloneDraft.href }
+            : null
+        }
         locked={
           mode === "edit" && (editing?.status === "in_progress" || editing?.status === "finished")
         }

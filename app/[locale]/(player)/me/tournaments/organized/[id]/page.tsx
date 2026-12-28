@@ -15,6 +15,7 @@ import { buildTournamentDialogCopy } from "../dialog-copy";
 import { AdminsSection, type AdminsCopy } from "./admins-section";
 import { PrivacyControl, type PrivacyControlCopy } from "./privacy-control";
 import { EditTournamentButton } from "./edit-tournament-button";
+import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
 import { RegistrationLink, type RegistrationLinkCopy } from "./registration-link";
 import { TournamentBrandingSection } from "./branding-section";
 import { loadTournamentBranding } from "../branding-actions";
@@ -138,6 +139,13 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
               dialogCopy={dialogCopy}
               label={t("detail.edit")}
               lockedHint={locked ? t("detail.edit_locked_hint") : null}
+            />
+            <CloneTournamentLink
+              variant="pill"
+              locale={locale}
+              tournamentId={tournament.id}
+              authenticated
+              label={t("clone.cta")}
             />
             <Chip tone={statusTone}>{statusLabels[tournament.status]}</Chip>
             {!tournament.is_owner && <Chip tone="ball">{t("detail.co_organizer_badge")}</Chip>}

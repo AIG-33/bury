@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, X, MapPin, FileText, Paperclip, Trash2 } from "lucide-react";
+import { Loader2, X, MapPin, FileText, Paperclip, Trash2, CopyPlus } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import {
@@ -109,7 +109,7 @@ export type TournamentDialogCopy = {
   none: string;
 };
 
-export type TournamentDialogMode = "create" | "edit" | "duplicate" | "template";
+export type TournamentDialogMode = "create" | "edit" | "duplicate" | "template" | "clone";
 
 // Regulations document constraints — mirrored by the `tournament-files`
 // storage bucket (mime types + 10 MB limit enforced server-side).
@@ -140,6 +140,8 @@ type Props = {
    */
   branding?: TournamentBranding | null;
   mode?: TournamentDialogMode;
+  /** «Создать турнир на основе этого»: the tournament the prefill came from. */
+  cloneSource?: { id: string; name: string; href: string } | null;
   /**
    * The tournament is in progress / finished: format, discipline, seeding
    * and match rules are locked server-side, so the matching controls are
@@ -159,6 +161,7 @@ export function TournamentFormDialog({
   prefill,
   branding,
   mode = initial ? "edit" : "create",
+  cloneSource = null,
   locked = false,
   venueOptions,
   clubOptions,
@@ -167,6 +170,7 @@ export function TournamentFormDialog({
 }: Props) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const tLadder = useTranslations("tournamentsOrganized.ladder");
+  const tClone = useTranslations("tournamentsOrganized.clone");
   const [pending, startT] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fileUploading, setFileUploading] = useState(false);
@@ -261,7 +265,13 @@ export function TournamentFormDialog({
       const r =
         mode === "edit" && initial
           ? await updateTournament(initial.id, values)
-          : await createTournament(values, branding ?? undefined);
+          : await createTournament(
+              values,
+              branding ?? undefined,
+              mode === "clone" && cloneSource
+                ? { based_on_tournament_id: cloneSource.id }
+                : undefined,
+            );
       if (r.ok) onSaved(r.id);
       else setError(localizeActionError(tErrors, r.error));
     });
@@ -274,7 +284,9 @@ export function TournamentFormDialog({
         ? copy.duplicate_title
         : mode === "template"
           ? copy.template_title
-          : copy.create_title;
+          : mode === "clone"
+            ? tClone("dialog_title")
+            : copy.create_title;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-[max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]">
@@ -298,6 +310,27 @@ export function TournamentFormDialog({
               <p className="rounded-lg bg-ball-50 px-3 py-2 text-xs text-ball-900">
                 {copy.hints.locked_fields}
               </p>
+            )}
+            {mode === "clone" && cloneSource && (
+              <div className="flex gap-2 rounded-lg border border-grass-200 bg-grass-50 px-3 py-2 text-xs text-grass-900">
+                <CopyPlus className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  {tClone.rich("banner", {
+                    name: cloneSource.name,
+                    link: (chunks) => (
+                      <a
+                        href={cloneSource.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline underline-offset-2 hover:text-grass-700"
+                      >
+                        {chunks}
+                      </a>
+                    ),
+                  })}{" "}
+                  {tClone("banner_not_copied")}
+                </p>
+              </div>
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink-700">
@@ -531,9 +564,13 @@ export function TournamentFormDialog({
                 </label>
                 <input
                   type="date"
+                  required
                   {...form.register("starts_on")}
                   className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
                 />
+                {form.formState.errors.starts_on && (
+                  <p className="mt-1 text-xs text-clay-700">{tClone("starts_on_required")}</p>
+                )}
               </div>
 
               <div>
