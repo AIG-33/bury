@@ -7,6 +7,7 @@ import { formatShortDateRange } from "@/lib/dates/format";
 import {
   CLUB_SECTIONS_STORAGE_KEY,
   LT_CLUB_KEY,
+  NO_CLUB_KEY,
   groupTournamentsByClub,
   sectionWindow,
   type ClubGroup,
@@ -73,8 +74,26 @@ export async function ClubSections({
     <div className={mobile ? "space-y-3" : "space-y-4"}>
       {groups.map((g) => {
         const badge = clubs[g.key] ?? { name: g.key, logoUrl: null };
-        const win = sectionWindow(g, { maxPast: MAX_PAST, maxAhead: MAX_AHEAD });
         const total = g.past.length + g.current.length + g.upcoming.length;
+        if (g.key === NO_CLUB_KEY) {
+          const ahead = [...g.current, ...g.upcoming];
+          return (
+            <section
+              key={g.key}
+              className="rounded-[20px] border border-[rgba(20,60,30,0.1)] bg-white/80 px-3 pb-4 shadow-[0_1px_2px_rgba(20,60,30,0.04)] sm:px-4"
+            >
+              <div className="px-0.5 py-3">
+                <SectionHeader group={g} badge={badge} total={total} t={t} />
+              </div>
+              {g.past.length > 0 ? list(g.past) : null}
+              {g.past.length > 0 && ahead.length > 0 ? (
+                <NowLine label={t("now")} date={todayLabel} />
+              ) : null}
+              {ahead.length > 0 ? list(ahead) : null}
+            </section>
+          );
+        }
+        const win = sectionWindow(g, { maxPast: MAX_PAST, maxAhead: MAX_AHEAD });
         const allHref = clubHref(g.key);
         return (
           <ClubSection
@@ -163,7 +182,7 @@ function SectionHeader({
         {badge.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={badge.logoUrl} alt="" className="h-full w-full object-cover" />
-        ) : group.key === LT_CLUB_KEY || group.key === "other" ? (
+        ) : group.key === LT_CLUB_KEY || group.key === NO_CLUB_KEY ? (
           <Trophy className="h-5 w-5" />
         ) : (
           initialsOf(badge.name)
