@@ -1,4 +1,4 @@
-import { ScoreboardIcon, TennisBallIcon } from "./m-icons";
+import { ScoreboardIcon } from "./m-icons";
 import { Home, LayoutGrid, Trophy } from "lucide-react";
 
 // =============================================================================
@@ -50,7 +50,9 @@ function TabBarBone() {
             className="absolute -top-[30px] grid h-[54px] w-[54px] place-items-center rounded-full border-[3px] border-white text-grass-900 shadow-[0_10px_24px_rgba(163,203,56,0.55)]"
             style={{ background: "linear-gradient(135deg,#D4F16C,#B7E23F)" }}
           >
-            <TennisBallIcon className="h-[25px] w-[25px]" />
+            <span className="font-mono text-[19px] font-bold leading-none tracking-[-1px]">
+              6:4
+            </span>
           </span>
           <Bone className="h-2 w-9 rounded" />
           <span className="h-[3px] w-[3px]" />

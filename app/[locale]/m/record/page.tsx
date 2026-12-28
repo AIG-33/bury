@@ -12,10 +12,14 @@ import { RecordScore } from "./record-score";
 // automatic result banner with the ±ELO forecast, save CTA at the bottom.
 // =============================================================================
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ mode?: string }>;
+};
 
-export default async function MobileRecordPage({ params }: Props) {
+export default async function MobileRecordPage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const live = (await searchParams).mode === "live";
   setRequestLocale(locale);
   const t = await getTranslations("mobile");
   const tLive = await getTranslations("liveScore");
@@ -24,7 +28,7 @@ export default async function MobileRecordPage({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login?next=/${locale}/m/record`);
+  if (!user) redirect(`/${locale}/login?next=/${locale}/m/record${live ? "?mode=live" : ""}`);
 
   const { data: profile } = (await supabase
     .from("profiles")
@@ -42,6 +46,7 @@ export default async function MobileRecordPage({ params }: Props) {
   return (
     <>
       <RecordScore
+        live={live}
         me={{
           name: profile?.display_name ?? null,
           avatar: profile?.avatar_url ?? null,
@@ -73,6 +78,12 @@ export default async function MobileRecordPage({ params }: Props) {
           minus: t("record.minus"),
           plus: t("record.plus"),
           live_cta: tLive("record_live_cta"),
+          live_title: t("record.live_title"),
+          live_hint: t("record.live_hint"),
+          live_start: t("record.live_start"),
+          format_eyebrow: t("record.format_eyebrow"),
+          need_opponent: t("record.need_opponent"),
+          need_score: t("record.need_score"),
         }}
       />
       <MTabBar labels={getMobileTabLabels(t)} playLabels={getMobilePlayLabels(t)} authed />

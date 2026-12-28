@@ -35,9 +35,9 @@
     "result_L": "L"
   },
   "openMatches": {
-    "title": "Open matches",
+    "title": "Who wants to play",
     "subtitle": "Find a tennis sparring partner: players post when and where they want to play, you apply, and you agree on the details.",
-    "create_cta": "Post an open match",
+    "create_cta": "Create an invitation",
     "guest_cta": "Sign in to post",
     "empty_title": "No open invites right now",
     "empty_body": "Open matches are how amateurs find sparring partners by time, venue and level. When the feed is quiet, posting your own invite is the fastest way to get a match — or browse tournaments and coaches while you wait.",
@@ -60,7 +60,7 @@
     "slots_needed": "Looking for {count, plural, one {# opponent} other {# opponents}}",
     "looking_for": "Looking for an opponent",
     "looking_for_any": "Looking for an opponent · any level",
-    "host_label": "Host",
+    "host_label": "Posted by",
     "slots_short": "{count, plural, one {# slot} other {# slots}}",
     "filters": {
       "title": "Filters",
@@ -82,9 +82,9 @@
       "expired": "Expired"
     },
     "create": {
-      "title": "New open match",
+      "title": "Invitation to play",
       "subtitle": "Post an invitation — opponents arrive faster than you'd think.",
-      "back": "Back to open matches",
+      "back": "Back to invitations",
       "fields": {
         "venue": "Venue",
         "venue_optional": "Venue",
@@ -252,14 +252,14 @@
   "myMatches": {
     "title": "My matches",
     "subtitle": "Friendly matches outside tournaments. Both players confirm the score before Elo moves.",
-    "quick_register_cta": "Register played match",
+    "quick_register_cta": "Record a played match",
     "whatsapp_prefill": "Hi {name}! Quick check on our last match — score still right?",
     "help": {
       "why": "Universal Elo only feels fair when every result is verified. This page is the verification step for matches you and a friend played outside a tournament.",
       "what": {
-        "1": "Hit “Register played match” to log a match you've already finished. Pick the opponent, enter the score, you're done.",
+        "1": "Press “Record a played match”: pick the opponent and enter the score.",
         "2": "Your opponent then sees the match here under “Awaiting your confirmation” and either confirms (Elo updates instantly) or disputes it.",
-        "3": "Matches accepted via Find a Player but not yet played show up under “Scheduled” — enter the score there once you've played.",
+        "3": "Accepted match invitations appear under “Scheduled” — enter the score there after you play.",
         "4": "Disputes simply clear the score so the other side can re-enter it. Cancelled matches don't change Elo."
       },
       "result": {
@@ -295,8 +295,8 @@
       }
     },
     "history_link": {
-      "title": "Match history & Elo changes",
-      "subtitle": "Every completed match and the Elo +/- you got from it now lives on the \"My rating\" page."
+      "title": "Match history",
+      "subtitle": "All played matches and how each changed your rating — on “My rating”."
     },
     "empty": {
       "awaiting_my_title": "Nothing to confirm",
@@ -304,9 +304,9 @@
       "awaiting_them_title": "All caught up",
       "awaiting_them_body": "Scores you reported and that the opponent still needs to confirm appear here.",
       "scheduled_title": "No upcoming matches",
-      "scheduled_body": "Accept a proposal in Find a Player or register a played match to populate this list.",
-      "everything_title": "Quiet on the courts",
-      "everything_body": "Once you and a friend play and log a match, it shows up here."
+      "scheduled_body": "Arrange a game in “Find a Player” — the match appears here.",
+      "everything_title": "No matches yet",
+      "everything_body": "Record a match you've played and it shows up here."
     },
     "card": {
       "won": "Won",
@@ -316,7 +316,7 @@
       "whatsapp": "WhatsApp",
       "awaiting_my_confirmation_hint": "The opponent reported this score. Confirm to apply Elo, or dispute to ask them to re-enter it.",
       "awaiting_their_confirmation_hint": "Waiting for the opponent to confirm the score you submitted.",
-      "confirm_and_apply": "Confirm & apply Elo",
+      "confirm_and_apply": "Confirm the score",
       "dispute": "Dispute",
       "rewrite_result": "Rewrite result",
       "report_result": "Enter result",
@@ -332,8 +332,8 @@
       "live_score": "Keep live score"
     },
     "quick": {
-      "title": "Register played match",
-      "subtitle": "Log a friendly match you've already finished. The other side will need to confirm before Elo moves.",
+      "title": "Record a played match",
+      "subtitle": "A friendly you've already played. Your opponent confirms the score, then the rating updates.",
       "format": "Format",
       "format_singles": "Singles",
       "format_doubles": "Doubles",
@@ -346,7 +346,7 @@
       "opponent_none": "No matching players visible to you.",
       "opponent_selected": "Selected: {name}",
       "played_at": "Played at",
-      "played_at_hint": "Leave empty to use “now”.",
+      "played_at_hint": "Leave empty if you just played.",
       "sets": "Score by sets",
       "you": "You",
       "your_pair": "Your pair",
@@ -1123,7 +1123,7 @@
   },
   "login": {
     "title": "Welcome on court",
-    "subtitle": "Sign in with Google, Apple, or your email and password.",
+    "subtitle": "With Google, Apple, or e-mail and password.",
     "email": "Email",
     "password": "Password",
     "cta_password": "Sign in",
@@ -1133,7 +1133,7 @@
     "sent": "Check your inbox",
     "help_signup_confirm": "We sent a confirmation link to your email. Open it to activate the account.",
     "error": "Failed",
-    "tab_password": "Password",
+    "tab_password": "Sign in",
     "tab_signup": "Sign up",
     "forgot": "Forgot password?",
     "forgot_sent_title": "Check your inbox",
@@ -1304,17 +1304,17 @@
   },
   "quiz": {
     "title": "Your starting rating",
-    "subtitle": "A quick quiz (2 minutes) to estimate your level. Your first 10 matches will fine-tune it with extra weight.",
+    "subtitle": "10 short questions to set your starting rating. It doesn't have to be exact: your first matches will correct it quickly.",
     "help": {
       "why": "Every player needs a starting point. Estimating from answers beats starting from zero.",
       "what": {
         "1": "Answer honestly — the system adapts anyway.",
         "2": "You can go back and change answers before submitting.",
-        "3": "After submit, you'll see your rating in the top-right corner."
+        "3": "At the end you'll see your starting rating."
       },
       "result": {
-        "1": "We'll set your initial Elo (range 800–2200).",
-        "2": "We'll enable a “provisional” period — first 10 matches count more."
+        "1": "We'll set your starting rating between 800 and 2200.",
+        "2": "Your first 10 matches move the rating more than usual so it becomes accurate faster."
       }
     },
     "ui": {
@@ -1323,32 +1323,32 @@
       "submit": "Submit",
       "submitting": "Calculating…",
       "step": "Question",
-      "required": "This question is required.",
+      "required": "Answer this question to continue.",
       "error": "Error",
-      "choose": "Type your answer"
+      "choose": "Enter a number"
     },
     "done": {
-      "title": "Your start",
+      "title": "Your starting rating",
       "body": "Your first 10 matches count with extra weight — the system will quickly correct your true level.",
-      "cta": "See my rating"
+      "cta": "Continue"
     },
     "import_lt_banner": {
       "title": "Already play in Liga Tennisa?",
-      "body": "Skip the quiz: we'll pull your rating and tier from ligatennisa.com in 30 seconds."
+      "body": "You can skip the quiz: we'll take your rating from ligatennisa.com in 30 seconds."
     }
   },
   "onboardingHome": {
     "title": "Your starting rating",
-    "subtitle": "Find yourself in Liga Tennisa or take a short quiz — then straight to the game.",
+    "subtitle": "The rating helps match you with players of your level. We'll take it from Liga Tennisa or estimate it with a short quiz.",
     "help": {
-      "why": "Without a starting Elo we can't score matches — every player needs a baseline. We offer two paths: answer 5 quick questions, or import your existing rating from the amateur league at ligatennisa.com.",
+      "why": "A rating (Elo) is a number that shows a player's strength. It needs a starting point before matches can change it: answer 10 questions or take your rating from the amateur league ligatennisa.com.",
       "what": {
         "1": "Quiz — for players who never registered with an amateur league; we estimate the rating and refine it during the first 10 matches.",
         "2": "Liga Tennisa import — for players who already have a profile on ligatennisa.com; we copy Elo, tier and basic profile fields.",
         "3": "Either path runs only once. After that, your Elo evolves with our matches alone."
       },
       "result": {
-        "1": "Your profile starts in 'provisional' mode for 10 matches — Elo moves faster while we calibrate.",
+        "1": "For the first 10 matches the rating moves faster to catch up with your real level.",
         "2": "You'll show up in find-opponent immediately and can book coach sessions."
       }
     },
@@ -1367,12 +1367,12 @@
     "done": {
       "title": "Rating imported!",
       "body": "Your starting Elo is {elo}. From now on it changes with every played match.",
-      "cta": "To my rating"
+      "cta": "Continue"
     },
     "or": "or",
     "quiz_hint": "No Liga Tennisa profile?",
     "quiz_cta": "Take the quiz",
-    "skip": "Skip, set up later",
+    "skip": "Skip",
     "source_note": "Rating source:",
     "coach_note": "Coaches can import their rating too — students see it as a credibility signal."
   },
@@ -1775,7 +1775,8 @@
         "unattributed": "Change not tied to a match: we have no played matches in this period",
         "not_found": "Match not found in the feed"
       }
-    }
+    },
+    "eyebrow": "Player · Rating"
   },
   "find": {
     "title": "Find a player",
@@ -2124,7 +2125,8 @@
         "bad_mime": "Unsupported format. Use JPG, PNG, WebP or GIF.",
         "requirements": "JPG / PNG / WebP / GIF, up to 2 MB."
       }
-    }
+    },
+    "form_matches": "{n, plural, one {# match} other {# matches}}"
   },
   "venuesCatalog": {
     "title": "Venues",
@@ -2584,13 +2586,13 @@
       "why": "Any registered user can organize a tournament: pick a format, collect applications and approve the field. Here you'll find every tournament where you're the organizer.",
       "what": {
         "1": "Create a tournament — format, match rules, venues, date. Or duplicate any past one to relaunch it on new dates (handy for recurring series).",
-        "2": "Make it public so players see it on /tournaments and submit applications.",
+        "2": "Make it public — players find it in “Tournaments” and apply.",
         "3": "Open the tournament page: review incoming applications and approve the players you want in the bracket. You can also add players directly without an application.",
-        "4": "Once the field is set — generate the bracket and enter scores."
+        "4": "When the field is ready, create the draw and enter scores."
       },
       "result": {
         "1": "Only approved players land in the bracket — nobody fills a slot without your say-so.",
-        "2": "Every match feeds Elo and the global /matches feed automatically (when the tournament is public)."
+        "2": "Rated tournament matches change players' ratings; a public tournament's matches also appear in the “Matches” feed."
       }
     },
     "branding": {
@@ -2661,11 +2663,12 @@
       "save": "Save branding",
       "saving": "Saving…",
       "saved": "Saved",
-      "error": "Couldn't save"
+      "error": "Couldn't save",
+      "preview_button": "Apply"
     },
     "list": {
       "empty_title": "You haven't organized a tournament yet",
-      "empty_description": "Create your first tournament — best-of-3, single elimination is a great start.",
+      "empty_description": "Pick a format, date and venue — it takes a couple of minutes. The tournament is saved as a draft first, players won't see it.",
       "empty_cta": "Create tournament",
       "add": "Create tournament",
       "edit": "Edit",
@@ -2677,10 +2680,10 @@
       "open": "Open",
       "co_organizer": "Co-organizer",
       "no_surface": "Surface n/a",
-      "participants_count": "{n}/{max, plural, =0 {∞} other {#}} players",
+      "participants_count": "{max, plural, =0 {Players: {n}} other {Players: {n} of #}}",
       "entry_fee_free": "Free",
       "entry_fee_byn": "{n} BYN",
-      "pending_badge": "{n} applications"
+      "pending_badge": "New applications: {n}"
     },
     "formats": {
       "single_elimination": "Single elimination",
@@ -2709,12 +2712,12 @@
       "carpet": "Carpet"
     },
     "draw_methods": {
-      "rating": "By Elo (top seeds protected)",
-      "random": "Random (deterministic)",
-      "manual": "Manual (use seed numbers)"
+      "rating": "By rating (strong players meet later)",
+      "random": "Random",
+      "manual": "Manual (I set the order myself)"
     },
     "privacy": {
-      "club": "Club only",
+      "club": "Participants only",
       "public": "Public (open to all)"
     },
     "application_modes": {
@@ -2723,24 +2726,24 @@
     },
     "privacy_control": {
       "status_label": "Visibility:",
-      "club_hint": "only participants and the owner can see the bracket and results.",
-      "public_hint": "visible to everyone; completed matches feed into /matches.",
-      "publish_button": "Publish results",
-      "unpublish_button": "Make club-only",
+      "club_hint": "nobody else sees the page or the results.",
+      "public_hint": "everyone sees the page and the results.",
+      "publish_button": "Make public",
+      "unpublish_button": "Limit to participants",
       "publishing": "Publishing…",
-      "hidden_results_title": "This tournament's results are visible to club members only",
-      "hidden_results_body": "Visibility is currently set to Club only. Switch it to Public to surface completed matches in the global /matches feed and on the public tournament page.",
-      "visible_results_title": "Results are published automatically",
-      "visible_results_body": "Every match marked Completed shows up in the global /matches feed and on the public tournament page right away. Just enter the score with the Score button on each match card.",
+      "hidden_results_title": "Only participants can see this tournament",
+      "hidden_results_body": "Make it public to list it in “Tournaments” and show played matches in the “Matches” feed.",
+      "visible_results_title": "Everyone can see this tournament",
+      "visible_results_body": "Enter a score with the match's “Score” button — it shows on the tournament page and in the “Matches” feed right away.",
       "view_public": "Open public page"
     },
     "status_control": {
-      "draft_title": "This tournament is a draft",
-      "draft_body": "Players can't apply yet and the tournament doesn't show up in the public catalogue. Open registration once everything is ready.",
+      "draft_title": "Draft — only you can see it",
+      "draft_body": "Players can't apply yet. Check the settings and open registration when everything is ready.",
       "open_registration": "Open registration",
       "opening": "Opening…",
       "registration_title": "Registration is open",
-      "registration_body": "Players can apply, and a public tournament is listed in the catalogue. Generating the draw will automatically move the tournament to In progress.",
+      "registration_body": "Players are applying. Once the field is set, create the draw, groups or first round below — the tournament switches to “In progress” by itself.",
       "revert_to_draft": "Revert to draft",
       "reverting": "Reverting…",
       "revert_confirm": "Revert this tournament to draft? It will disappear from the public catalogue and players won't be able to submit new applications. Existing applications are kept.",
@@ -2750,7 +2753,7 @@
       "reopen_confirm": "Reopen registration? The application deadline is cleared: players can apply until the start while places are left.",
       "reopen_full_hint": "All places are taken. To accept applications again, raise the participant limit in the tournament settings.",
       "registration_closed_title": "Registration closed",
-      "registration_closed_body": "No new applications: the deadline has passed or all places are taken. You can still change the roster manually; the draw moves the tournament to “In progress”."
+      "registration_closed_body": "No new applications: the deadline has passed or all places are taken. You can still change the roster; creating the draw, groups or first round starts the tournament."
     },
     "errors": {
       "registration_full": "All places are taken — raise the participant limit in the tournament settings first.",
@@ -2849,7 +2852,7 @@
       "best_of_3": "Best of 3 sets",
       "best_of_5": "Best of 5 sets",
       "single_set": "Single set",
-      "pro_set": "Pro set (first to N games)",
+      "pro_set": "One long set (to N games)",
       "first_to_games": "First to N games",
       "timed": "Timed match"
     },
@@ -2904,38 +2907,38 @@
         "name": "Name",
         "description": "Description",
         "format": "Format",
-        "discipline": "Discipline",
+        "discipline": "Singles or doubles",
         "surface": "Surface",
         "starts_on": "Start date",
         "start_time": "Start time",
         "ends_on": "Ends on",
-        "registration_deadline": "Registration deadline",
-        "max_participants": "Max participants",
+        "registration_deadline": "Accept applications until",
+        "max_participants": "Maximum participants",
         "entry_fee": "Entry fee",
         "entry_fee_currency": "BYN",
         "venues": "Venues",
         "club": "Club",
-        "privacy": "Visibility",
-        "application_mode": "Application approval",
-        "draw_method": "Default seeding",
+        "privacy": "Who can see it",
+        "application_mode": "How to accept applications",
+        "draw_method": "How to place players",
         "prizes": "Prizes",
         "match_rules": "Match rules",
         "set_target": "Games per set",
         "target_games": "Games to win",
         "minutes": "Minutes",
-        "no_ad": "No-ad scoring",
+        "no_ad": "Deciding point at deuce (no-ad)",
         "super_tiebreak": "Super-tiebreak instead of decider",
         "set_tiebreak_at": "Tiebreak at games"
       },
       "hints": {
-        "format": "Single elimination is supported in MVP; other formats are coming soon.",
+        "format": "Single elimination — lose and you're out. Round robin — everyone plays everyone. Groups + playoff — groups first, then knockout. Mexicano — partners change every round.",
         "discipline": "Doubles tournament: entries are registered as pairs, seeded by the average doubles Elo, and results feed the doubles rating. The discipline is locked once participants exist.",
-        "privacy": "Public tournaments appear in /me/tournaments → Open registrations for any player.",
+        "privacy": "A public tournament is listed in “Tournaments” and anyone can apply. A private one is visible only to its participants and organizers.",
         "application_mode": "\"Manually\" — every application waits for your approval. \"Automatically\" — a player joins the field right away while registration is open and seats remain.",
-        "draw_method": "How to assign positions in the bracket. You can override per draw.",
+        "draw_method": "Who meets whom in the first round. You can change it before creating the draw.",
         "match_rules": "Defines how a single match is played. Used as a default; you can override per match later.",
         "coming_soon": "coming soon",
-        "start_time": "Local time, Europe/Minsk. Leave empty if the start time is still TBD.",
+        "start_time": "Minsk time. Leave empty if not decided yet.",
         "entry_fee": "How much each player pays to enter. Leave empty or 0 to mark the tournament as free.",
         "venues": "Pick one or more venues — e.g. group stage at venue A, finals at venue B. The catalogue is curated by the club admin.",
         "venues_empty_catalogue": "No venues in the catalogue yet. Ask your admin to add at least one.",
@@ -2973,7 +2976,7 @@
       "approving": "Approving…",
       "rejecting": "Rejecting…",
       "reapprove": "Restore",
-      "add_directly_hint": "You can add a player directly (no application needed). They'll go straight into the approved roster.",
+      "add_directly_hint": "Or add a player yourself, no application needed — they join the field right away.",
       "mode_hint_auto": "Applications are confirmed automatically: players join the roster right away while seats remain. You can change this in the tournament settings.",
       "mode_hint_manual": "You confirm every application: each one waits for your Approve or Reject decision. You can change this in the tournament settings.",
       "select_button": "Select",
@@ -2987,7 +2990,7 @@
       "withdraw_button": "Withdraw",
       "withdrawing": "Withdrawing…",
       "withdraw_confirm_group": "Withdraw “{name}” from the tournament? Unplayed matches to be deleted: {n}. Played matches and their Elo impact are preserved, but the participant drops out of the group standings.",
-      "withdraw_confirm_bracket": "Withdraw “{name}” from the tournament? They will be flagged as withdrawn; bracket matches stay untouched — award their opponent a walkover via the “Score” button.",
+      "withdraw_confirm_bracket": "Withdraw “{name}” from the tournament? They'll be marked as withdrawn and the draw stays as is — give their opponent the win via “Score” → “No-show or unfinished”.",
       "withdraw_confirm_ladder": "Withdraw «{name}» from the tournament? They are left out of the next rounds; points already played stay in the table. If they are in an unplayed match of the current round, put a resting player or a substitute in their place with «Swap players» on that court."
     },
     "bracket": {
@@ -2995,12 +2998,12 @@
       "playoff_title": "Playoff",
       "playoff_pending": "The playoff bracket appears here once the group stage is closed.",
       "third_place_label": "3rd-place match",
-      "generate": "Generate bracket",
+      "generate": "Create the draw",
       "generating": "Generating…",
       "regenerate_warning": "A bracket already exists. Generating again will erase all current matches. Continue?",
-      "no_matches": "No bracket yet. Add at least 2 participants and click Generate.",
-      "not_supported": "This format will be available in a future iteration. For now, use single elimination.",
-      "draw_method": "Seeding",
+      "no_matches": "No draw yet. Add at least 2 participants and press “Create the draw” — the tournament starts.",
+      "not_supported": "The draw isn't available for this format yet. Pick single elimination, round robin or groups + playoff.",
+      "draw_method": "How to place players",
       "round": "Round",
       "round_label": "Round {n} / {total}",
       "stage_final": "Final",
@@ -3009,9 +3012,9 @@
       "stage_round_of_16": "Round of 16",
       "stage_round_of_32": "Round of 32",
       "bye": "Bye",
-      "tbd": "TBD",
+      "tbd": "To be decided",
       "edit_score": "Score",
-      "live_score": "Live score",
+      "live_score": "Keep score",
       "change_score": "Change score",
       "reset_score": "Reset result",
       "reset_confirm": "Reset this match result? The match returns to \"not played\": the score is erased, applied Elo (including club ratings) is rolled back, and the winner is removed from the next playoff round. If the next match has already been played, reset that one first.",
@@ -3023,27 +3026,27 @@
       "outcome_label": "Outcome",
       "outcomes": {
         "completed": "Completed",
-        "walkover_p1": "Walkover (top wins)",
-        "walkover_p2": "Walkover (bottom wins)",
-        "retired_p1": "Retired (top retired)",
-        "retired_p2": "Retired (bottom retired)",
-        "dsq_p1": "DSQ (top)",
-        "dsq_p2": "DSQ (bottom)"
+        "walkover_p1": "Bottom no-show — top wins",
+        "walkover_p2": "Top no-show — bottom wins",
+        "retired_p1": "Top retired — bottom wins",
+        "retired_p2": "Bottom retired — top wins",
+        "dsq_p1": "Top disqualified — bottom wins",
+        "dsq_p2": "Bottom disqualified — top wins"
       },
       "add_set": "Add set",
       "remove_set": "remove",
       "set": "Set",
       "quick_scores": "Quick score",
-      "special_result": "Other result",
+      "special_result": "No-show or unfinished",
       "error": "Error",
       "insufficient_players": "Need at least 2 participants to draw a bracket.",
       "edit_players": "Players",
       "edit_players_hint": "Replace a player in this pair by hand: pick a tournament participant for the top or bottom slot. The empty value clears the slot (TBD). Only available for unplayed matches.",
-      "slot_empty": "— empty (TBD) —"
+      "slot_empty": "— empty place —"
     },
     "groups": {
       "title": "Group stage",
-      "setup_help": "Split approved players into groups. Each group plays a round-robin; top-N from every group then advance to the playoff bracket.",
+      "setup_help": "Split players into groups: everyone in a group plays everyone, the best go through to the playoff.",
       "groups_count_label": "Number of groups",
       "manual_title": "Manual group assignment",
       "manual_help": "Place every approved participant into a group — the groups and matches are only created once you confirm. A pair is assigned to a group as a whole.",
@@ -3070,17 +3073,17 @@
       "matches": "Matches",
       "no_matches": "Matches appear after players are distributed into groups.",
       "standings": "Standings",
-      "close_groups_title": "Close groups → start playoff",
+      "close_groups_title": "Group stage done → start the playoff",
       "close_groups_help": "When every group match is in, pick the playoff stage and how many players advance from each group. Top finishers cross-seed into the bracket.",
       "advance_per_group_label": "Advance per group",
       "extra_qualifiers_label": "Best next-placed",
-      "extra_qualifiers_help": "On top of the top-N from every group, the best of the next-placed players also qualify (e.g. the \"best runner-up\"). They are compared across groups by the same metrics as the standings: wins → set difference → game difference. They are seeded last and avoid group opponents in round 1 where possible.",
+      "extra_qualifiers_help": "Besides the top places, the best of the next place (e.g. the “best second”) can go through. Compared by wins, then set and game difference.",
       "playoff_size_label": "Playoff stage",
       "close_groups_cta": "Start playoff",
       "closing": "Starting…",
       "qualifiers_summary": "Groups: {groups}, advance per group: {n} → playoff of {size}.",
       "qualifiers_summary_extra": "Groups: {groups}, advance per group: {n} + best next-placed: {k} → playoff of {size}.",
-      "playoff_too_small": "Playoff size is smaller than the total number of qualifiers. Bump the stage or reduce top-N.",
+      "playoff_too_small": "The playoff is too small for everyone going through. Pick a larger stage or fewer qualifiers.",
       "groups_pending": "Finish every group match first — then you can close the groups.",
       "reclose_playoff": "Re-seed the playoff",
       "reclose_playoff_warning": "The current playoff bracket will be dropped and re-seeded from the group results (with the selected stage and top-N). Possible only while no playoff score has been entered. Continue?"
@@ -3122,12 +3125,12 @@
         "why": "This is where you review applications, lock the field, control visibility and enter scores. Players see your changes instantly.",
         "what": {
           "1": "In the Applications block, approve or reject each request — only approved players will land in the bracket.",
-          "2": "When the field is set, pick a seeding method and click Generate bracket.",
-          "3": "After each match, enter the score — Elo recalculates automatically, and the match shows up in /matches when visibility is Public."
+          "2": "When the field is ready, choose how to place players and press “Create the draw”.",
+          "3": "After each match enter the score — ratings update by themselves, and a public tournament's match appears in the “Matches” feed."
         },
         "result": {
           "1": "The roster is locked: nobody steps onto a court without your approval.",
-          "2": "A finished bracket — or round-robin standings — is a single source of truth for everyone."
+          "2": "One draw or table for everyone: players see exactly what you see."
         }
       }
     },
@@ -3138,7 +3141,7 @@
       "copied": "Copied",
       "open": "Open",
       "hint_draft": "The tournament is a draft — applications are closed. Open registration above to make the link work.",
-      "hint_club": "The tournament is club-only — the link opens only for participants and club members. Make it public to accept applications from everyone.",
+      "hint_club": "Only participants can see the tournament — the link will not open for anyone else. Make it public to accept applications from everyone.",
       "hint_ready": "Registration is open — players can apply via the link.",
       "hint_closed": "Registration is closed — the link opens the tournament page in view-only mode."
     },
@@ -3193,7 +3196,7 @@
       "schedule_overrun": "Doesn't fit the booking until {end} — reduce the number or length of rounds."
     },
     "ladderRun": {
-      "live": "Live score",
+      "live": "Keep score",
       "title": "Mexicano",
       "help": {
         "why": "This is where the event runs: the system places players on courts and builds the pairs for every round, you enter the scores. Winners move a court up and losers a court down, so by the end players of the same level meet each other.",
@@ -3393,9 +3396,9 @@
     "no_next_match": "Nothing scheduled yet — bracket may still be in the works.",
     "vs": "vs",
     "by_organizer": "Organized by",
-    "pending_badge": "{n} apps",
+    "pending_badge": "New applications: {n}",
     "open_organizer": "Manage",
-    "seats": "{n}/{max, plural, =0 {∞} other {#}} seats",
+    "seats": "{max, plural, =0 {Players: {n}} other {Places taken: {n} of #}}",
     "error": "Error",
     "discipline_doubles": "Doubles",
     "partner_picker": {
@@ -4074,7 +4077,7 @@
             "steps": [
               "“Tournaments” → “Create”.",
               "Walk the wizard: basics → format → match rules → participants → confirm.",
-              "Tap “Generate draw” — the system seeds participants by rating.",
+              "Tap “Create the draw” — the system seeds participants by rating.",
               "Supported: Single Elimination and Round Robin.",
               "Enter the score after each match: the winner advances automatically (or the RR table updates)."
             ]
@@ -4249,7 +4252,7 @@
     },
     "empty": {
       "title": "No tournaments here yet",
-      "description": "Try a different tab — or, if you're a coach, create one in your dashboard.",
+      "description": "Try a different tab — or create your own: any player can.",
       "cta": "Open my tournaments"
     },
     "entry_fee_free": "Free",
@@ -4278,9 +4281,9 @@
       "group_col_games": "Games",
       "matches_title": "Matches",
       "bracket_title": "Playoff bracket",
-      "bracket_tbd": "TBD",
+      "bracket_tbd": "To be decided",
       "bracket_bye": "Bye",
-      "draw_empty_title": "Draw not generated yet",
+      "draw_empty_title": "No draw yet",
       "draw_empty_body": "Matches will appear here as soon as the organizer starts the tournament. Registered players will be notified.",
       "matches_count": "{n, plural, one {# match} other {# matches}}",
       "round_short": "R",
@@ -4325,14 +4328,14 @@
         "rejected": "Your previous application was rejected. You can apply again."
       },
       "help": {
-        "why": "A read-only public view of one tournament — players, bracket, scores, results.",
+        "why": "The tournament page: who plays, who meets whom, scores and results.",
         "what": {
-          "1": "See who's seeded where and follow the draw round-by-round.",
-          "2": "Check live scores once matches kick off.",
+          "1": "See the draw: who plays whom and who went through.",
+          "2": "Follow match scores once the tournament starts.",
           "3": "Share the link — no login required to view."
         },
         "result": {
-          "1": "Pros and parents alike can follow along without an account."
+          "1": "Friends and family can follow along without an account."
         }
       },
       "reg_closed": "Registration closed",
@@ -5115,7 +5118,8 @@
         "save": "Save branding",
         "saving": "Saving…",
         "saved": "Saved",
-        "error": "Couldn't save"
+        "error": "Couldn't save",
+        "preview_button": "Join the club"
       },
       "page": {
         "title": "Public page",
@@ -5440,7 +5444,7 @@
     "tabs": {
       "feed": "Home",
       "tournaments": "Tournaments",
-      "play": "Play",
+      "play": "Score",
       "matches": "Matches",
       "more": "More"
     },
@@ -5449,8 +5453,8 @@
       "chip_sparring": "Sparring",
       "chip_tournaments": "Tournaments",
       "chip_elo": "ELO rating",
-      "proof": "{players}+ players · {clubs} clubs online",
-      "login_email": "Sign in with e-mail or phone",
+      "proof": "{players}+ players · {clubs, plural, one {# club} other {# clubs}}",
+      "login_email": "Sign in with e-mail",
       "oauth_apple": "Sign in with Apple",
       "or": "or",
       "new_here": "New here?",
@@ -5464,7 +5468,7 @@
       "oauth_error_detail": "Details:"
     },
     "home": {
-      "greeting": "Welcome back,",
+      "greeting": "Hi,",
       "player_fallback": "Player",
       "notifications": "Notifications",
       "elo_label": "ELO · SINGLES",
@@ -5506,7 +5510,7 @@
       "club_rank_line": "#{rank} in club",
       "upcoming_match": "Match · {name}",
       "time_tbd": "time TBD",
-      "live_eyebrow": "Matches now",
+      "live_eyebrow": "Matches around now",
       "live_all": "All matches",
       "live_empty_title": "No matches right now",
       "live_empty_body": "Upcoming and just-finished matches show up here. The full feed is on the Matches tab.",
@@ -5536,7 +5540,7 @@
       "lt_not_linked_cta": "Link account",
       "won": "Win",
       "lost": "Loss",
-      "walkover": "W/O",
+      "walkover": "no-show",
       "retired": "retired",
       "vs": "vs",
       "with_partner": "with {name}",
@@ -5620,8 +5624,8 @@
       "status_upcoming": "Starting soon",
       "status_finished": "Finished",
       "status_cancelled": "Cancelled",
-      "mine_pending": "Applied",
-      "mine_rejected": "Rejected",
+      "mine_pending": "Application pending",
+      "mine_rejected": "Application declined",
       "mine_withdrawn": "Withdrawn",
       "mine_next_match": "Next match: {opponent}",
       "section_registration": "Open for registration",
@@ -5649,7 +5653,7 @@
       "seg_draw": "Matches",
       "seg_info": "Info",
       "bracket_title": "Playoff",
-      "bracket_tbd": "TBD",
+      "bracket_tbd": "To be decided",
       "bracket_bye": "Bye",
       "no_players_title": "No entries yet",
       "no_players_body": "Be the first — tap “Apply” below.",
@@ -5663,7 +5667,7 @@
       "group_col_losses": "L",
       "group_col_sets": "Sets",
       "free_slots": "{count, plural, one {# spot still free} other {# spots still free}}",
-      "no_draw_title": "Draw not generated yet",
+      "no_draw_title": "No draw yet",
       "no_draw_body": "Matches will appear here as soon as the organizer starts the tournament. Registered players will be notified.",
       "round_label": "Round {round}",
       "stage_final": "Final",
@@ -5688,7 +5692,7 @@
       "cta_fee_label": "Entry",
       "cta_apply": "Apply",
       "cta_login": "Sign in to register",
-      "cta_pending": "Application sent",
+      "cta_pending": "Application sent, awaiting reply",
       "cta_approved": "You're in",
       "cta_closed": "Registration closed",
       "cta_owner": "You're the organizer",
@@ -5712,12 +5716,13 @@
       "empty_near_title": "No clubs nearby",
       "empty_near_body": "Set your city in the profile or browse all clubs.",
       "empty_all_title": "No clubs found",
-      "empty_all_body": "Try a different search — or create your own club on the website."
+      "empty_all_body": "Try a different search — or create your own club on the website.",
+      "avg_elo": "top-5 rating"
     },
     "club": {
       "stat_members": "members",
-      "stat_avg_elo": "avg ELO",
-      "stat_top5": "Top-5",
+      "stat_avg_elo": "avg rating",
+      "stat_top5": "top 5",
       "stat_coaches": "coaches",
       "stat_active": "active",
       "stat_tournaments": "tournaments",
@@ -5743,7 +5748,7 @@
       "stat_elo_doubles": "ELO · doubles",
       "stat_matches": "matches",
       "stat_wins": "wins",
-      "stat_winrate": "winrate",
+      "stat_winrate": "win rate",
       "chart_title": "ELO trend · 30 days",
       "recent_matches": "Recent matches",
       "empty_matches_title": "No matches yet",
@@ -5757,12 +5762,12 @@
       "matches_lt": "Liga Tennisa matches",
       "ladder_history": "Rating history",
       "ladder_aria": "{label}: {elo}, after the last match {delta}. Show chart and matches",
-      "ladder_hint": "Tap a rating in the header to switch the chart and matches."
+      "ladder_hint": "Elo is a strength rating: it goes up when you win and down when you lose. Tap a rating above to see its chart and matches."
     },
     "game": {
-      "title": "Play",
-      "seg_find": "Find",
-      "seg_mine": "My requests",
+      "title": "Find a game",
+      "seg_find": "Looking to play",
+      "seg_mine": "Mine",
       "filter_level": "Level",
       "filter_country": "Country",
       "filter_when": "When",
@@ -5770,16 +5775,16 @@
       "when_tomorrow": "Tomorrow",
       "chip_near": "Nearby",
       "invite_title": "Looking for an opponent?",
-      "invite_body": "Post a request — players of your level will respond.",
-      "invite_cta": "Post",
-      "list_eyebrow": "Open to play · nearby",
-      "empty_title": "No open games",
-      "empty_body": "Nobody has posted an invite yet. Create yours — it's faster than waiting.",
-      "play": "Play",
+      "invite_body": "Post an invitation: when and where you want to play. Players who fit will respond.",
+      "invite_cta": "Invite",
+      "list_eyebrow": "Invitations to play",
+      "empty_title": "No invitations yet",
+      "empty_body": "Nobody is looking for an opponent right now. Create an invitation — other players will see it.",
+      "play": "Respond",
       "applied": "Request sent",
-      "empty_mine_title": "No requests yet",
+      "empty_mine_title": "Nothing here yet",
       "empty_mine_body": "Your responses and the open matches you create will appear here.",
-      "mine_created": "My open matches",
+      "mine_created": "My invitations",
       "mine_applied": "My responses",
       "applications_count": "{count, plural, =0 {No applications} one {# application} other {# applications}}",
       "status_open": "Open",
@@ -5789,7 +5794,8 @@
       "app_status_pending": "Awaiting reply",
       "app_status_accepted": "Accepted",
       "app_status_rejected": "Declined",
-      "app_status_withdrawn": "Withdrawn"
+      "app_status_withdrawn": "Withdrawn",
+      "create_invite": "Create an invitation"
     },
     "matches": {
       "title": "Matches",
@@ -5804,8 +5810,8 @@
       "seg_tournaments": "Tournaments",
       "seg_clubs": "Clubs",
       "summary_played": "Played",
-      "summary_balance": "Balance",
-      "summary_winrate": "Winrate",
+      "summary_balance": "Won–lost",
+      "summary_winrate": "Win rate",
       "summary_form": "Form",
       "group_friendly": "Friendlies",
       "group_no_club": "No club",
@@ -5817,19 +5823,6 @@
       "scope_mine": "My matches",
       "all_search_placeholder": "Player name"
     },
-    "play": {
-      "open": "Play — choose a scenario",
-      "title": "Who are you playing with?",
-      "subtitle": "A match with an opponent or a lesson with a coach",
-      "match_title": "Match",
-      "match_sub": "An opponent of your level nearby",
-      "lesson_title": "Lesson",
-      "lesson_sub": "Training with a coach",
-      "more_divider": "more",
-      "record_score": "Record a played score",
-      "book_court": "Book a court",
-      "cancel": "Cancel"
-    },
     "more": {
       "group_profile": "Profile",
       "group_play": "Play",
@@ -5838,16 +5831,16 @@
       "group_manage": "Management",
       "group_account": "Account",
       "my_profile": "My profile",
-      "my_stats": "My statistics",
+      "my_stats": "My matches and stats",
       "my_rating": "Rating history",
-      "find_opponent": "Find an opponent",
-      "match_proposals": "Match proposals",
-      "open_matches": "Sparrings · open matches",
+      "find_opponent": "Find an opponent by level",
+      "match_proposals": "Match invitations",
+      "open_matches": "Find a game · who wants to play",
       "venues": "Courts & venues",
-      "leaderboard": "Rating · leaderboard",
-      "my_tournaments": "My tournaments",
-      "create_tournament": "Organize tournaments",
-      "my_bookings": "My bookings",
+      "leaderboard": "Player rating",
+      "my_tournaments": "Tournaments I play in",
+      "create_tournament": "Create and run tournaments",
+      "my_bookings": "My coach sessions",
       "clubs": "Clubs",
       "my_clubs": "My clubs",
       "manage_clubs": "Manage clubs",
@@ -5868,10 +5861,10 @@
       "elo_singles": "ELO {elo}",
       "elo_doubles": "Doubles {elo}",
       "guest_title": "You are not signed in",
-      "guest_body": "Sign in to play and track your rating",
-      "all_matches": "All matches · feed",
+      "guest_body": "Sign in to join tournaments, keep score and track your rating",
+      "all_matches": "All matches",
       "confirm_scores": "Confirm scores",
-      "approve_live_scores": "Approve live scores"
+      "approve_live_scores": "Approve tournament scores"
     },
     "rating": {
       "title": "Rating",
@@ -5922,14 +5915,14 @@
       "title": "Record score",
       "close": "Close",
       "you": "You",
-      "vs": "VS",
+      "vs": "vs",
       "opponent": "Opponent",
-      "opponent_pick": "choose",
+      "opponent_pick": "tap to choose",
       "opponent_search": "Player name",
       "opponent_empty": "Nobody found. Try another name.",
       "seg_two": "2 sets",
       "seg_three": "3 sets",
-      "seg_proset": "Pro set",
+      "seg_proset": "1 long set",
       "sets_eyebrow": "Score by sets",
       "set_label": "Set",
       "win_forecast": "Win",
@@ -5937,10 +5930,16 @@
       "save": "Save result",
       "saving": "Saving…",
       "saved_title": "Score recorded",
-      "saved_body": "Your opponent will get a confirmation request — ELO updates after that.",
+      "saved_body": "Your opponent will get a confirmation request. Once they confirm, the rating updates.",
       "to_matches": "To matches",
       "minus": "Minus one game",
-      "plus": "Plus one game"
+      "plus": "Plus one game",
+      "live_title": "Keep score",
+      "live_hint": "Pick the opponent and format. Then just tap whoever won the game — the score adds up itself.",
+      "live_start": "Start the match",
+      "format_eyebrow": "How many sets",
+      "need_opponent": "Pick an opponent first",
+      "need_score": "Enter a score that shows the winner"
     },
     "notifications": {
       "title": "Notifications",
@@ -6000,6 +5999,32 @@
       "language": "Language",
       "support": "Help & support",
       "logout": "Sign out"
+    },
+    "play": {
+      "open": "Score — keep a live score or record a result",
+      "open_match": "Open my match score",
+      "my_match": "My match",
+      "title": "Match score",
+      "subtitle": "You have no match scheduled for now — pick what you need",
+      "choose_title": "Which match are you playing?",
+      "choose_subtitle": "Tap a match to open its scoring screen",
+      "other_divider": "Another match",
+      "live_title": "Keep score now",
+      "live_sub": "You're on court: pick the opponent and tap games as you play",
+      "record_title": "Record a result",
+      "record_sub": "The match is over: enter the score, your opponent confirms it",
+      "find_title": "Find an opponent",
+      "find_sub": "No match yet: see who wants to play or post an invitation",
+      "guest_title": "Playing today?",
+      "guest_body": "Sign in and this button will open your match right away to keep score.",
+      "guest_subtitle": "Keep score on court or record the result after the game",
+      "guest_login": "Sign in",
+      "phase_scoring": "Score in progress",
+      "phase_now": "Being played today",
+      "phase_today": "No time set",
+      "vs": "vs",
+      "match_fallback": "My match",
+      "cancel": "Close"
     }
   },
   "externalTournaments": {
@@ -6377,7 +6402,7 @@
     "to_home": "Home",
     "cta_start": "Keep score",
     "cta_open": "Live score",
-    "record_live_cta": "Playing now — keep the score live"
+    "record_live_cta": "Still playing — keep the score live"
   },
   "attention": {
     "title": "Needs attention",

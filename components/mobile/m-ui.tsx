@@ -71,7 +71,7 @@ export function MStickyHeader({
 /**
  * Sticky sub-screen header (design «PlayTennis Screens»): back button +
  * 24px title + optional 40×40 actions, optional row below (segment control).
- * Used by every screen opened from «Ещё» or the «Играть» sheet.
+ * Used by every screen opened from «Ещё» or the «Счёт» sheet.
  */
 export function MSubHeader({
   title,
@@ -348,7 +348,7 @@ export function MCtaBar({
       className="fixed inset-x-0 z-50 border-t border-[rgba(20,60,30,0.07)] bg-white/[0.92] backdrop-blur-[16px]"
       style={
         aboveTabBar
-          ? { bottom: "calc(max(env(safe-area-inset-bottom), 12px) + 55px)", paddingBottom: 12 }
+          ? { bottom: "calc(max(env(safe-area-inset-bottom), 12px) + 55px)", paddingBottom: 24 }
           : { bottom: 0, paddingBottom: "max(env(safe-area-inset-bottom), 14px)" }
       }
     >

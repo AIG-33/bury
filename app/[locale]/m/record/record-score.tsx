@@ -46,11 +46,19 @@ type Labels = {
   minus: string;
   plus: string;
   live_cta: string;
+  live_title: string;
+  live_hint: string;
+  live_start: string;
+  format_eyebrow: string;
+  need_opponent: string;
+  need_score: string;
 };
 
 type Props = {
   me: { name: string | null; avatar: string | null; elo: number; ratedMatches: number };
   labels: Labels;
+  /** Opened from «Вести счёт сейчас»: nothing to enter yet, only the opponent and format. */
+  live?: boolean;
 };
 
 type Format = "two" | "three" | "proset";
@@ -65,7 +73,7 @@ const LIVE_PRESET: Record<Format, LiveFormatPreset> = {
   proset: "pro_set",
 };
 
-export function RecordScore({ me, labels }: Props) {
+export function RecordScore({ me, labels, live = false }: Props) {
   const router = useRouter();
   const [opponent, setOpponent] = useState<OpponentOption | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -107,6 +115,8 @@ export function RecordScore({ me, labels }: Props) {
       ),
     );
   };
+
+  const hint = !opponent ? labels.need_opponent : !live && !winner ? labels.need_score : null;
 
   const canSave = !!opponent && !!winner && !pending && !livePending;
 
@@ -171,7 +181,7 @@ export function RecordScore({ me, labels }: Props) {
       >
         <div className="mx-auto flex w-full max-w-[430px] items-center justify-between px-[18px] pb-3 pt-1">
           <h1 className="font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.6px] text-grass-900">
-            {labels.title}
+            {live ? labels.live_title : labels.title}
           </h1>
           <button
             type="button"
@@ -188,6 +198,12 @@ export function RecordScore({ me, labels }: Props) {
         className="mx-auto w-full max-w-[430px] flex-1 px-[18px] pt-4"
         style={{ paddingBottom: "calc(max(env(safe-area-inset-bottom), 12px) + 226px)" }}
       >
+        {live ? (
+          <p className="mb-3 text-[12.5px] font-semibold leading-[1.45] text-ink-500">
+            {labels.live_hint}
+          </p>
+        ) : null}
+
         {/* ---- You vs opponent ---- */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2.5">
           <div className="flex flex-col items-center gap-1.5 rounded-[16px] border border-ball-600/35 bg-ball-100 px-2 py-3.5">
@@ -237,7 +253,8 @@ export function RecordScore({ me, labels }: Props) {
         </div>
 
         {/* ---- Format segment ---- */}
-        <div className="mt-4 flex rounded-[12px] bg-[#E3ECD8] p-1">
+        <MEyebrow className="mb-2 mt-4">{labels.format_eyebrow}</MEyebrow>
+        <div className="flex rounded-[12px] bg-[#E3ECD8] p-1">
           {(
             [
               ["two", labels.seg_two],
@@ -262,59 +279,63 @@ export function RecordScore({ me, labels }: Props) {
         </div>
 
         {/* ---- Set steppers ---- */}
-        <MEyebrow className="mb-2.5 mt-5">{labels.sets_eyebrow}</MEyebrow>
-        <div className="space-y-[10px]">
-          {visibleSets.map((set, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-2 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
-            >
-              <p className="w-[44px] shrink-0 text-[12px] font-bold text-ink-500">
-                {labels.set_label} {i + 1}
-              </p>
-              <div className="flex flex-1 items-center justify-end gap-1.5">
-                <Stepper
-                  onClick={() => bump(i, "me", -1)}
-                  ariaLabel={`${labels.minus} — ${labels.you}`}
+        {live ? null : (
+          <>
+            <MEyebrow className="mb-2.5 mt-5">{labels.sets_eyebrow}</MEyebrow>
+            <div className="space-y-[10px]">
+              {visibleSets.map((set, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-2 rounded-[15px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]"
                 >
-                  <Minus className="h-4 w-4" strokeWidth={2.2} />
-                </Stepper>
-                <span className="w-[34px] text-center font-mono text-[24px] font-bold tabular-nums text-ink-900">
-                  {set.me}
-                </span>
-                <Stepper
-                  onClick={() => bump(i, "me", 1)}
-                  ariaLabel={`${labels.plus} — ${labels.you}`}
-                  accent
-                >
-                  <Plus className="h-4 w-4" strokeWidth={2.2} />
-                </Stepper>
-              </div>
-              <span className="px-1 text-[15px] font-bold text-[#A7B5A9]">:</span>
-              <div className="flex flex-1 items-center gap-1.5">
-                <Stepper
-                  onClick={() => bump(i, "opp", -1)}
-                  ariaLabel={`${labels.minus} — ${labels.opponent}`}
-                >
-                  <Minus className="h-4 w-4" strokeWidth={2.2} />
-                </Stepper>
-                <span className="w-[34px] text-center font-mono text-[24px] font-bold tabular-nums text-ink-900">
-                  {set.opp}
-                </span>
-                <Stepper
-                  onClick={() => bump(i, "opp", 1)}
-                  ariaLabel={`${labels.plus} — ${labels.opponent}`}
-                  accent
-                >
-                  <Plus className="h-4 w-4" strokeWidth={2.2} />
-                </Stepper>
-              </div>
+                  <p className="w-[44px] shrink-0 text-[12px] font-bold text-ink-500">
+                    {labels.set_label} {i + 1}
+                  </p>
+                  <div className="flex flex-1 items-center justify-end gap-1.5">
+                    <Stepper
+                      onClick={() => bump(i, "me", -1)}
+                      ariaLabel={`${labels.minus} — ${labels.you}`}
+                    >
+                      <Minus className="h-4 w-4" strokeWidth={2.2} />
+                    </Stepper>
+                    <span className="w-[34px] text-center font-mono text-[24px] font-bold tabular-nums text-ink-900">
+                      {set.me}
+                    </span>
+                    <Stepper
+                      onClick={() => bump(i, "me", 1)}
+                      ariaLabel={`${labels.plus} — ${labels.you}`}
+                      accent
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    </Stepper>
+                  </div>
+                  <span className="px-1 text-[15px] font-bold text-[#A7B5A9]">:</span>
+                  <div className="flex flex-1 items-center gap-1.5">
+                    <Stepper
+                      onClick={() => bump(i, "opp", -1)}
+                      ariaLabel={`${labels.minus} — ${labels.opponent}`}
+                    >
+                      <Minus className="h-4 w-4" strokeWidth={2.2} />
+                    </Stepper>
+                    <span className="w-[34px] text-center font-mono text-[24px] font-bold tabular-nums text-ink-900">
+                      {set.opp}
+                    </span>
+                    <Stepper
+                      onClick={() => bump(i, "opp", 1)}
+                      ariaLabel={`${labels.plus} — ${labels.opponent}`}
+                      accent
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    </Stepper>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
 
         {/* ---- Auto result + ELO forecast ---- */}
-        {winner ? (
+        {winner && !live ? (
           <div
             className={[
               "mt-4 flex items-center justify-center gap-2 rounded-[14px] px-4 py-3 font-display text-[13.5px] font-extrabold",
@@ -339,23 +360,40 @@ export function RecordScore({ me, labels }: Props) {
       </div>
 
       <MCtaBar aboveTabBar>
-        <button
-          type="button"
-          disabled={!canSave}
-          onClick={submit}
-          className="flex h-[50px] w-full items-center justify-center rounded-[15px] bg-pt-primary font-display text-[15px] font-extrabold text-white shadow-[0_10px_22px_rgba(28,122,70,0.32)] transition-opacity active:opacity-85 disabled:opacity-50"
-        >
-          {pending ? labels.saving : labels.save}
-        </button>
-        <button
-          type="button"
-          disabled={!opponent || pending || livePending}
-          onClick={startLiveScore}
-          className="mt-2 flex h-[48px] w-full items-center justify-center gap-2 rounded-[15px] border border-clay-300 bg-white font-display text-[14px] font-extrabold text-clay-600 transition-opacity active:opacity-85 disabled:opacity-50"
-        >
-          <Radio className="h-[17px] w-[17px]" strokeWidth={2.2} />
-          {livePending ? labels.saving : labels.live_cta}
-        </button>
+        {hint ? (
+          <p className="mb-2 text-center text-[12px] font-bold text-ink-500">{hint}</p>
+        ) : null}
+        {live ? (
+          <button
+            type="button"
+            disabled={!opponent || livePending}
+            onClick={startLiveScore}
+            className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[15px] bg-pt-primary font-display text-[15px] font-extrabold text-white shadow-[0_10px_22px_rgba(28,122,70,0.32)] transition-opacity active:opacity-85 disabled:opacity-50"
+          >
+            <Radio className="h-[17px] w-[17px]" strokeWidth={2.2} />
+            {livePending ? labels.saving : labels.live_start}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={submit}
+              className="flex h-[50px] w-full items-center justify-center rounded-[15px] bg-pt-primary font-display text-[15px] font-extrabold text-white shadow-[0_10px_22px_rgba(28,122,70,0.32)] transition-opacity active:opacity-85 disabled:opacity-50"
+            >
+              {pending ? labels.saving : labels.save}
+            </button>
+            <button
+              type="button"
+              disabled={!opponent || pending || livePending}
+              onClick={startLiveScore}
+              className="mt-2 flex h-[48px] w-full items-center justify-center gap-2 rounded-[15px] border border-clay-300 bg-white font-display text-[14px] font-extrabold text-clay-600 transition-opacity active:opacity-85 disabled:opacity-50"
+            >
+              <Radio className="h-[17px] w-[17px]" strokeWidth={2.2} />
+              {livePending ? labels.saving : labels.live_cta}
+            </button>
+          </>
+        )}
       </MCtaBar>
 
       {pickerOpen ? (

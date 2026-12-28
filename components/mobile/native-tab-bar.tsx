@@ -12,7 +12,7 @@ type Props = {
 };
 
 /**
- * Injects the mobile-app tab bar (MTabBar + central «Играть» FAB) on REGULAR
+ * Injects the mobile-app tab bar (MTabBar + central «Счёт» FAB) on REGULAR
  * web pages when they're opened inside the Capacitor store shell, so the whole
  * app shows one unified bottom bar. Renders nothing:
  * - outside the native app (web keeps its own BottomTabBar), and

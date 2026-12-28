@@ -29,8 +29,9 @@ export function myUpcomingFromFeed(
   matches: readonly FeedMatch[],
   userId: string,
   now: Date,
+  since: Date = new Date(now.getTime() - UPCOMING_GRACE_MS),
 ): MyUpcomingMatch[] {
-  const floor = now.getTime() - UPCOMING_GRACE_MS;
+  const floor = since.getTime();
   const out: MyUpcomingMatch[] = [];
   for (const m of matches) {
     if (m.status !== "upcoming" || !m.eventAt) continue;

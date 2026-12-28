@@ -10,7 +10,7 @@ import { getMobilePlayLabels, getMobileTabLabels } from "../tab-labels";
 
 // =============================================================================
 // Screen «Тренеры · список» (design «PlayTennis Screens», экран B).
-// Sticky header with back (opened from «Ещё» or the «Играть» sheet) + search;
+// Sticky header with back (opened from «Ещё») + search;
 // segment Все / Рядом / Топ. A coach is one row: avatar, name, specialisation
 // line, star rating + review count — price per hour and «Записаться» on the
 // right, so the choice happens without opening the card.

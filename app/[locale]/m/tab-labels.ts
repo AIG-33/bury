@@ -14,19 +14,32 @@ export function getMobileTabLabels(t: Translator): Record<MTab, string> {
   };
 }
 
-/** Labels for the action-sheet opened from the central «Играть» FAB. */
+/** Labels for the central «Счёт» button and its sheet. */
 export function getMobilePlayLabels(t: Translator): MPlaySheetLabels {
   return {
     open: t("play.open"),
+    open_match: t("play.open_match"),
+    my_match: t("play.my_match"),
     title: t("play.title"),
     subtitle: t("play.subtitle"),
-    match_title: t("play.match_title"),
-    match_sub: t("play.match_sub"),
-    lesson_title: t("play.lesson_title"),
-    lesson_sub: t("play.lesson_sub"),
-    more_divider: t("play.more_divider"),
-    record_score: t("play.record_score"),
-    book_court: t("play.book_court"),
+    choose_title: t("play.choose_title"),
+    choose_subtitle: t("play.choose_subtitle"),
+    other_divider: t("play.other_divider"),
+    live_title: t("play.live_title"),
+    live_sub: t("play.live_sub"),
+    record_title: t("play.record_title"),
+    record_sub: t("play.record_sub"),
+    find_title: t("play.find_title"),
+    find_sub: t("play.find_sub"),
+    guest_title: t("play.guest_title"),
+    guest_subtitle: t("play.guest_subtitle"),
+    guest_body: t("play.guest_body"),
+    guest_login: t("play.guest_login"),
+    phase_scoring: t("play.phase_scoring"),
+    phase_now: t("play.phase_now"),
+    phase_today: t("play.phase_today"),
+    vs: t("play.vs"),
+    match_fallback: t("play.match_fallback"),
     cancel: t("play.cancel"),
   };
 }
