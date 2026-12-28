@@ -3356,6 +3356,43 @@
       "banner_not_copied": "Branding, sponsors, participants and dates are not copied.",
       "starts_on_required": "Pick a start date for the new tournament.",
       "source_unavailable": "The source tournament wasn’t found or isn’t visible to you — start from scratch or pick another one."
+    },
+    "form": {
+      "advanced": "More options",
+      "advanced_hint": "All of this is optional and already set to sensible defaults. You can change it later.",
+      "check_fields": "Check these fields: {fields}",
+      "check_value": "Check this value",
+      "check_rules": "Check the numbers in the match rules",
+      "check_ladder": "Check the numbers in the Mexicano settings",
+      "text_too_long": "This text is too long",
+      "name_required": "Enter a name, 2 to 120 characters",
+      "summary": {
+        "ladder": "courts: {courts}, rounds: {rounds}, {minutes} min each",
+        "super_tiebreak": "super tiebreak decider",
+        "draw": {
+          "rating": "seeded by rating",
+          "random": "random draw",
+          "manual": "manual seeding"
+        },
+        "applications": {
+          "manual": "you approve applications",
+          "auto": "applications accepted at once"
+        },
+        "seats": "places: {n}",
+        "no_limit": "no limit on places",
+        "free": "free",
+        "rated": "counts towards Elo",
+        "unrated": "does not affect Elo",
+        "start_time": "starts at {time}",
+        "ends_on": "until {date}",
+        "deadline": "applications until {date}",
+        "third_place": "3rd-place match",
+        "hidden_organizer": "organizer hidden",
+        "description": "has a description",
+        "prizes": "has prizes",
+        "regulations_text": "has regulations",
+        "regulations_file": "regulations file attached"
+      }
     }
   },
   "tournamentsPlayer": {

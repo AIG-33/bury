@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
-import { useForm, Controller } from "react-hook-form";
+import { useLocale, useTranslations } from "next-intl";
+import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, X, MapPin, FileText, Paperclip, Trash2, CopyPlus } from "lucide-react";
+import {
+  ChevronDown,
+  Loader2,
+  X,
+  MapPin,
+  FileText,
+  Paperclip,
+  Trash2,
+  CopyPlus,
+} from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import {
@@ -27,6 +36,11 @@ import {
   type Surface,
   type MatchRuleKind,
 } from "@/lib/tournaments/schema";
+import {
+  advancedSummary,
+  hiddenErrorFields,
+  type SummaryPart,
+} from "@/lib/tournaments/form-summary";
 import { DEFAULT_COURT_LADDER_SETTINGS } from "@/lib/validators/court-ladder";
 import { createTournament, updateTournament, type VenueOption, type ClubOption } from "./actions";
 import { LadderSettingsFields } from "./ladder-settings-fields";
@@ -154,6 +168,15 @@ type Props = {
   onSaved: (id: string) => void;
 };
 
+function FieldError({ show, text }: { show: boolean; text: string }) {
+  if (!show) return null;
+  return (
+    <p data-field-error role="alert" className="mt-1 text-xs text-clay-700">
+      {text}
+    </p>
+  );
+}
+
 export function TournamentFormDialog({
   open,
   onClose,
@@ -171,7 +194,10 @@ export function TournamentFormDialog({
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const tLadder = useTranslations("tournamentsOrganized.ladder");
   const tClone = useTranslations("tournamentsOrganized.clone");
+  const tForm = useTranslations("tournamentsOrganized.form");
+  const locale = useLocale();
   const [pending, startT] = useTransition();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileUploading, setFileUploading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -208,6 +234,7 @@ export function TournamentFormDialog({
   });
 
   useEffect(() => {
+    setAdvancedOpen(false);
     if (!open) {
       form.reset();
       setError(null);
@@ -223,6 +250,89 @@ export function TournamentFormDialog({
 
   const matchRulesKind = form.watch("match_rules.kind") as MatchRuleKind;
   const isLadder = form.watch("format") === "court_ladder";
+  const values = form.watch();
+
+  const fieldLabel = (name: keyof TournamentForm): string => {
+    if (name === "format_settings") return tLadder("section");
+    if (name === "entry_fee_byn") return copy.fields.entry_fee;
+    if (name === "prizes_description") return copy.fields.prizes;
+    if (name === "venue_ids") return copy.fields.venues;
+    if (name === "club_id") return copy.fields.club;
+    if (name === "regulations_text") return copy.regulations.section;
+    if (name === "regulations_file_url") return copy.regulations.file_label;
+    return name in copy.fields ? copy.fields[name as keyof typeof copy.fields] : name;
+  };
+
+  const day = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(
+      new Date(`${iso}T00:00:00Z`),
+    );
+
+  const describePart = (part: SummaryPart): string => {
+    switch (part.kind) {
+      case "discipline":
+        return copy.discipline_labels[part.value];
+      case "ladder":
+        return tForm("summary.ladder", {
+          courts: part.courts,
+          rounds: part.rounds,
+          minutes: part.minutes,
+        });
+      case "rules":
+        return [
+          copy.match_rule_labels[part.value],
+          part.superTiebreak ? tForm("summary.super_tiebreak") : null,
+          part.noAd ? "no-ad" : null,
+        ]
+          .filter(Boolean)
+          .join(", ");
+      case "draw":
+        return tForm(`summary.draw.${part.value}`);
+      case "applications":
+        return tForm(`summary.applications.${part.value}`);
+      case "seats":
+        return part.value ? tForm("summary.seats", { n: part.value }) : tForm("summary.no_limit");
+      case "fee":
+        return part.value
+          ? `${part.value} ${copy.fields.entry_fee_currency}`
+          : tForm("summary.free");
+      case "rated":
+        return tForm(part.value ? "summary.rated" : "summary.unrated");
+      case "surface":
+        return copy.surface_labels[part.value];
+      case "start_time":
+        return tForm("summary.start_time", { time: part.value });
+      case "ends_on":
+        return tForm("summary.ends_on", { date: day(part.value) });
+      case "deadline":
+        return tForm("summary.deadline", { date: day(part.value) });
+      case "club":
+        return clubOptions.find((c) => c.id === part.id)?.name ?? copy.fields.club;
+      case "venues": {
+        const names = venueOptions.filter((v) => part.ids.includes(v.id)).map((v) => v.name);
+        return names.length > 0 ? names.join(", ") : copy.fields.venues;
+      }
+      default:
+        return tForm(`summary.${part.kind}`);
+    }
+  };
+
+  function onInvalid(errors: FieldErrors<TournamentForm>) {
+    const hidden = hiddenErrorFields(errors);
+    const names = Object.keys(errors) as Array<keyof TournamentForm>;
+    setError(tForm("check_fields", { fields: names.map(fieldLabel).join(", ") }));
+    if (hidden.length === 0) return;
+    setAdvancedOpen(true);
+    // Focus works only after the section is on screen; visible errors above
+    // it keep the focus react-hook-form has already given them.
+    if (hidden.length === names.length) {
+      requestAnimationFrame(() => {
+        document
+          .querySelector("#tournament-form-advanced [data-field-error]")
+          ?.scrollIntoView({ block: "center" });
+      });
+    }
+  }
 
   async function uploadRegulationsFile(file: File): Promise<string | null> {
     setFileError(null);
@@ -304,7 +414,11 @@ export function TournamentFormDialog({
           </button>
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+        <form
+          noValidate
+          onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
             {locked && (
               <p className="rounded-lg bg-ball-50 px-3 py-2 text-xs text-ball-900">
@@ -341,22 +455,26 @@ export function TournamentFormDialog({
                 className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
               />
               {form.formState.errors.name && (
-                <p className="mt-1 text-xs text-clay-700">{form.formState.errors.name.message}</p>
+                <p className="mt-1 text-xs text-clay-700">{tForm("name_required")}</p>
               )}
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-ink-700">
-                {copy.fields.description}
-              </label>
-              <textarea
-                {...form.register("description")}
-                rows={2}
-                className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-              />
-            </div>
-
             <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-ink-700">
+                  {copy.fields.starts_on}
+                </label>
+                <input
+                  type="date"
+                  required
+                  {...form.register("starts_on")}
+                  className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                />
+                {form.formState.errors.starts_on && (
+                  <p className="mt-1 text-xs text-clay-700">{tClone("starts_on_required")}</p>
+                )}
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink-700">
                   {copy.fields.format}
@@ -399,88 +517,6 @@ export function TournamentFormDialog({
                 <p className="mt-1 text-[11px] text-ink-500">{copy.hints.format}</p>
               </div>
 
-              {isLadder ? (
-                <p className="self-end rounded-lg bg-grass-50 px-3 py-2 text-[11px] text-grass-900">
-                  {tLadder("discipline_note")}
-                </p>
-              ) : (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-700">
-                    {copy.fields.discipline}
-                  </label>
-                  <Controller
-                    control={form.control}
-                    name="discipline"
-                    render={({ field }) => (
-                      <select
-                        {...field}
-                        value={field.value ?? "singles"}
-                        disabled={locked}
-                        className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {TOURNAMENT_DISCIPLINES.map((d) => (
-                          <option key={d} value={d}>
-                            {copy.discipline_labels[d]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  />
-                  <p className="mt-1 text-[11px] text-ink-500">{copy.hints.discipline}</p>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.draw_method}
-                </label>
-                <Controller
-                  control={form.control}
-                  name="draw_method"
-                  render={({ field }) => (
-                    <select
-                      {...field}
-                      value={field.value ?? "rating"}
-                      disabled={locked}
-                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {SEEDING_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {copy.draw_method_labels[m]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                />
-                <p className="mt-1 text-[11px] text-ink-500">{copy.hints.draw_method}</p>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.surface}
-                </label>
-                <Controller
-                  control={form.control}
-                  name="surface"
-                  render={({ field }) => (
-                    <select
-                      value={field.value ?? ""}
-                      onChange={(e) =>
-                        field.onChange(e.target.value === "" ? null : (e.target.value as Surface))
-                      }
-                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    >
-                      <option value="">{copy.none}</option>
-                      {SURFACES.map((s) => (
-                        <option key={s} value={s}>
-                          {copy.surface_labels[s]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                />
-              </div>
-
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink-700">
                   {copy.fields.privacy}
@@ -504,271 +540,118 @@ export function TournamentFormDialog({
                 />
                 <p className="mt-1 text-[11px] text-ink-500">{copy.hints.privacy}</p>
               </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.application_mode}
-                </label>
-                <Controller
-                  control={form.control}
-                  name="application_mode"
-                  render={({ field }) => (
-                    <select
-                      {...field}
-                      value={field.value ?? "manual"}
-                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    >
-                      {APPLICATION_MODES.map((m) => (
-                        <option key={m} value={m}>
-                          {copy.application_mode_labels[m]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                />
-                <p className="mt-1 text-[11px] text-ink-500">{copy.hints.application_mode}</p>
-              </div>
-
-              {clubOptions.length > 0 && (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-700">
-                    {copy.fields.club}
-                  </label>
-                  <Controller
-                    control={form.control}
-                    name="club_id"
-                    render={({ field }) => (
-                      <select
-                        value={field.value ?? ""}
-                        onChange={(e) =>
-                          field.onChange(e.target.value === "" ? null : e.target.value)
-                        }
-                        className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                      >
-                        <option value="">{copy.none}</option>
-                        {clubOptions.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  />
-                  <p className="mt-1 text-[11px] text-ink-500">{copy.hints.club}</p>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.starts_on}
-                </label>
-                <input
-                  type="date"
-                  required
-                  {...form.register("starts_on")}
-                  className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                />
-                {form.formState.errors.starts_on && (
-                  <p className="mt-1 text-xs text-clay-700">{tClone("starts_on_required")}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.start_time}
-                </label>
-                <Controller
-                  control={form.control}
-                  name="start_time"
-                  render={({ field }) => (
-                    <input
-                      type="time"
-                      step={300}
-                      value={field.value ?? ""}
-                      onChange={(e) =>
-                        field.onChange(e.target.value === "" ? null : e.target.value)
-                      }
-                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm tabular-nums outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                    />
-                  )}
-                />
-                <p className="mt-1 text-[11px] text-ink-500">{copy.hints.start_time}</p>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.ends_on}
-                </label>
-                <input
-                  type="date"
-                  {...form.register("ends_on")}
-                  className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.registration_deadline}
-                </label>
-                <input
-                  type="date"
-                  {...form.register("registration_deadline")}
-                  className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.max_participants}
-                </label>
-                <input
-                  type="number"
-                  min={2}
-                  max={128}
-                  {...form.register("max_participants")}
-                  className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-700">
-                  {copy.fields.entry_fee}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100000}
-                    step={10}
-                    {...form.register("entry_fee_byn")}
-                    className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm tabular-nums outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                  />
-                  <span className="text-xs text-ink-500">{copy.fields.entry_fee_currency}</span>
-                </div>
-                <p className="mt-1 text-[11px] text-ink-500">{copy.hints.entry_fee}</p>
-              </div>
             </div>
 
-            {/* Venues — multi-select chips, sourced from the public venues catalogue. */}
-            <div className="rounded-xl border border-ink-100 bg-white p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-grass-600" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-grass-800">
-                  {copy.fields.venues}
-                </p>
-              </div>
-              <p className="mb-3 text-[11px] text-ink-600">{copy.hints.venues}</p>
-              <Controller
-                control={form.control}
-                name="venue_ids"
-                render={({ field }) => {
-                  const selected = new Set<string>(field.value ?? []);
-                  if (venueOptions.length === 0) {
-                    return (
-                      <p className="text-xs text-ink-500">{copy.hints.venues_empty_catalogue}</p>
-                    );
+            <div className="rounded-xl border border-ink-200">
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((v) => !v)}
+                aria-expanded={advancedOpen}
+                aria-controls="tournament-form-advanced"
+                className="flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left transition hover:bg-ink-50"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink-900">
+                    {tForm("advanced")}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-ink-600">
+                    {advancedOpen
+                      ? tForm("advanced_hint")
+                      : advancedSummary(values).map(describePart).join(" · ")}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={
+                    "mt-0.5 h-5 w-5 shrink-0 text-ink-500 transition-transform " +
+                    (advancedOpen ? "rotate-180" : "")
                   }
-                  return (
-                    <div className="flex flex-wrap gap-2">
-                      {venueOptions.map((v) => {
-                        const isOn = selected.has(v.id);
-                        return (
-                          <button
-                            key={v.id}
-                            type="button"
-                            onClick={() => {
-                              const next = new Set(selected);
-                              if (isOn) next.delete(v.id);
-                              else next.add(v.id);
-                              field.onChange(Array.from(next));
-                            }}
-                            aria-pressed={isOn}
-                            className={
-                              "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition " +
-                              (isOn
-                                ? "border-grass-500 bg-grass-50 text-grass-800"
-                                : "border-ink-200 bg-white text-ink-700 hover:bg-ink-50")
-                            }
+                />
+              </button>
+              {/* Hidden, not unmounted: the fields keep their values and
+                  validation while the section is closed. */}
+              <div
+                id="tournament-form-advanced"
+                hidden={!advancedOpen}
+                className="space-y-4 border-t border-ink-100 p-4"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {isLadder ? (
+                    <p className="self-end rounded-lg bg-grass-50 px-3 py-2 text-[11px] text-grass-900">
+                      {tLadder("discipline_note")}
+                    </p>
+                  ) : (
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-ink-700">
+                        {copy.fields.discipline}
+                      </label>
+                      <Controller
+                        control={form.control}
+                        name="discipline"
+                        render={({ field }) => (
+                          <select
+                            {...field}
+                            value={field.value ?? "singles"}
+                            disabled={locked}
+                            className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            <span>{v.name}</span>
-                            {v.city && <span className="text-[10px] text-ink-500">· {v.city}</span>}
-                          </button>
-                        );
-                      })}
+                            {TOURNAMENT_DISCIPLINES.map((d) => (
+                              <option key={d} value={d}>
+                                {copy.discipline_labels[d]}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      />
+                      <p className="mt-1 text-[11px] text-ink-500">{copy.hints.discipline}</p>
                     </div>
-                  );
-                }}
-              />
-            </div>
+                  )}
 
-            {isLadder && <LadderSettingsFields form={form} locked={locked} />}
-
-            {/* Match rules */}
-            {!isLadder && (
-              <div className="rounded-xl border border-ink-100 bg-grass-50/40 p-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-grass-800">
-                  {copy.fields.match_rules}
-                </p>
-                <p className="mb-3 text-[11px] text-ink-600">{copy.hints.match_rules}</p>
-
-                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.draw_method}
+                    </label>
                     <Controller
                       control={form.control}
-                      name="match_rules.kind"
+                      name="draw_method"
                       render={({ field }) => (
                         <select
-                          value={field.value}
+                          {...field}
+                          value={field.value ?? "rating"}
                           disabled={locked}
-                          onChange={(e) => {
-                            const k = e.target.value as MatchRuleKind;
-                            if (k === "best_of_3") {
-                              form.setValue("match_rules", {
-                                kind: "best_of_3",
-                                set_target: 6,
-                                no_ad: false,
-                                super_tiebreak_decider: false,
-                                set_tiebreak_at: 6,
-                              });
-                            } else if (k === "best_of_5") {
-                              form.setValue("match_rules", {
-                                kind: "best_of_5",
-                                set_target: 6,
-                                no_ad: false,
-                                set_tiebreak_at: 6,
-                              });
-                            } else if (k === "single_set") {
-                              form.setValue("match_rules", {
-                                kind: "single_set",
-                                set_target: 6,
-                                no_ad: false,
-                                set_tiebreak_at: 6,
-                              });
-                            } else if (k === "pro_set") {
-                              form.setValue("match_rules", {
-                                kind: "pro_set",
-                                target_games: 8,
-                                no_ad: false,
-                              });
-                            } else if (k === "first_to_games") {
-                              form.setValue("match_rules", {
-                                kind: "first_to_games",
-                                target_games: 4,
-                                no_ad: false,
-                              });
-                            } else if (k === "timed") {
-                              form.setValue("match_rules", {
-                                kind: "timed",
-                                minutes: 45,
-                                no_ad: false,
-                              });
-                            }
-                          }}
                           className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {MATCH_RULE_KINDS.map((k) => (
-                            <option key={k} value={k}>
-                              {copy.match_rule_labels[k]}
+                          {SEEDING_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {copy.draw_method_labels[m]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    />
+                    <p className="mt-1 text-[11px] text-ink-500">{copy.hints.draw_method}</p>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.surface}
+                    </label>
+                    <Controller
+                      control={form.control}
+                      name="surface"
+                      render={({ field }) => (
+                        <select
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value === "" ? null : (e.target.value as Surface),
+                            )
+                          }
+                          className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                        >
+                          <option value="">{copy.none}</option>
+                          {SURFACES.map((s) => (
+                            <option key={s} value={s}>
+                              {copy.surface_labels[s]}
                             </option>
                           ))}
                         </select>
@@ -776,229 +659,552 @@ export function TournamentFormDialog({
                     />
                   </div>
 
-                  {(matchRulesKind === "best_of_3" ||
-                    matchRulesKind === "best_of_5" ||
-                    matchRulesKind === "single_set") && (
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                        {copy.fields.set_target}
-                      </label>
-                      <input
-                        type="number"
-                        min={4}
-                        max={10}
-                        disabled={locked}
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        {...form.register("match_rules.set_target" as any, {
-                          valueAsNumber: true,
-                          // Keep the tiebreak threshold in sync for long sets:
-                          // a set to 10 plays its tiebreak at 10-all, not 6-all.
-                          onChange: (e) => {
-                            const v = Number(e.target.value);
-                            if (Number.isFinite(v)) {
-                              form.setValue(
-                                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                "match_rules.set_tiebreak_at" as any,
-                                Math.max(6, Math.min(Math.round(v), 10)),
-                              );
-                            }
-                          },
-                        })}
-                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                      />
-                    </div>
-                  )}
-
-                  {(matchRulesKind === "pro_set" || matchRulesKind === "first_to_games") && (
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                        {copy.fields.target_games}
-                      </label>
-                      <input
-                        type="number"
-                        min={2}
-                        max={15}
-                        disabled={locked}
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        {...form.register("match_rules.target_games" as any, {
-                          valueAsNumber: true,
-                        })}
-                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                      />
-                    </div>
-                  )}
-
-                  {matchRulesKind === "timed" && (
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-ink-700">
-                        {copy.fields.minutes}
-                      </label>
-                      <input
-                        type="number"
-                        min={15}
-                        max={180}
-                        disabled={locked}
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        {...form.register("match_rules.minutes" as any, { valueAsNumber: true })}
-                        className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                      />
-                    </div>
-                  )}
-
-                  <label className="inline-flex items-center gap-2 text-xs text-ink-700">
-                    <input
-                      type="checkbox"
-                      disabled={locked}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      {...form.register("match_rules.no_ad" as any)}
-                    />
-                    <span className="inline-flex items-center gap-1">
-                      {copy.fields.no_ad}
-                      <HelpTooltip term="no_ad" />
-                    </span>
-                  </label>
-
-                  {matchRulesKind === "best_of_3" && (
-                    <label className="inline-flex items-center gap-2 text-xs text-ink-700">
-                      <input
-                        type="checkbox"
-                        disabled={locked}
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        {...form.register("match_rules.super_tiebreak_decider" as any)}
-                      />
-                      <span className="inline-flex items-center gap-1">
-                        {copy.fields.super_tiebreak}
-                        <HelpTooltip term="super_tiebreak" />
-                      </span>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.application_mode}
                     </label>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-ink-700">
-                {copy.fields.prizes}
-              </label>
-              <textarea
-                {...form.register("prizes_description")}
-                rows={2}
-                className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-              />
-            </div>
-
-            {/* Regulations — free-form text + attached PDF/DOC/DOCX document */}
-            <div className="rounded-xl border border-ink-100 bg-white p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <FileText className="h-4 w-4 text-grass-600" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-grass-800">
-                  {copy.regulations.section}
-                </p>
-              </div>
-              <textarea
-                {...form.register("regulations_text")}
-                rows={4}
-                className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-              />
-              <p className="mt-1 text-[11px] text-ink-500">{copy.regulations.text_hint}</p>
-
-              <p className="mb-1 mt-3 block text-xs font-semibold text-ink-700">
-                {copy.regulations.file_label}
-              </p>
-              <Controller
-                control={form.control}
-                name="regulations_file_url"
-                render={({ field }) => (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {field.value && (
-                      <>
-                        <a
-                          href={field.value}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-grass-200 bg-grass-50 px-3 text-sm font-medium text-grass-800 transition hover:bg-grass-100"
+                    <Controller
+                      control={form.control}
+                      name="application_mode"
+                      render={({ field }) => (
+                        <select
+                          {...field}
+                          value={field.value ?? "manual"}
+                          className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
                         >
-                          <FileText className="h-4 w-4" />
-                          {copy.regulations.view}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            field.onChange(null);
-                            setFileError(null);
-                          }}
-                          className="inline-flex h-9 items-center gap-1 rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm font-medium text-ink-700 transition hover:bg-clay-50 hover:text-clay-700"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          {copy.regulations.remove}
-                        </button>
-                      </>
-                    )}
-                    <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm font-medium text-ink-700 transition hover:bg-ink-50">
-                      {fileUploading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Paperclip className="h-4 w-4" />
+                          {APPLICATION_MODES.map((m) => (
+                            <option key={m} value={m}>
+                              {copy.application_mode_labels[m]}
+                            </option>
+                          ))}
+                        </select>
                       )}
-                      {fileUploading ? copy.regulations.uploading : copy.regulations.upload}
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        className="hidden"
-                        disabled={fileUploading}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!file) return;
-                          const url = await uploadRegulationsFile(file);
-                          if (url) field.onChange(url);
-                        }}
+                    />
+                    <p className="mt-1 text-[11px] text-ink-500">{copy.hints.application_mode}</p>
+                  </div>
+
+                  {clubOptions.length > 0 && (
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-ink-700">
+                        {copy.fields.club}
+                      </label>
+                      <Controller
+                        control={form.control}
+                        name="club_id"
+                        render={({ field }) => (
+                          <select
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(e.target.value === "" ? null : e.target.value)
+                            }
+                            className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                          >
+                            <option value="">{copy.none}</option>
+                            {clubOptions.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       />
+                      <p className="mt-1 text-[11px] text-ink-500">{copy.hints.club}</p>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.start_time}
                     </label>
+                    <Controller
+                      control={form.control}
+                      name="start_time"
+                      render={({ field }) => (
+                        <input
+                          type="time"
+                          step={300}
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === "" ? null : e.target.value)
+                          }
+                          className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm tabular-nums outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                        />
+                      )}
+                    />
+                    <p className="mt-1 text-[11px] text-ink-500">{copy.hints.start_time}</p>
+                    <FieldError
+                      show={Boolean(form.formState.errors.start_time)}
+                      text={tForm("check_value")}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.ends_on}
+                    </label>
+                    <input
+                      type="date"
+                      {...form.register("ends_on")}
+                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                    />
+                    <FieldError
+                      show={Boolean(form.formState.errors.ends_on)}
+                      text={tForm("check_value")}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.registration_deadline}
+                    </label>
+                    <input
+                      type="date"
+                      {...form.register("registration_deadline")}
+                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                    />
+                    <FieldError
+                      show={Boolean(form.formState.errors.registration_deadline)}
+                      text={tForm("check_value")}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.max_participants}
+                    </label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={128}
+                      {...form.register("max_participants")}
+                      className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                    />
+                    <FieldError
+                      show={Boolean(form.formState.errors.max_participants)}
+                      text={tForm("check_value")}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-700">
+                      {copy.fields.entry_fee}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100000}
+                        step={10}
+                        {...form.register("entry_fee_byn")}
+                        className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm tabular-nums outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                      />
+                      <span className="text-xs text-ink-500">{copy.fields.entry_fee_currency}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-ink-500">{copy.hints.entry_fee}</p>
+                    <FieldError
+                      show={Boolean(form.formState.errors.entry_fee_byn)}
+                      text={tForm("check_value")}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink-700">
+                    {copy.fields.description}
+                  </label>
+                  <textarea
+                    {...form.register("description")}
+                    rows={2}
+                    className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                  />
+                  <FieldError
+                    show={Boolean(form.formState.errors.description)}
+                    text={tForm("text_too_long")}
+                  />
+                </div>
+
+                {/* Venues — multi-select chips, sourced from the public venues catalogue. */}
+                <div className="rounded-xl border border-ink-100 bg-white p-4">
+                  <div className="mb-2 flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-grass-600" />
+                    <p className="text-xs font-semibold uppercase tracking-wider text-grass-800">
+                      {copy.fields.venues}
+                    </p>
+                  </div>
+                  <p className="mb-3 text-[11px] text-ink-600">{copy.hints.venues}</p>
+                  <Controller
+                    control={form.control}
+                    name="venue_ids"
+                    render={({ field }) => {
+                      const selected = new Set<string>(field.value ?? []);
+                      if (venueOptions.length === 0) {
+                        return (
+                          <p className="text-xs text-ink-500">
+                            {copy.hints.venues_empty_catalogue}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="flex flex-wrap gap-2">
+                          {venueOptions.map((v) => {
+                            const isOn = selected.has(v.id);
+                            return (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => {
+                                  const next = new Set(selected);
+                                  if (isOn) next.delete(v.id);
+                                  else next.add(v.id);
+                                  field.onChange(Array.from(next));
+                                }}
+                                aria-pressed={isOn}
+                                className={
+                                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition " +
+                                  (isOn
+                                    ? "border-grass-500 bg-grass-50 text-grass-800"
+                                    : "border-ink-200 bg-white text-ink-700 hover:bg-ink-50")
+                                }
+                              >
+                                <span>{v.name}</span>
+                                {v.city && (
+                                  <span className="text-[10px] text-ink-500">· {v.city}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    }}
+                  />
+                </div>
+
+                {isLadder && (
+                  <div>
+                    <LadderSettingsFields form={form} locked={locked} />
+                    <FieldError
+                      show={Boolean(form.formState.errors.format_settings)}
+                      text={tForm("check_ladder")}
+                    />
                   </div>
                 )}
-              />
-              <p className="mt-1 text-[11px] text-ink-500">{copy.regulations.file_hint}</p>
-              {fileError && <p className="mt-1 text-xs text-clay-700">{fileError}</p>}
-              {form.formState.errors.regulations_file_url && (
-                <p className="mt-1 text-xs text-clay-700">
-                  {form.formState.errors.regulations_file_url.message}
-                </p>
-              )}
+
+                {/* Match rules */}
+                {!isLadder && (
+                  <div className="rounded-xl border border-ink-100 bg-grass-50/40 p-4">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-grass-800">
+                      {copy.fields.match_rules}
+                    </p>
+                    <p className="mb-3 text-[11px] text-ink-600">{copy.hints.match_rules}</p>
+                    <FieldError
+                      show={Boolean(form.formState.errors.match_rules)}
+                      text={tForm("check_rules")}
+                    />
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <Controller
+                          control={form.control}
+                          name="match_rules.kind"
+                          render={({ field }) => (
+                            <select
+                              value={field.value}
+                              disabled={locked}
+                              onChange={(e) => {
+                                const k = e.target.value as MatchRuleKind;
+                                if (k === "best_of_3") {
+                                  form.setValue("match_rules", {
+                                    kind: "best_of_3",
+                                    set_target: 6,
+                                    no_ad: false,
+                                    super_tiebreak_decider: false,
+                                    set_tiebreak_at: 6,
+                                  });
+                                } else if (k === "best_of_5") {
+                                  form.setValue("match_rules", {
+                                    kind: "best_of_5",
+                                    set_target: 6,
+                                    no_ad: false,
+                                    set_tiebreak_at: 6,
+                                  });
+                                } else if (k === "single_set") {
+                                  form.setValue("match_rules", {
+                                    kind: "single_set",
+                                    set_target: 6,
+                                    no_ad: false,
+                                    set_tiebreak_at: 6,
+                                  });
+                                } else if (k === "pro_set") {
+                                  form.setValue("match_rules", {
+                                    kind: "pro_set",
+                                    target_games: 8,
+                                    no_ad: false,
+                                  });
+                                } else if (k === "first_to_games") {
+                                  form.setValue("match_rules", {
+                                    kind: "first_to_games",
+                                    target_games: 4,
+                                    no_ad: false,
+                                  });
+                                } else if (k === "timed") {
+                                  form.setValue("match_rules", {
+                                    kind: "timed",
+                                    minutes: 45,
+                                    no_ad: false,
+                                  });
+                                }
+                              }}
+                              className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {MATCH_RULE_KINDS.map((k) => (
+                                <option key={k} value={k}>
+                                  {copy.match_rule_labels[k]}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        />
+                      </div>
+
+                      {(matchRulesKind === "best_of_3" ||
+                        matchRulesKind === "best_of_5" ||
+                        matchRulesKind === "single_set") && (
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                            {copy.fields.set_target}
+                          </label>
+                          <input
+                            type="number"
+                            min={4}
+                            max={10}
+                            disabled={locked}
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            {...form.register("match_rules.set_target" as any, {
+                              valueAsNumber: true,
+                              // Keep the tiebreak threshold in sync for long sets:
+                              // a set to 10 plays its tiebreak at 10-all, not 6-all.
+                              onChange: (e) => {
+                                const v = Number(e.target.value);
+                                if (Number.isFinite(v)) {
+                                  form.setValue(
+                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                    "match_rules.set_tiebreak_at" as any,
+                                    Math.max(6, Math.min(Math.round(v), 10)),
+                                  );
+                                }
+                              },
+                            })}
+                            className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                          />
+                        </div>
+                      )}
+
+                      {(matchRulesKind === "pro_set" || matchRulesKind === "first_to_games") && (
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                            {copy.fields.target_games}
+                          </label>
+                          <input
+                            type="number"
+                            min={2}
+                            max={15}
+                            disabled={locked}
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            {...form.register("match_rules.target_games" as any, {
+                              valueAsNumber: true,
+                            })}
+                            className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                          />
+                        </div>
+                      )}
+
+                      {matchRulesKind === "timed" && (
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-ink-700">
+                            {copy.fields.minutes}
+                          </label>
+                          <input
+                            type="number"
+                            min={15}
+                            max={180}
+                            disabled={locked}
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            {...form.register("match_rules.minutes" as any, {
+                              valueAsNumber: true,
+                            })}
+                            className="h-9 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                          />
+                        </div>
+                      )}
+
+                      <label className="inline-flex items-center gap-2 text-xs text-ink-700">
+                        <input
+                          type="checkbox"
+                          disabled={locked}
+                          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                          {...form.register("match_rules.no_ad" as any)}
+                        />
+                        <span className="inline-flex items-center gap-1">
+                          {copy.fields.no_ad}
+                          <HelpTooltip term="no_ad" />
+                        </span>
+                      </label>
+
+                      {matchRulesKind === "best_of_3" && (
+                        <label className="inline-flex items-center gap-2 text-xs text-ink-700">
+                          <input
+                            type="checkbox"
+                            disabled={locked}
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            {...form.register("match_rules.super_tiebreak_decider" as any)}
+                          />
+                          <span className="inline-flex items-center gap-1">
+                            {copy.fields.super_tiebreak}
+                            <HelpTooltip term="super_tiebreak" />
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink-700">
+                    {copy.fields.prizes}
+                  </label>
+                  <textarea
+                    {...form.register("prizes_description")}
+                    rows={2}
+                    className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                  />
+                  <FieldError
+                    show={Boolean(form.formState.errors.prizes_description)}
+                    text={tForm("text_too_long")}
+                  />
+                </div>
+
+                {/* Regulations — free-form text + attached PDF/DOC/DOCX document */}
+                <div className="rounded-xl border border-ink-100 bg-white p-4">
+                  <div className="mb-2 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-grass-600" />
+                    <p className="text-xs font-semibold uppercase tracking-wider text-grass-800">
+                      {copy.regulations.section}
+                    </p>
+                  </div>
+                  <textarea
+                    {...form.register("regulations_text")}
+                    rows={4}
+                    className="w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+                  />
+                  <FieldError
+                    show={Boolean(form.formState.errors.regulations_text)}
+                    text={tForm("text_too_long")}
+                  />
+                  <p className="mt-1 text-[11px] text-ink-500">{copy.regulations.text_hint}</p>
+
+                  <p className="mb-1 mt-3 block text-xs font-semibold text-ink-700">
+                    {copy.regulations.file_label}
+                  </p>
+                  <Controller
+                    control={form.control}
+                    name="regulations_file_url"
+                    render={({ field }) => (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {field.value && (
+                          <>
+                            <a
+                              href={field.value}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-grass-200 bg-grass-50 px-3 text-sm font-medium text-grass-800 transition hover:bg-grass-100"
+                            >
+                              <FileText className="h-4 w-4" />
+                              {copy.regulations.view}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                field.onChange(null);
+                                setFileError(null);
+                              }}
+                              className="inline-flex h-9 items-center gap-1 rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm font-medium text-ink-700 transition hover:bg-clay-50 hover:text-clay-700"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              {copy.regulations.remove}
+                            </button>
+                          </>
+                        )}
+                        <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm font-medium text-ink-700 transition hover:bg-ink-50">
+                          {fileUploading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Paperclip className="h-4 w-4" />
+                          )}
+                          {fileUploading ? copy.regulations.uploading : copy.regulations.upload}
+                          <input
+                            type="file"
+                            accept=".pdf,.doc,.docx"
+                            className="hidden"
+                            disabled={fileUploading}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              const url = await uploadRegulationsFile(file);
+                              if (url) field.onChange(url);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  />
+                  <p className="mt-1 text-[11px] text-ink-500">{copy.regulations.file_hint}</p>
+                  {fileError && <p className="mt-1 text-xs text-clay-700">{fileError}</p>}
+                  {form.formState.errors.regulations_file_url && (
+                    <p className="mt-1 text-xs text-clay-700">
+                      {form.formState.errors.regulations_file_url.message}
+                    </p>
+                  )}
+                </div>
+
+                {form.watch("format") === "group_playoff" && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-ink-100 bg-grass-50/30 p-3">
+                    <input
+                      type="checkbox"
+                      {...form.register("third_place_match")}
+                      className="mt-0.5 h-4 w-4 rounded border-ink-300 text-grass-600 focus:ring-grass-200"
+                    />
+                    <span className="text-xs">
+                      <span className="font-semibold text-ink-800">
+                        {copy.third_place_match_label}
+                      </span>
+                      <span className="mt-0.5 block text-ink-600">
+                        {copy.third_place_match_hint}
+                      </span>
+                    </span>
+                  </label>
+                )}
+
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-ink-100 p-3">
+                  <input
+                    type="checkbox"
+                    {...form.register("hide_organizer")}
+                    className="mt-0.5 h-4 w-4 rounded border-ink-300 text-grass-600 focus:ring-grass-200"
+                  />
+                  <span className="text-xs">
+                    <span className="font-semibold text-ink-800">{copy.hide_organizer_label}</span>
+                    <span className="mt-0.5 block text-ink-600">{copy.hide_organizer_hint}</span>
+                  </span>
+                </label>
+              </div>
             </div>
-
-            {form.watch("format") === "group_playoff" && (
-              <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-ink-100 bg-grass-50/30 p-3">
-                <input
-                  type="checkbox"
-                  {...form.register("third_place_match")}
-                  className="mt-0.5 h-4 w-4 rounded border-ink-300 text-grass-600 focus:ring-grass-200"
-                />
-                <span className="text-xs">
-                  <span className="font-semibold text-ink-800">{copy.third_place_match_label}</span>
-                  <span className="mt-0.5 block text-ink-600">{copy.third_place_match_hint}</span>
-                </span>
-              </label>
-            )}
-
-            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-ink-100 p-3">
-              <input
-                type="checkbox"
-                {...form.register("hide_organizer")}
-                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-grass-600 focus:ring-grass-200"
-              />
-              <span className="text-xs">
-                <span className="font-semibold text-ink-800">{copy.hide_organizer_label}</span>
-                <span className="mt-0.5 block text-ink-600">{copy.hide_organizer_hint}</span>
-              </span>
-            </label>
           </div>
 
           {/* Sticky footer — outside the scroll area, always visible. */}
           <div className="shrink-0 border-t border-ink-100 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {error && (
               <div className="mb-3 rounded-lg border border-clay-200 bg-clay-50 px-3 py-2 text-sm text-clay-800">
-                {copy.error}: {error}
+                {error}
               </div>
             )}
             <div className="flex items-center justify-end gap-2">
