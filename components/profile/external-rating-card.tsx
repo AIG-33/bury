@@ -142,6 +142,7 @@ export function ExternalRatingCard({
         <NotConnected locale={locale} copy={copy} />
       ) : (
         <Connected
+          locale={locale}
           snapshot={snapshot}
           copy={copy}
           isRefreshing={isRefreshing}
@@ -174,6 +175,7 @@ function NotConnected({ locale, copy }: { locale: "ru" | "en"; copy: ExternalRat
 }
 
 function Connected({
+  locale,
   snapshot,
   copy,
   isRefreshing,
@@ -183,6 +185,7 @@ function Connected({
   onRefresh,
   onDisconnect,
 }: {
+  locale: "ru" | "en";
   snapshot: ConnectedSnapshot;
   copy: ExternalRatingCardCopy;
   isRefreshing: boolean;
@@ -244,7 +247,9 @@ function Connected({
         <div>
           <dt className="text-ink-500">{copy.imported_at_label}</dt>
           <dd className="font-mono tabular-nums text-ink-800">
-            {new Date(snapshot.imported_at).toLocaleDateString()}
+            {new Intl.DateTimeFormat(locale, { timeZone: "Europe/Minsk" }).format(
+              new Date(snapshot.imported_at),
+            )}
           </dd>
         </div>
         <div>

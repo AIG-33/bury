@@ -71,7 +71,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
   return (
     <div className="page-shell space-y-8">
       <PageHeader
-        eyebrow="Player · Rating"
+        eyebrow={t("eyebrow")}
         title={t("title")}
         subtitle={t("subtitle")}
         help={
@@ -238,7 +238,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
           refresh: tExt("refresh"),
           refreshing: tExt("refreshing"),
           refreshed_now: tExt("refreshed_now"),
-          refreshed_ago: tExt("refreshed_ago"),
+          refreshed_ago: tExt.raw("refreshed_ago") as string,
           disconnect: tExt("disconnect"),
           disconnecting: tExt("disconnecting"),
           confirm_disconnect: tExt("confirm_disconnect"),
@@ -367,7 +367,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
                     no_change: t("matches.no_change"),
                     new_elo_label: t("matches.new_elo_label"),
                     at_match: t("point.at_match"),
-                    with_partner: t("matches.with_partner"),
+                    with_partner: t.raw("matches.with_partner") as string,
                     lt_badge: t("matches.lt_badge"),
                   }}
                   dateFmt={dateFmt}
@@ -384,7 +384,7 @@ export default async function MyRatingPage({ params, searchParams }: Props) {
                     new_elo_label: t("matches.new_elo_label"),
                     at_match: t("point.at_match"),
                     tournament_generic: t("matches.tournament_generic"),
-                    with_partner: t("matches.with_partner"),
+                    with_partner: t.raw("matches.with_partner") as string,
                   }}
                   dateFmt={dateFmt}
                 />

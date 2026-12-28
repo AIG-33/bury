@@ -95,9 +95,9 @@ export default async function OnboardingImportLtPage({ params }: Props) {
             calibrating: t("preview.calibrating"),
             ranking: t("preview.ranking"),
             wins: t("preview.wins"),
-            seed_hint: t("preview.seed_hint"),
-            seed_clamped_hint: t("preview.seed_clamped_hint"),
-            seed_fallback_hint: t("preview.seed_fallback_hint"),
+            seed_hint: t.raw("preview.seed_hint") as string,
+            seed_clamped_hint: t.raw("preview.seed_clamped_hint") as string,
+            seed_fallback_hint: t.raw("preview.seed_fallback_hint") as string,
             lt_matches_hint: t("preview.lt_matches_hint"),
             copy_label: t("preview.copy_label"),
             copy_hint: t("preview.copy_hint"),
@@ -109,7 +109,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
           },
           done: {
             title: t("done.title"),
-            body: t("done.body"),
+            body: t.raw("done.body") as string,
             cta: t("done.cta"),
           },
           errors: {

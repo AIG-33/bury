@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/routing";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Trophy } from "lucide-react";
-import { FlowDiagram } from "@/components/help/flow-diagram";
 import { submitQuiz } from "./actions";
 import type { QuizQuestionRow } from "@/lib/supabase/types";
 
@@ -97,13 +96,12 @@ export function QuizClient({ locale, versionId, questions, copy }: Props) {
 
   return (
     <div className="space-y-6">
-      <FlowDiagram
-        currentStep={step}
-        steps={questions.map((q, i) => ({
-          id: q.code,
-          label: `${i + 1}`,
-        }))}
-      />
+      <div className="h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden>
+        <div
+          className="h-full rounded-full bg-grass-500 transition-all"
+          style={{ width: `${((step + 1) / total) * 100}%` }}
+        />
+      </div>
 
       <div className="rounded-xl2 border border-ink-100 bg-white p-6 shadow-card">
         <p className="text-xs font-medium uppercase tracking-wider text-ink-500">

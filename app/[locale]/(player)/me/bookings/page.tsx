@@ -1,3 +1,4 @@
+import { getCountryOptions } from "@/lib/geo/countries";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { HelpPanel } from "@/components/help/help-panel";
@@ -96,7 +97,12 @@ export default async function MyBookingsPage({ params }: Props) {
         }
       />
 
-      <BookingsClient copy={copy} upcoming={my.upcoming} past={my.past} />
+      <BookingsClient
+        copy={copy}
+        upcoming={my.upcoming}
+        past={my.past}
+        countryOptions={getCountryOptions(locale)}
+      />
     </div>
   );
 }

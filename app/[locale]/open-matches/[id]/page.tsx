@@ -47,7 +47,8 @@ export default async function OpenMatchDetailPage({ params }: Props) {
 
   let banner: { tone: "ink" | "clay"; text: string } | null = null;
   if (match.status === "filled") banner = { tone: "ink", text: tDetail("filled_banner") };
-  else if (match.status === "cancelled") banner = { tone: "clay", text: tDetail("cancelled_banner") };
+  else if (match.status === "cancelled")
+    banner = { tone: "clay", text: tDetail("cancelled_banner") };
   else if (match.status === "expired") banner = { tone: "ink", text: tDetail("expired_banner") };
 
   return (
@@ -195,7 +196,7 @@ export default async function OpenMatchDetailPage({ params }: Props) {
         </div>
 
         {match.notes && (
-          <p className="sm:col-span-2 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
+          <p className="rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700 sm:col-span-2">
             {match.notes}
           </p>
         )}
@@ -216,7 +217,7 @@ export default async function OpenMatchDetailPage({ params }: Props) {
         applications={applications}
         copy={{
           your_application: tDetail("your_application"),
-          your_application_status: tDetail("your_application_status"),
+          your_application_status: tDetail.raw("your_application_status") as string,
           status_pending: tDetail("app_status.pending"),
           status_accepted: tDetail("app_status.accepted"),
           status_rejected: tDetail("app_status.rejected"),

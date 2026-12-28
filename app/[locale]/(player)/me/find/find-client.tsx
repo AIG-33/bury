@@ -26,7 +26,7 @@ import {
 import { searchOpponents, proposeMatch, updateMyAvailability } from "./actions";
 import { EMPTY_AVAILABILITY, WEEKDAYS, TIME_SLOTS, type Availability } from "@/lib/profile/schema";
 import type { ScoredCandidate, Weekday, DayPart } from "@/lib/matching/find-player";
-import { getCountryName, getCountryOptions } from "@/lib/geo/countries";
+import { getCountryName, type CountryOption } from "@/lib/geo/countries";
 import { whatsappLink } from "@/lib/contact/whatsapp";
 import { RatingDisplay } from "@/components/rating/rating-display";
 
@@ -101,12 +101,15 @@ export function FindClient({
   locale,
   copy,
   myAvailability,
+  countryOptions,
   initialFocus = null,
   focusRequested = false,
 }: {
   locale: Locale;
   copy: FindCopy;
   myAvailability: Availability;
+  /** Built on the server: browsers ship other CLDR names, which broke hydration. */
+  countryOptions: CountryOption[];
   initialFocus?: ScoredCandidate | null;
   focusRequested?: boolean;
 }) {
@@ -114,7 +117,6 @@ export function FindClient({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const countryOptions = useMemo(() => getCountryOptions(locale), [locale]);
   const [country, setCountry] = useState<string>("");
   const [eloRadius, setEloRadius] = useState(150);
   const [hand, setHand] = useState<"both" | "R" | "L">("both");

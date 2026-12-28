@@ -1,3 +1,4 @@
+import { getCountryOptions } from "@/lib/geo/countries";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Link } from "@/i18n/routing";
@@ -158,6 +159,7 @@ export default async function ProfilePage({ params }: Props) {
       invalid: t("form.field_errors.invalid"),
     },
     none: t("form.none"),
+    matches_count: t("form_matches", { n: profile.rated_matches_count }),
     sections: {
       personal: t("form.sections.personal"),
       contacts: t("form.sections.contacts"),
@@ -378,7 +380,7 @@ export default async function ProfilePage({ params }: Props) {
           refresh: tExt("refresh"),
           refreshing: tExt("refreshing"),
           refreshed_now: tExt("refreshed_now"),
-          refreshed_ago: tExt("refreshed_ago"),
+          refreshed_ago: tExt.raw("refreshed_ago") as string,
           disconnect: tExt("disconnect"),
           disconnecting: tExt("disconnecting"),
           confirm_disconnect: tExt("confirm_disconnect"),
@@ -414,7 +416,12 @@ export default async function ProfilePage({ params }: Props) {
         }}
       />
 
-      <ProfileForm locale={locale as "ru" | "en"} profile={profile} copy={copy} />
+      <ProfileForm
+        locale={locale as "ru" | "en"}
+        profile={profile}
+        copy={copy}
+        countryOptions={getCountryOptions(locale)}
+      />
 
       {profile.email && (
         <ChangePasswordCard

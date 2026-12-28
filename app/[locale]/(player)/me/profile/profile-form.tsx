@@ -1,18 +1,13 @@
 "use client";
 
-import React, { useMemo, useRef, useState, useTransition } from "react";
+import React, { useRef, useState, useTransition } from "react";
 import { useForm, Controller, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, CheckCircle2, Camera, Trash2, AlertCircle, ChevronDown } from "lucide-react";
 import { ProfileFormSchema, type ProfileForm, WEEKDAYS, TIME_SLOTS } from "@/lib/profile/schema";
-import { DEFAULT_COUNTRY, getCountryOptions } from "@/lib/geo/countries";
+import { DEFAULT_COUNTRY, type CountryOption } from "@/lib/geo/countries";
 import { HelpTooltip } from "@/components/help/help-tooltip";
-import {
-  updateMyProfile,
-  uploadMyAvatar,
-  removeMyAvatar,
-  type ProfileSnapshot,
-} from "./actions";
+import { updateMyProfile, uploadMyAvatar, removeMyAvatar, type ProfileSnapshot } from "./actions";
 
 type Locale = "ru" | "en";
 
@@ -67,16 +62,18 @@ type Copy = {
     requirements: string;
   };
   none: string;
+  matches_count: string;
 };
 
 type Props = {
   locale: Locale;
   profile: ProfileSnapshot;
   copy: Copy;
+  /** Built on the server: browsers ship other CLDR names, which broke hydration. */
+  countryOptions: CountryOption[];
 };
 
-export function ProfileForm({ locale, profile, copy }: Props) {
-  const countryOptions = useMemo(() => getCountryOptions(locale), [locale]);
+export function ProfileForm({ locale, profile, copy, countryOptions }: Props) {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -174,23 +171,23 @@ export function ProfileForm({ locale, profile, copy }: Props) {
     <form onSubmit={onSubmit} className="space-y-5">
       {/* Avatar + sticky save */}
       <div className="sticky top-0 z-10 -mx-6 mb-2 flex items-center justify-between gap-4 border-b border-ink-100 bg-white/85 px-6 py-3 backdrop-blur">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <AvatarUploader
             initialUrl={profile.avatar_url}
             displayName={profile.display_name ?? profile.email ?? "?"}
             copy={copy.avatar}
             errLabel={copy.error}
           />
-          <div>
-            <p className="font-display text-lg font-semibold text-ink-900">
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold text-ink-900">
               {profile.display_name ?? profile.email}
             </p>
             <p className="text-xs text-ink-500">
-              Elo {profile.current_elo} · {profile.rated_matches_count} matches
+              Elo {profile.current_elo} · {copy.matches_count}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {savedAt && !form.formState.isDirty && (
             <span className="inline-flex items-center gap-1 text-sm text-grass-700">
               <CheckCircle2 className="h-4 w-4" /> {copy.saved}

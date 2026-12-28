@@ -8,6 +8,7 @@ import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
 // /api/auth/callback so both flows end up in the same "first run" experience:
 //   - no onboarding completed     → /onboarding (chooser: quiz vs. LT import)
 //   - explicit "next" target      → honour it
+//   - app shell                   → /m
 //   - coach                       → /coach/dashboard
 //   - player (onboarded)          → /me/rating
 export async function GET(request: NextRequest) {
@@ -61,6 +62,12 @@ export async function GET(request: NextRequest) {
 
   if (next && stripNextLocale(next) !== "/") {
     return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
+  }
+
+  // The app shell has its own home screen; the web pages below would drop the
+  // user outside of it right after signing in.
+  if (request.headers.get("user-agent")?.includes("PlayTennisApp")) {
+    return NextResponse.redirect(`${origin}/${locale}/m`);
   }
 
   if (profile.is_coach) {

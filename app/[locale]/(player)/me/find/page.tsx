@@ -1,3 +1,4 @@
+import { getCountryOptions } from "@/lib/geo/countries";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -147,6 +148,7 @@ export default async function FindPlayerPage({ params, searchParams }: Props) {
         locale={locale as "ru" | "en"}
         copy={copy}
         myAvailability={myAvailability}
+        countryOptions={getCountryOptions(locale)}
         initialFocus={initialFocus}
         focusRequested={Boolean(focusId)}
       />

@@ -28,7 +28,7 @@ import {
   type MyBookingRow,
 } from "./actions";
 import { whatsappLink } from "@/lib/contact/whatsapp";
-import { getCountryName, getCountryOptions } from "@/lib/geo/countries";
+import { getCountryName, type CountryOption } from "@/lib/geo/countries";
 import type { SlotType } from "@/lib/slots/schema";
 
 export type BookingsCopy = {
@@ -76,15 +76,17 @@ export function BookingsClient({
   copy,
   upcoming,
   past,
+  countryOptions,
 }: {
   copy: BookingsCopy;
+  /** Built on the server: browsers ship other CLDR names, which broke hydration. */
+  countryOptions: CountryOption[];
   upcoming: MyBookingRow[];
   past: MyBookingRow[];
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const in14days = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
 
-  const countryOptions = useMemo(() => getCountryOptions(copy.locale), [copy.locale]);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(in14days);
   const [country, setCountry] = useState<string>("");
@@ -128,7 +130,7 @@ export function BookingsClient({
       {/* Search */}
       <Surface variant="card" as="section" className="space-y-4">
         <div>
-          <h2 className="inline-flex items-center gap-2 section-title">
+          <h2 className="section-title inline-flex items-center gap-2">
             <Search className="h-5 w-5 text-grass-700" />
             {copy.search.title}
           </h2>
@@ -290,7 +292,9 @@ function SlotCard({
               className="w-full rounded-md border border-ink-200 px-2 py-1 text-xs outline-none focus:border-grass-500"
             />
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>×</Button>
+              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
+                ×
+              </Button>
               <Button
                 variant="primary"
                 size="sm"

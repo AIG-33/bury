@@ -61,10 +61,12 @@ describe("getCountryOptions", () => {
     expect(names).toEqual(sorted);
   });
 
-  it("contains no duplicates and covers every known code", () => {
+  it("offers every country once and leaves retired codes out", () => {
     const options = getCountryOptions("en");
     const codes = options.map((o) => o.code);
     expect(new Set(codes).size).toBe(codes.length);
-    expect(codes.length).toBe(getAllCountryCodes().length);
+    expect(new Set(options.map((o) => o.name)).size).toBe(options.length);
+    for (const retired of ["DD", "SU", "UK", "ZR", "YU"]) expect(codes).not.toContain(retired);
+    for (const current of ["DE", "GB", "CD", "RS", "PS"]) expect(codes).toContain(current);
   });
 });

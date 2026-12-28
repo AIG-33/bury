@@ -115,7 +115,7 @@ export default async function CoachDashboardPage({ params }: Props) {
         nextLabel={t("tour.next")}
         backLabel={t("tour.back")}
         doneLabel={t("tour.done")}
-        stepLabel={t("tour.step")}
+        stepLabel={t.raw("tour.step") as string}
       />
 
       {journey && (

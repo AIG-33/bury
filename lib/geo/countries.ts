@@ -24,6 +24,18 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 let cachedCodes: string[] | null = null;
 
+/**
+ * Runtimes still resolve retired codes (DD, SU, UK, ZR…) to the current
+ * country's name, which listed those countries twice in selectors.
+ */
+function isRetiredAlias(code: string): boolean {
+  try {
+    return new Intl.Locale(`und-${code}`).region !== code;
+  } catch {
+    return false;
+  }
+}
+
 /** All valid ISO alpha-2 country codes known to the runtime (unordered-ish, A→Z). */
 export function getAllCountryCodes(): string[] {
   if (cachedCodes) return cachedCodes;
@@ -87,7 +99,7 @@ export function getCountryOptions(locale: string): CountryOption[] {
   const prioritySet = new Set(PRIORITY_COUNTRIES);
   const priority = PRIORITY_COUNTRIES.map((code) => ({ code, name: nameOf(code) }));
   const rest = getAllCountryCodes()
-    .filter((code) => !prioritySet.has(code))
+    .filter((code) => !prioritySet.has(code) && !isRetiredAlias(code))
     .map((code) => ({ code, name: nameOf(code) }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 
