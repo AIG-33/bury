@@ -144,7 +144,7 @@ export function ClubFormDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-8"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(2rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]"
       onClick={() => !isPending && onClose()}
     >
       <div

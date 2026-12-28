@@ -1,3 +1,4 @@
+import { formatDateRange } from "@/lib/dates/format";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect, notFound } from "next/navigation";
 import { Link } from "@/i18n/routing";
@@ -164,10 +165,7 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-600">
           <span className="inline-flex items-center gap-1">
             <CalendarDays className="h-3 w-3" />
-            {tournament.starts_on}
-            {tournament.ends_on && tournament.ends_on !== tournament.starts_on
-              ? ` → ${tournament.ends_on}`
-              : ""}
+            {formatDateRange(tournament.starts_on, tournament.ends_on, locale)}
           </span>
           {tournament.start_time && (
             <span className="inline-flex items-center gap-1 tabular-nums">

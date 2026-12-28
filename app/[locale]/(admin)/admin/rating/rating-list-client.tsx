@@ -4,15 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Copy,
-  Loader2,
-  Plus,
-  Sliders,
-  Trash2,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, Copy, Loader2, Plus, Sliders, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Surface, Chip } from "@/components/ui/surface";
 import {
@@ -22,11 +14,7 @@ import {
   type RatingConfigListItem,
 } from "./actions";
 
-export function RatingListClient({
-  initialConfigs,
-}: {
-  initialConfigs: RatingConfigListItem[];
-}) {
+export function RatingListClient({ initialConfigs }: { initialConfigs: RatingConfigListItem[] }) {
   const t = useTranslations("adminRating");
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -85,11 +73,7 @@ export function RatingListClient({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink-600">{t("list_subtitle")}</p>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setShowCreate(true)}
-        >
+        <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" />
           {t("new_version")}
         </Button>
@@ -106,18 +90,13 @@ export function RatingListClient({
           <Sliders className="mx-auto h-10 w-10 text-ink-400" />
           <p className="mt-2 font-display text-lg text-ink-900">{t("empty_title")}</p>
           <p className="text-sm text-ink-600">{t("empty_body")}</p>
-          <Button
-            variant="primary"
-            size="sm"
-            className="mt-4"
-            onClick={() => setShowCreate(true)}
-          >
+          <Button variant="primary" size="sm" className="mt-4" onClick={() => setShowCreate(true)}>
             <Plus className="h-4 w-4" />
             {t("new_version")}
           </Button>
         </Surface>
       ) : (
-        <div className="overflow-x-auto surface-card-flat">
+        <div className="surface-card-flat overflow-x-auto">
           <table className="w-full min-w-[600px] text-sm">
             <thead className="bg-clay-50 text-xs uppercase tracking-wider text-clay-800">
               <tr>
@@ -131,13 +110,9 @@ export function RatingListClient({
               {initialConfigs.map((row) => (
                 <tr key={row.id} className="border-t border-ink-100">
                   <td className="py-3 pl-4 align-middle">
-                    <p className="font-mono text-base font-semibold text-ink-900">
-                      v{row.version}
-                    </p>
+                    <p className="font-mono text-base font-semibold text-ink-900">v{row.version}</p>
                     {row.notes && (
-                      <p className="line-clamp-1 max-w-xs text-xs text-ink-500">
-                        {row.notes}
-                      </p>
+                      <p className="line-clamp-1 max-w-xs text-xs text-ink-500">{row.notes}</p>
                     )}
                   </td>
                   <td className="py-3 align-middle">
@@ -151,10 +126,8 @@ export function RatingListClient({
                   </td>
                   <td className="py-3 align-middle text-xs text-ink-600">
                     <span className="font-mono">
-                      base {row.config.start_elo.base} · K p/i/e{" "}
-                      {row.config.k_factors.provisional}/
-                      {row.config.k_factors.intermediate}/
-                      {row.config.k_factors.established}
+                      base {row.config.start_elo.base} · K p/i/e {row.config.k_factors.provisional}/
+                      {row.config.k_factors.intermediate}/{row.config.k_factors.established}
                     </span>
                   </td>
                   <td className="py-3 pr-4 text-right align-middle">
@@ -199,7 +172,7 @@ export function RatingListClient({
 
       {showCreate && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4"
+          className="fixed inset-0 z-[80] grid place-items-center bg-ink-900/40 p-4"
           onClick={() => !pending && setShowCreate(false)}
         >
           <div
@@ -255,12 +228,7 @@ export function RatingListClient({
               >
                 {t("cancel")}
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleCreate}
-                disabled={pending}
-              >
+              <Button variant="primary" size="sm" onClick={handleCreate} disabled={pending}>
                 {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {t("create")}
               </Button>

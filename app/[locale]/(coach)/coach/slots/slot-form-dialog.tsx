@@ -178,7 +178,7 @@ export function SlotFormDialog({ open, onClose, courts, copy, onSaved }: Props) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm">
       <div className="shadow-pop relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-ink-100 bg-white/95 px-6 py-4 backdrop-blur">
           <div className="flex items-center gap-2">

@@ -4,11 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Plus, Search, Trash2, User, Users, X } from "lucide-react";
-import {
-  loadOpponentOptions,
-  quickRegisterMatch,
-  type OpponentOption,
-} from "./actions";
+import { loadOpponentOptions, quickRegisterMatch, type OpponentOption } from "./actions";
 
 type SetRow = {
   p1_games: number;
@@ -19,13 +15,7 @@ type SetRow = {
 
 const NEW_SET = (): SetRow => ({ p1_games: 0, p2_games: 0 });
 
-export function QuickRegisterDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function QuickRegisterDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("myMatches.quick");
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -117,7 +107,7 @@ export function QuickRegisterDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4"
+      className="fixed inset-0 z-[80] grid place-items-center bg-ink-900/40 p-4"
       onClick={() => !pending && onClose()}
     >
       <div
@@ -125,9 +115,7 @@ export function QuickRegisterDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-lg font-semibold text-ink-900">
-            {t("title")}
-          </h3>
+          <h3 className="font-display text-lg font-semibold text-ink-900">{t("title")}</h3>
           <button
             onClick={onClose}
             disabled={pending}
@@ -177,9 +165,7 @@ export function QuickRegisterDialog({
               {t("format_doubles")}
             </button>
           </div>
-          {isDoubles && (
-            <p className="mt-1.5 text-xs text-ink-500">{t("doubles_hint")}</p>
-          )}
+          {isDoubles && <p className="mt-1.5 text-xs text-ink-500">{t("doubles_hint")}</p>}
         </fieldset>
 
         {/* Shared search box feeding all pickers */}
@@ -247,9 +233,7 @@ export function QuickRegisterDialog({
           <div className="grid grid-cols-[1fr_auto_1fr_auto_auto_36px] items-center gap-2 text-xs text-ink-500">
             <span className="text-center">{isDoubles ? t("your_pair") : t("you")}</span>
             <span></span>
-            <span className="text-center">
-              {isDoubles ? t("their_pair") : t("opponent_short")}
-            </span>
+            <span className="text-center">{isDoubles ? t("their_pair") : t("opponent_short")}</span>
             <span className="text-center">{t("tb_you")}</span>
             <span className="text-center">{t("tb_them")}</span>
             <span></span>
@@ -265,9 +249,7 @@ export function QuickRegisterDialog({
                   min={0}
                   max={99}
                   value={s.p1_games}
-                  onChange={(e) =>
-                    setSet(i, { p1_games: Number(e.target.value) || 0 })
-                  }
+                  onChange={(e) => setSet(i, { p1_games: Number(e.target.value) || 0 })}
                   className="h-9 rounded-md border border-ink-200 px-2 text-center font-mono text-sm"
                 />
                 <span className="text-ink-400">:</span>
@@ -276,9 +258,7 @@ export function QuickRegisterDialog({
                   min={0}
                   max={99}
                   value={s.p2_games}
-                  onChange={(e) =>
-                    setSet(i, { p2_games: Number(e.target.value) || 0 })
-                  }
+                  onChange={(e) => setSet(i, { p2_games: Number(e.target.value) || 0 })}
                   className="h-9 rounded-md border border-ink-200 px-2 text-center font-mono text-sm"
                 />
                 <input
@@ -288,8 +268,7 @@ export function QuickRegisterDialog({
                   value={s.tiebreak_p1 ?? ""}
                   onChange={(e) =>
                     setSet(i, {
-                      tiebreak_p1:
-                        e.target.value === "" ? null : Number(e.target.value),
+                      tiebreak_p1: e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
                   placeholder="—"
@@ -302,8 +281,7 @@ export function QuickRegisterDialog({
                   value={s.tiebreak_p2 ?? ""}
                   onChange={(e) =>
                     setSet(i, {
-                      tiebreak_p2:
-                        e.target.value === "" ? null : Number(e.target.value),
+                      tiebreak_p2: e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
                   placeholder="—"
@@ -354,9 +332,7 @@ export function QuickRegisterDialog({
           </button>
           <button
             onClick={handleSubmit}
-            disabled={
-              pending || !opponentId || (isDoubles && (!myPartnerId || !opponentPartnerId))
-            }
+            disabled={pending || !opponentId || (isDoubles && (!myPartnerId || !opponentPartnerId))}
             className="inline-flex h-10 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 text-sm font-medium text-white shadow-card hover:-translate-y-0.5 disabled:opacity-50"
           >
             {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -388,9 +364,7 @@ function PlayerSlot({
   onSelect: (id: string | null) => void;
 }) {
   const selected = options.find((o) => o.id === selectedId);
-  const available = options.filter(
-    (o) => o.id === selectedId || !takenIds.has(o.id),
-  );
+  const available = options.filter((o) => o.id === selectedId || !takenIds.has(o.id));
 
   return (
     <div>
@@ -400,9 +374,7 @@ function PlayerSlot({
           <span className="truncate font-medium">
             {selected?.display_name ?? "—"}
             {selected && (
-              <span className="ml-2 font-mono text-xs text-ink-500">
-                {selected.current_elo}
-              </span>
+              <span className="ml-2 font-mono text-xs text-ink-500">{selected.current_elo}</span>
             )}
           </span>
           <button

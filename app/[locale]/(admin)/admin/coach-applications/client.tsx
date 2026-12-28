@@ -73,11 +73,7 @@ type Props = {
   copy: CoachAppsCopy;
 };
 
-export function CoachApplicationsClient({
-  initialRows,
-  initialFilter,
-  copy,
-}: Props) {
+export function CoachApplicationsClient({ initialRows, initialFilter, copy }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -172,11 +168,7 @@ export function CoachApplicationsClient({
                 <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-grass-100 text-grass-800">
                   {r.player.avatar_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={r.player.avatar_url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={r.player.avatar_url} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <UserIcon className="h-5 w-5" />
                   )}
@@ -193,24 +185,23 @@ export function CoachApplicationsClient({
                       </span>
                     )}
                   </div>
-                  {r.player.email && (
-                    <p className="text-xs text-ink-500">{r.player.email}</p>
-                  )}
+                  {r.player.email && <p className="text-xs text-ink-500">{r.player.email}</p>}
                   <p className="mt-1 text-xs text-ink-500">
-                    {copy.fields.submitted_at}:{" "}
-                    {new Date(r.created_at).toLocaleString()}
+                    {copy.fields.submitted_at}: {new Date(r.created_at).toLocaleString()}
                   </p>
                   {r.decided_at && (
                     <p className="text-xs text-ink-500">
-                      {copy.fields.decided_at}:{" "}
-                      {new Date(r.decided_at).toLocaleString()}
+                      {copy.fields.decided_at}: {new Date(r.decided_at).toLocaleString()}
                       {r.decided_by_name ? ` · ${copy.fields.decided_by} ${r.decided_by_name}` : ""}
                     </p>
                   )}
                 </div>
 
                 <Button variant="secondary" size="sm" asChild>
-                  <a href={`/admin/db/profiles/${r.player.id}`} className="inline-flex items-center gap-1">
+                  <a
+                    href={`/admin/db/profiles/${r.player.id}`}
+                    className="inline-flex items-center gap-1"
+                  >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {copy.actions.open_player}
                   </a>
@@ -222,9 +213,7 @@ export function CoachApplicationsClient({
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-500">
                     {copy.fields.message}
                   </p>
-                  <p className="mt-1 whitespace-pre-line text-sm text-ink-700">
-                    {r.message}
-                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-ink-700">{r.message}</p>
                 </div>
 
                 {r.admin_comment && (
@@ -247,10 +236,8 @@ export function CoachApplicationsClient({
                       onClick={() => toggleFiles(r.id)}
                     >
                       <Paperclip className="h-3.5 w-3.5" />
-                      {Array.isArray(files)
-                        ? copy.actions.hide_files
-                        : copy.actions.view_files}
-                      <span className="ml-1 rounded-full bg-ink-100 px-1.5 text-[10px] font-mono tabular-nums text-ink-700">
+                      {Array.isArray(files) ? copy.actions.hide_files : copy.actions.view_files}
+                      <span className="ml-1 rounded-full bg-ink-100 px-1.5 font-mono text-[10px] tabular-nums text-ink-700">
                         {r.attachments.length}
                       </span>
                     </Button>
@@ -273,9 +260,7 @@ export function CoachApplicationsClient({
                               className="flex items-center gap-2 rounded-lg border border-ink-100 bg-ink-50/40 px-3 py-2 text-sm"
                             >
                               <Paperclip className="h-3.5 w-3.5 shrink-0 text-ink-400" />
-                              <span className="min-w-0 flex-1 truncate text-ink-800">
-                                {a.name}
-                              </span>
+                              <span className="min-w-0 flex-1 truncate text-ink-800">{a.name}</span>
                               <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-500">
                                 {(a.size / 1024).toFixed(0)} KB
                               </span>
@@ -332,7 +317,7 @@ export function CoachApplicationsClient({
 
       {dialog && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 px-4"
+          className="fixed inset-0 z-[80] grid place-items-center bg-ink-900/40 px-4"
           role="dialog"
           aria-modal="true"
         >
@@ -355,7 +340,10 @@ export function CoachApplicationsClient({
               className="mt-1 block w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 py-2 text-sm text-ink-900 focus:border-grass-500 focus:outline-none focus:ring-1 focus:ring-grass-500"
             />
             {error && (
-              <Surface variant="soft" className="mt-2 inline-flex items-center gap-2 px-3 py-2 text-sm text-clay-700 border border-clay-200">
+              <Surface
+                variant="soft"
+                className="mt-2 inline-flex items-center gap-2 border border-clay-200 px-3 py-2 text-sm text-clay-700"
+              >
                 <AlertCircle className="h-4 w-4" />
                 {error}
               </Surface>
@@ -397,28 +385,15 @@ function FilterButton({
   onClick: () => void;
 }) {
   return (
-    <Button
-      type="button"
-      variant={active ? "primary" : "secondary"}
-      size="sm"
-      onClick={onClick}
-    >
+    <Button type="button" variant={active ? "primary" : "secondary"} size="sm" onClick={onClick}>
       {label}
     </Button>
   );
 }
 
-function StatusBadge({
-  status,
-  label,
-}: {
-  status: CoachApplicationStatus;
-  label: string;
-}) {
-  const tone =
-    status === "approved" ? "grass" : status === "rejected" ? "clay" : "ball";
-  const Icon =
-    status === "approved" ? CheckCircle2 : status === "rejected" ? XCircle : Clock;
+function StatusBadge({ status, label }: { status: CoachApplicationStatus; label: string }) {
+  const tone = status === "approved" ? "grass" : status === "rejected" ? "clay" : "ball";
+  const Icon = status === "approved" ? CheckCircle2 : status === "rejected" ? XCircle : Clock;
   return (
     <Chip tone={tone} className="inline-flex items-center gap-1">
       <Icon className="h-3 w-3" />

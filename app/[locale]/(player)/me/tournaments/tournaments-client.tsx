@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateRange } from "@/lib/dates/format";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -255,6 +256,7 @@ function OpenTournamentCard({
 }) {
   const t = useTranslations("tournamentsPlayer");
   const tErrors = useTranslations("tournamentsPlayer.errors");
+  const locale = useLocale();
   const router = useRouter();
   const [pending, startT] = useTransition();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -304,10 +306,7 @@ function OpenTournamentCard({
 
       <p className="mt-2 inline-flex items-center gap-1 text-xs text-ink-600">
         <CalendarDays className="h-3 w-3" />
-        {tournament.starts_on}
-        {tournament.ends_on && tournament.ends_on !== tournament.starts_on
-          ? ` → ${tournament.ends_on}`
-          : ""}
+        {formatDateRange(tournament.starts_on, tournament.ends_on, locale)}
       </p>
 
       {tournament.organizer_name && (
@@ -442,10 +441,7 @@ function MyTournamentCard({
 
       <p className="mt-2 inline-flex items-center gap-1 text-xs text-ink-600">
         <CalendarDays className="h-3 w-3" />
-        {tournament.starts_on}
-        {tournament.ends_on && tournament.ends_on !== tournament.starts_on
-          ? ` → ${tournament.ends_on}`
-          : ""}
+        {formatDateRange(tournament.starts_on, tournament.ends_on, locale)}
       </p>
 
       {tournament.application_status === "approved" && (
@@ -551,10 +547,7 @@ function OrganizedTournamentCard({
 
       <p className="mt-2 inline-flex items-center gap-1 text-xs text-ink-600">
         <CalendarDays className="h-3 w-3" />
-        {tournament.starts_on}
-        {tournament.ends_on && tournament.ends_on !== tournament.starts_on
-          ? ` → ${tournament.ends_on}`
-          : ""}
+        {formatDateRange(tournament.starts_on, tournament.ends_on, locale)}
       </p>
 
       <div className="mt-4 flex justify-end">

@@ -49,7 +49,7 @@ export function TournamentPartnerPicker({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-8">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(2rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]">
       <div className="shadow-pop flex max-h-full w-full max-w-md flex-col rounded-2xl bg-white p-5">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold text-ink-900">
@@ -106,7 +106,7 @@ export function TournamentPartnerPicker({
                           <span className="ml-1 text-[11px] text-ink-500">· {o.city}</span>
                         )}
                       </span>
-                      <span className="shrink-0 font-mono text-xs text-ink-500 tabular-nums">
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-ink-500">
                         Elo {o.current_elo}
                       </span>
                     </button>

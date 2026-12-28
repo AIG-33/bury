@@ -166,7 +166,13 @@ function SettingsHeader({
 
 // ─── APPLICATIONS ────────────────────────────────────────────────────────────
 
-function ApplicationsSection({ pending, clubSlug: _clubSlug }: { pending: ApplicationRow[]; clubSlug: string }) {
+function ApplicationsSection({
+  pending,
+  clubSlug: _clubSlug,
+}: {
+  pending: ApplicationRow[];
+  clubSlug: string;
+}) {
   const t = useTranslations("clubsOwned.detail.applications");
   return (
     <section className="rounded-xl2 border border-ink-100 bg-white p-4 shadow-card">
@@ -199,7 +205,11 @@ function ApplicationRowItem({ row }: { row: ApplicationRow }) {
     <li className="flex flex-wrap items-center gap-3 py-3">
       {row.avatar_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={row.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-ink-100 object-cover" />
+        <img
+          src={row.avatar_url}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded-full border border-ink-100 object-cover"
+        />
       ) : (
         <div className="h-10 w-10 shrink-0 rounded-full bg-ink-100" />
       )}
@@ -217,7 +227,9 @@ function ApplicationRowItem({ row }: { row: ApplicationRow }) {
           {row.city && ` · ${row.city}`}
         </p>
         {row.message && (
-          <p className="mt-1 max-w-prose whitespace-pre-line text-xs text-ink-600">«{row.message}»</p>
+          <p className="mt-1 max-w-prose whitespace-pre-line text-xs text-ink-600">
+            «{row.message}»
+          </p>
         )}
       </div>
       <div className="flex items-center gap-1">
@@ -298,7 +310,7 @@ function RejectDialog({
   const t = useTranslations("clubsOwned.detail.applications.reject_dialog");
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-8"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(2rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]"
       onClick={() => !isPending && onClose()}
     >
       <div
@@ -409,7 +421,11 @@ function MemberRowItem({
     <li className="flex flex-wrap items-center gap-3 py-3">
       {row.avatar_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={row.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-ink-100 object-cover" />
+        <img
+          src={row.avatar_url}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded-full border border-ink-100 object-cover"
+        />
       ) : (
         <div className="h-10 w-10 shrink-0 rounded-full bg-ink-100" />
       )}
@@ -803,7 +819,7 @@ function DangerZone({ club, locale }: { club: OwnedClubDetail; locale: string })
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-8"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(2rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]"
           onClick={() => !isPending && setOpen(false)}
         >
           <div

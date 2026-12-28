@@ -4,15 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import {
-  Plus,
-  CheckCircle2,
-  Trash2,
-  ArrowRight,
-  Loader2,
-  Copy,
-  HelpCircle,
-} from "lucide-react";
+import { Plus, CheckCircle2, Trash2, ArrowRight, Loader2, Copy, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Surface, Chip } from "@/components/ui/surface";
 import {
@@ -34,11 +26,7 @@ function tErr(t: TFn, code: string): string {
   }
 }
 
-export function QuizVersionsClient({
-  initialVersions,
-}: {
-  initialVersions: VersionListItem[];
-}) {
+export function QuizVersionsClient({ initialVersions }: { initialVersions: VersionListItem[] }) {
   const t = useTranslations("adminQuiz");
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -97,11 +85,7 @@ export function QuizVersionsClient({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink-600">{t("list_subtitle")}</p>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setShowCreate(true)}
-        >
+        <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" />
           {t("new_version")}
         </Button>
@@ -118,18 +102,13 @@ export function QuizVersionsClient({
           <HelpCircle className="mx-auto h-10 w-10 text-ink-400" />
           <p className="mt-2 font-display text-lg text-ink-900">{t("empty_title")}</p>
           <p className="text-sm text-ink-600">{t("empty_body")}</p>
-          <Button
-            variant="primary"
-            size="sm"
-            className="mt-4"
-            onClick={() => setShowCreate(true)}
-          >
+          <Button variant="primary" size="sm" className="mt-4" onClick={() => setShowCreate(true)}>
             <Plus className="h-4 w-4" />
             {t("new_version")}
           </Button>
         </Surface>
       ) : (
-        <div className="overflow-x-auto surface-card-flat">
+        <div className="surface-card-flat overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-clay-50 text-xs uppercase tracking-wider text-clay-800">
               <tr>
@@ -144,13 +123,9 @@ export function QuizVersionsClient({
               {initialVersions.map((v) => (
                 <tr key={v.id} className="border-t border-ink-100">
                   <td className="py-3 pl-4 align-middle">
-                    <p className="font-mono text-base font-semibold text-ink-900">
-                      v{v.version}
-                    </p>
+                    <p className="font-mono text-base font-semibold text-ink-900">v{v.version}</p>
                     {v.notes && (
-                      <p className="line-clamp-1 max-w-xs text-xs text-ink-500">
-                        {v.notes}
-                      </p>
+                      <p className="line-clamp-1 max-w-xs text-xs text-ink-500">{v.notes}</p>
                     )}
                   </td>
                   <td className="py-3 align-middle">
@@ -162,12 +137,8 @@ export function QuizVersionsClient({
                       <Chip tone="neutral">{t("status_draft")}</Chip>
                     )}
                   </td>
-                  <td className="py-3 text-right align-middle text-ink-700">
-                    {v.question_count}
-                  </td>
-                  <td className="py-3 text-right align-middle text-ink-700">
-                    {v.answer_count}
-                  </td>
+                  <td className="py-3 text-right align-middle text-ink-700">{v.question_count}</td>
+                  <td className="py-3 text-right align-middle text-ink-700">{v.answer_count}</td>
                   <td className="py-3 pr-4 text-right align-middle">
                     <div className="inline-flex items-center gap-1.5">
                       {!v.is_active && v.question_count > 0 && (
@@ -212,7 +183,7 @@ export function QuizVersionsClient({
 
       {showCreate && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4"
+          className="fixed inset-0 z-[80] grid place-items-center bg-ink-900/40 p-4"
           onClick={() => !pending && setShowCreate(false)}
         >
           <div
@@ -269,12 +240,7 @@ export function QuizVersionsClient({
               >
                 {t("cancel")}
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleCreate}
-                disabled={pending}
-              >
+              <Button variant="primary" size="sm" onClick={handleCreate} disabled={pending}>
                 {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {t("create")}
               </Button>

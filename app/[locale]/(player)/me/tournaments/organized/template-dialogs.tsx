@@ -11,7 +11,8 @@ import type { TournamentFormat } from "@/lib/tournaments/schema";
 import { saveTemplate, deleteTemplate, type TemplateRow } from "./template-actions";
 import type { ClubOption } from "./actions";
 
-const OVERLAY = "fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-8";
+const OVERLAY =
+  "fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(2rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]";
 const CARD = "shadow-pop max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6";
 const INPUT =
   "h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200";

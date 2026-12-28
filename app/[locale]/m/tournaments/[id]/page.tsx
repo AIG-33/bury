@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "@/lib/dates/format";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import {
@@ -582,7 +583,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
               ),
             )
           ) : (
-            <InfoTab tournament={tournament} t={t} />
+            <InfoTab tournament={tournament} t={t} locale={locale} />
           )}
         </div>
 
@@ -981,9 +982,11 @@ function DrawPlayerName({
 function InfoTab({
   tournament,
   t,
+  locale,
 }: {
   tournament: PublicTournamentDetail["tournament"];
   t: Awaited<ReturnType<typeof getTranslations<"mobile">>>;
+  locale: string;
 }) {
   return (
     <div className="space-y-3">
@@ -1035,7 +1038,7 @@ function InfoTab({
           {tournament.registration_deadline ? (
             <InfoRow
               label={t("tournament.info_deadline")}
-              value={tournament.registration_deadline}
+              value={formatCalendarDate(tournament.registration_deadline, locale)}
             />
           ) : null}
           {tournament.venues.length > 0 ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateRange } from "@/lib/dates/format";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -295,8 +296,7 @@ export function OrganizedTournamentsClient({
               <p className="mt-3 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-600">
                 <span className="inline-flex items-center gap-1">
                   <CalendarDays className="h-3 w-3" />
-                  {tour.starts_on}
-                  {tour.ends_on && tour.ends_on !== tour.starts_on ? ` → ${tour.ends_on}` : ""}
+                  {formatDateRange(tour.starts_on, tour.ends_on, locale)}
                 </span>
                 {tour.start_time && (
                   <span className="inline-flex items-center gap-1 tabular-nums">

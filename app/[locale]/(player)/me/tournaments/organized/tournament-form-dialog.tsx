@@ -289,7 +289,7 @@ export function TournamentFormDialog({
             : copy.create_title;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 px-4 py-[max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-900/40 px-4 py-[max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]">
       {/* Column layout: header and footer stay put, only the form body
           scrolls — the Save button is always reachable on small screens. */}
       <div className="shadow-pop flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white">
