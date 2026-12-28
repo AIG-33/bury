@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/help/empty-state";
 import { GuestNextStepBanner } from "@/components/landing/guest-next-step-banner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TournamentCard } from "@/components/domain/tournament-card";
 import {
@@ -15,12 +15,25 @@ import {
   ExternalTournamentCard,
 } from "@/components/domain/external-tournaments-section";
 import { FilterBar } from "@/components/timeline/filter-bar";
+import { TournamentTimeline } from "@/components/timeline/tournament-timeline";
 import {
-  TournamentTimeline,
-  type TournamentTimelineEntry,
-} from "@/components/timeline/tournament-timeline";
-import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
+  ClubSections,
+  type ClubBadge,
+  type TournamentListEntry,
+} from "@/components/timeline/club-sections";
+import { ListViewToggle } from "@/components/timeline/list-view-toggle";
+import {
+  loadExternalCatalog,
+  loadLtClubBadge,
+  type ExternalCatalog,
+} from "@/lib/external-tournaments/queries";
 import { sortPublicTournaments, todayInMinsk } from "@/lib/tournaments/public-order";
+import {
+  LT_CLUB_KEY,
+  NO_CLUB_KEY,
+  parseClubKey,
+  parseListView,
+} from "@/lib/tournaments/club-groups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   loadPublicTournaments,
@@ -48,6 +61,8 @@ type Props = {
     surface?: string;
     fee?: string;
     city?: string;
+    view?: string;
+    club?: string;
   }>;
 };
 
@@ -84,13 +99,15 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
     : null;
   const fee = sp.fee === "free" || sp.fee === "paid" ? sp.fee : null;
   const city = sp.city && sp.city.trim().length > 0 ? sp.city.trim() : null;
+  const view = parseListView(sp.view);
+  const clubKey = parseClubKey(sp.club);
 
   const hasFilter = Boolean(format || surface || fee || city);
   // Partner tournaments carry no format/surface/fee — hide them under those filters.
   const showExternal = filter !== "upcoming" && !(format || surface || fee);
   const emptyCatalog: ExternalCatalog = { registration: [], in_progress: [], finished: [] };
 
-  const [tournaments, cities, externalCatalog, sessionUser] = await Promise.all([
+  const [tournaments, cities, externalCatalog, sessionUser, ltBadge] = await Promise.all([
     loadPublicTournaments({ status: filter, format, surface, fee, city }),
     loadVenueCities(),
     showExternal ? loadExternalCatalog() : Promise.resolve(emptyCatalog),
@@ -101,6 +118,7 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
       } = await supabase.auth.getUser();
       return user;
     })(),
+    loadLtClubBadge(),
   ]);
   const isGuest = !sessionUser;
   const byCity = <T extends { city: string | null }>(rows: T[]) =>
@@ -113,8 +131,24 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
   };
   const hasExternal = ext.registration.length + ext.in_progress.length + ext.finished.length > 0;
 
+  const tClubs = await getTranslations("tournamentClubs");
+  const clubs: Record<string, ClubBadge> = {
+    [LT_CLUB_KEY]: { name: tClubs("lt_name"), logoUrl: ltBadge?.logo_url ?? null },
+    [NO_CLUB_KEY]: { name: tClubs("other_name"), logoUrl: null },
+  };
+  for (const tn of tournaments) {
+    if (tn.club) clubs[tn.club.slug] = { name: tn.club.name, logoUrl: tn.club.logo_url };
+  }
+  const lt = (row: { id: string; name: string; external_id: string }) => ({
+    clubKey: LT_CLUB_KEY,
+    name: row.name,
+    href: `/tournaments/lt/${row.external_id}`,
+    external: true,
+    key: `lt-${row.id}`,
+  });
+
   const today = todayInMinsk();
-  const entries: TournamentTimelineEntry[] = sortPublicTournaments(
+  const allEntries: TournamentListEntry[] = sortPublicTournaments(
     [
       ...tournaments.map((tn) => ({
         status: tn.status,
@@ -122,14 +156,18 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
         start_time: tn.start_time,
         ends_on: tn.ends_on,
         key: tn.id,
+        clubKey: tn.club?.slug ?? NO_CLUB_KEY,
+        name: tn.name,
+        href: `/tournaments/${tn.id}`,
+        external: false,
         node: <TournamentCard tn={tn} locale={locale} />,
       })),
       ...ext.registration.map((row) => ({
+        ...lt(row),
         status: "registration" as const,
         starts_on: row.starts_on,
         start_time: null,
         ends_on: row.ends_on,
-        key: `lt-${row.id}`,
         node: (
           <li className="list-none">
             <ExternalTournamentCard row={row} locale={locale} variant="web" mode="registration" />
@@ -137,11 +175,11 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
         ),
       })),
       ...ext.in_progress.map((row) => ({
+        ...lt(row),
         status: "in_progress" as const,
         starts_on: row.starts_on,
         start_time: null,
         ends_on: row.ends_on,
-        key: `lt-${row.id}`,
         node: (
           <li className="list-none">
             <ExternalTournamentCard row={row} locale={locale} variant="web" mode="in_progress" />
@@ -149,11 +187,11 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
         ),
       })),
       ...ext.finished.map((row) => ({
+        ...lt(row),
         status: "finished" as const,
         starts_on: row.starts_on,
         start_time: null,
         ends_on: row.ends_on,
-        key: `lt-${row.id}`,
         node: (
           <li className="list-none">
             <ExternalFinishedCard row={row} locale={locale} variant="web" />
@@ -163,18 +201,24 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
     ],
     today,
   );
+  const clubView = clubKey !== null && clubs[clubKey] ? clubKey : null;
+  const entries = clubView ? allEntries.filter((e) => e.clubKey === clubView) : allEntries;
 
-  const hrefWith = (
-    over: Partial<Record<"status" | "format" | "surface" | "fee" | "city", string | null>>,
-  ) => {
+  type HrefOver = Partial<
+    Record<"status" | "format" | "surface" | "fee" | "city" | "view" | "club", string | null>
+  >;
+  const pathWith = (over: HrefOver) => {
     const params = new URLSearchParams();
-    const cur = { status: filter, format, surface, fee, city, ...over };
+    const cur = { status: filter, format, surface, fee, city, view, club: clubView, ...over };
     for (const [k, v] of Object.entries(cur)) {
-      if (v && !(k === "status" && v === "all")) params.set(k, v);
+      if (v && !(k === "status" && v === "all") && !(k === "view" && v === "clubs")) {
+        params.set(k, v);
+      }
     }
     const qs = params.toString();
-    return `/${locale}/tournaments${qs ? `?${qs}` : ""}`;
+    return `/tournaments${qs ? `?${qs}` : ""}`;
   };
+  const hrefWith = (over: HrefOver) => `/${locale}${pathWith(over)}`;
   const chips = [
     city ? { key: "city", label: city } : null,
     format ? { key: "format", label: t(`format.${format}`) } : null,
@@ -270,6 +314,8 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
             className="grid gap-3"
           >
             {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
+            {view !== "clubs" ? <input type="hidden" name="view" value={view} /> : null}
+            {clubView ? <input type="hidden" name="club" value={clubView} /> : null}
             <label className="text-xs font-medium text-ink-700">
               <span className="label-eyebrow mb-1 block">{t("filters.city")}</span>
               <select name="city" defaultValue={city ?? ""} className={selectCls}>
@@ -351,17 +397,64 @@ export default async function PublicTournamentsPage({ params, searchParams }: Pr
         )
       ) : (
         <>
-          <TournamentTimeline
-            entries={entries}
-            today={today}
-            locale={locale}
-            labels={{
-              now: t("timeline.now"),
-              toNow: t("timeline.to_now"),
-              current: t("sections.in_progress"),
-              count: (n) => String(n),
-            }}
-          />
+          {clubView ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={hrefWith({ club: null })}
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-[rgba(20,60,30,0.12)] bg-white px-3.5 text-[13px] font-bold text-grass-800 hover:border-grass-300"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                {tClubs("back_to_clubs")}
+              </Link>
+              <h2 className="font-display text-[18px] font-extrabold tracking-tight text-ink-900">
+                {clubs[clubView].name}
+              </h2>
+            </div>
+          ) : (
+            <ListViewToggle
+              label={tClubs("view_label")}
+              items={[
+                {
+                  href: pathWith({ view: null }),
+                  label: tClubs("view_clubs"),
+                  active: view === "clubs",
+                },
+                {
+                  href: pathWith({ view: "date" }),
+                  label: tClubs("view_date"),
+                  active: view === "date",
+                },
+              ]}
+            />
+          )}
+          {clubView && entries.length === 0 ? (
+            <EmptyState
+              title={tClubs("club_empty_title")}
+              description={tClubs("club_empty_body")}
+              ctaLabel={tClubs("back_to_clubs")}
+              ctaHref={hrefWith({ club: null })}
+            />
+          ) : view === "clubs" && !clubView ? (
+            <ClubSections
+              entries={entries}
+              clubs={clubs}
+              today={today}
+              locale={locale}
+              clubHref={(key) => pathWith({ club: key })}
+            />
+          ) : (
+            <TournamentTimeline
+              entries={entries}
+              today={today}
+              locale={locale}
+              labels={{
+                now: t("timeline.now"),
+                toNow: t("timeline.to_now"),
+                current: t("sections.in_progress"),
+                count: (n) => String(n),
+              }}
+            />
+          )}
           {hasExternal ? <p className="text-xs text-ink-500">{tExt("disclaimer")}</p> : null}
         </>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCalendarDate, formatDateRange } from "./format";
+import { formatCalendarDate, formatDateRange, formatShortDateRange } from "./format";
 
 // ICU puts thin / narrow no-break spaces around range dashes.
 const plain = (s: string) => s.replace(/\s/gu, " ");
@@ -36,5 +36,13 @@ describe("formatDateRange", () => {
     expect(plain(formatDateRange("2026-12-30", "2027-01-02", "en"))).toBe(
       "Dec 30, 2026 – Jan 2, 2027",
     );
+  });
+});
+
+describe("formatShortDateRange", () => {
+  it("drops the year and collapses same-month ranges", () => {
+    expect(formatShortDateRange("2026-12-05", "2026-12-14", "ru")).toBe("5–14 дек.");
+    expect(formatShortDateRange("2026-12-28", null, "ru")).toBe("28 дек.");
+    expect(formatShortDateRange("2026-12-28", "2027-01-03", "en")).toBe("Dec 28 – Jan 3");
   });
 });

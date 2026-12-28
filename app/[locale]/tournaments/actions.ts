@@ -72,7 +72,11 @@ export type PublicTournamentRow = {
   match_rules: MatchRules;
   venues: PublicTournamentVenue[];
   branding: TournamentBranding;
+  /** Organizing club (list grouping); null for tournaments without one. */
+  club: PublicTournamentClub | null;
 };
+
+export type PublicTournamentClub = { slug: string; name: string; logo_url: string | null };
 
 /**
  * View filter for the public tournament catalogue.
@@ -110,7 +114,8 @@ export async function loadPublicTournaments(opts: {
     .from("tournaments")
     .select(
       "id, owner_id, name, description, format, discipline, surface, starts_on, start_time, ends_on, " +
-        "registration_deadline, max_participants, entry_fee_byn, privacy, status, match_rules, branding",
+        "registration_deadline, max_participants, entry_fee_byn, privacy, status, match_rules, branding, " +
+        "club:clubs!tournaments_club_id_fkey(slug, name, logo_url)",
     )
     .eq("privacy", "public")
     // Drafts are organizer-private working copies — never list them publicly,
@@ -157,6 +162,7 @@ export async function loadPublicTournaments(opts: {
       status: TournamentStatus;
       match_rules: MatchRules;
       branding: unknown;
+      club: PublicTournamentClub | PublicTournamentClub[] | null;
     }> | null;
   };
 
@@ -230,6 +236,7 @@ export async function loadPublicTournaments(opts: {
     match_rules: r.match_rules,
     venues: venuesByT.get(r.id) ?? [],
     branding: tournamentBrandingFromRow(r.branding),
+    club: (Array.isArray(r.club) ? r.club[0] : r.club) ?? null,
   }));
 
   // City filter is applied in-memory because `tournament_venues.venues.city`
@@ -261,7 +268,7 @@ export type PublicTournamentGroup = {
 export type PublicTournamentDetail = {
   // Detail-only extras on top of the shared list row: the regulations
   // section (text + attached document) is only rendered on the detail pages.
-  tournament: PublicTournamentRow & {
+  tournament: Omit<PublicTournamentRow, "club"> & {
     regulations_text: string | null;
     regulations_file_url: string | null;
   };

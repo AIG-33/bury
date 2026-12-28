@@ -33,6 +33,13 @@ export function TimelineShell({
 
   useLayoutEffect(() => {
     scrollToMarker("instant");
+    // On a client navigation Next's scroll handler (a parent, so its commit
+    // effects run after ours) resets the page to the top — re-anchor after it.
+    const startY = window.scrollY;
+    const raf = requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - startY) > 4) scrollToMarker("instant");
+    });
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   useEffect(() => {

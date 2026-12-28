@@ -1,5 +1,6 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
+import { ArrowLeft } from "lucide-react";
 import { MTabBar } from "@/components/mobile/m-tab-bar";
 import { MContent, MEmptyState, MStickyHeader } from "@/components/mobile/m-ui";
 import {
@@ -25,12 +26,25 @@ import {
   ExternalFinishedCard,
   ExternalTournamentCard,
 } from "@/components/domain/external-tournaments-section";
+import { TournamentTimeline } from "@/components/timeline/tournament-timeline";
 import {
-  TournamentTimeline,
-  type TournamentTimelineEntry,
-} from "@/components/timeline/tournament-timeline";
-import { loadExternalCatalog, type ExternalCatalog } from "@/lib/external-tournaments/queries";
+  ClubSections,
+  type ClubBadge,
+  type TournamentListEntry,
+} from "@/components/timeline/club-sections";
+import { ListViewToggle } from "@/components/timeline/list-view-toggle";
+import {
+  loadExternalCatalog,
+  loadLtClubBadge,
+  type ExternalCatalog,
+} from "@/lib/external-tournaments/queries";
 import { sortPublicTournaments, todayInMinsk } from "@/lib/tournaments/public-order";
+import {
+  LT_CLUB_KEY,
+  NO_CLUB_KEY,
+  parseClubKey,
+  parseListView,
+} from "@/lib/tournaments/club-groups";
 import { MyLtTournamentCard } from "@/components/domain/my-lt-tournament-card";
 import {
   myLtRecordLabel,
@@ -58,6 +72,8 @@ type Props = {
     format?: string;
     surface?: string;
     fee?: string;
+    view?: string;
+    club?: string;
   }>;
 };
 
@@ -96,7 +112,10 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
   const showExternal = tab !== "mine" && !surface && !fee;
   const emptyCatalog: ExternalCatalog = { registration: [], in_progress: [], finished: [] };
 
-  const [rows, cities, mine, externalCatalog, ltMine, tLt] = await Promise.all([
+  const view = parseListView(sp.view);
+  const clubKey = parseClubKey(sp.club);
+
+  const [rows, cities, mine, externalCatalog, ltMine, tLt, tClubs, ltBadge] = await Promise.all([
     tab === "mine"
       ? Promise.resolve([] as PublicTournamentRow[])
       : loadPublicTournaments({
@@ -110,6 +129,8 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     showExternal ? loadExternalCatalog() : Promise.resolve(emptyCatalog),
     tab === "mine" && user ? loadPlayerLtTournaments(user.id) : Promise.resolve([]),
     getTranslations("ltPlayer"),
+    getTranslations("tournamentClubs"),
+    tab === "mine" ? Promise.resolve(null) : loadLtClubBadge(),
   ]);
 
   const q = sp.q?.trim().toLowerCase() ?? "";
@@ -183,9 +204,24 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
   const buildTabHref = (nextTab: string) => {
     const next = new URLSearchParams();
     if (nextTab !== "all") next.set("tab", nextTab);
+    for (const key of ["q", "city", "format", "surface", "fee", "view", "club"] as const) {
+      if (sp[key] && !(nextTab === "mine" && (key === "view" || key === "club"))) {
+        next.set(key, sp[key] as string);
+      }
+    }
+    const qs = next.toString();
+    return `/m/tournaments${qs ? `?${qs}` : ""}`;
+  };
+  const listHref = (over: { view?: string | null; club?: string | null }) => {
+    const next = new URLSearchParams();
+    if (tab !== "all") next.set("tab", tab);
     for (const key of ["q", "city", "format", "surface", "fee"] as const) {
       if (sp[key]) next.set(key, sp[key] as string);
     }
+    const v = over.view === undefined ? view : over.view;
+    const c = over.club === undefined ? clubView : over.club;
+    if (v && v !== "clubs") next.set("view", v);
+    if (c) next.set("club", c);
     const qs = next.toString();
     return `/m/tournaments${qs ? `?${qs}` : ""}`;
   };
@@ -197,8 +233,24 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     { label: t("tournaments.seg_mine"), href: buildTabHref("mine"), active: tab === "mine" },
   ];
 
+  const clubs: Record<string, ClubBadge> = {
+    [LT_CLUB_KEY]: { name: tClubs("lt_name"), logoUrl: ltBadge?.logo_url ?? null },
+    [NO_CLUB_KEY]: { name: tClubs("other_name"), logoUrl: null },
+  };
+  for (const row of filtered) {
+    if (row.club) clubs[row.club.slug] = { name: row.club.name, logoUrl: row.club.logo_url };
+  }
+  const clubView = clubKey !== null && clubs[clubKey] ? clubKey : null;
+  const lt = (row: { id: string; name: string; external_id: string }) => ({
+    clubKey: LT_CLUB_KEY,
+    name: row.name,
+    href: `/m/tournaments/lt/${row.external_id}`,
+    external: true,
+    key: `lt-${row.id}`,
+  });
+
   const today = todayInMinsk();
-  const entries: TournamentTimelineEntry[] = sortPublicTournaments(
+  const allEntries: TournamentListEntry[] = sortPublicTournaments(
     [
       ...filtered.map((row) => ({
         status: row.status,
@@ -206,6 +258,10 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
         start_time: row.start_time,
         ends_on: row.ends_on,
         key: row.id,
+        clubKey: row.club?.slug ?? NO_CLUB_KEY,
+        name: row.name,
+        href: `/m/tournaments/${row.id}`,
+        external: false,
         node: (
           <li className="list-none">
             <TournamentCard {...cardPropsFor(row)} />
@@ -214,11 +270,11 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
       })),
       ...(["registration", "in_progress"] as const).flatMap((mode) =>
         ext[mode].map((row) => ({
+          ...lt(row),
           status: mode,
           starts_on: row.starts_on,
           start_time: null,
           ends_on: row.ends_on,
-          key: `lt-${row.id}`,
           node: (
             <li className="list-none">
               <ExternalTournamentCard row={row} locale={locale} variant="mobile" mode={mode} />
@@ -227,11 +283,11 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
         })),
       ),
       ...ext.finished.map((row) => ({
+        ...lt(row),
         status: "finished" as const,
         starts_on: row.starts_on,
         start_time: null,
         ends_on: row.ends_on,
-        key: `lt-${row.id}`,
         node: (
           <li className="list-none">
             <ExternalFinishedCard row={row} locale={locale} variant="mobile" />
@@ -241,6 +297,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
     ],
     today,
   );
+  const entries = clubView ? allEntries.filter((e) => e.clubKey === clubView) : allEntries;
 
   const filterGroups: MFilterGroup[] = [
     {
@@ -369,7 +426,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
               )}
             </ul>
           )
-        ) : entries.length === 0 ? (
+        ) : allEntries.length === 0 ? (
           <MEmptyState
             title={t("tournaments.empty_title")}
             body={t("tournaments.empty_body")}
@@ -377,18 +434,71 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
             href="/m/tournaments"
           />
         ) : (
-          <TournamentTimeline
-            entries={entries}
-            today={today}
-            locale={locale}
-            variant="mobile"
-            labels={{
-              now: t("tournaments.timeline_now"),
-              toNow: t("tournaments.timeline_to_now"),
-              current: t("tournaments.section_live"),
-              count: (n) => String(n),
-            }}
-          />
+          <>
+            <div className="mb-4">
+              {clubView ? (
+                <div className="flex items-center gap-2">
+                  <Link
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    href={listHref({ club: null }) as any}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[rgba(20,60,30,0.12)] bg-white px-3 text-[12.5px] font-bold text-grass-800"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                    {tClubs("back_to_clubs")}
+                  </Link>
+                  <h2 className="min-w-0 truncate font-display text-[16px] font-extrabold tracking-tight text-ink-900">
+                    {clubs[clubView].name}
+                  </h2>
+                </div>
+              ) : (
+                <ListViewToggle
+                  label={tClubs("view_label")}
+                  items={[
+                    {
+                      href: listHref({ view: null }),
+                      label: tClubs("view_clubs"),
+                      active: view === "clubs",
+                    },
+                    {
+                      href: listHref({ view: "date" }),
+                      label: tClubs("view_date"),
+                      active: view === "date",
+                    },
+                  ]}
+                />
+              )}
+            </div>
+            {clubView && entries.length === 0 ? (
+              <MEmptyState
+                title={tClubs("club_empty_title")}
+                body={tClubs("club_empty_body")}
+                cta={tClubs("back_to_clubs")}
+                href={listHref({ club: null })}
+              />
+            ) : view === "clubs" && !clubView ? (
+              <ClubSections
+                entries={entries}
+                clubs={clubs}
+                today={today}
+                locale={locale}
+                variant="mobile"
+                clubHref={(key) => listHref({ club: key })}
+              />
+            ) : (
+              <TournamentTimeline
+                entries={entries}
+                today={today}
+                locale={locale}
+                variant="mobile"
+                labels={{
+                  now: t("tournaments.timeline_now"),
+                  toNow: t("tournaments.timeline_to_now"),
+                  current: t("tournaments.section_live"),
+                  count: (n) => String(n),
+                }}
+              />
+            )}
+          </>
         )}
       </MContent>
 

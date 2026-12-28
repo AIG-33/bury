@@ -88,6 +88,17 @@ export async function loadExternalCatalog(): Promise<ExternalCatalog> {
   };
 }
 
+/** The Liga Tennisa club row (logo for the «Лига тенниса» section), if it exists. */
+export async function loadLtClubBadge(): Promise<{ logo_url: string | null } | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = (await supabase
+    .from("clubs")
+    .select("logo_url")
+    .eq("slug", "liga-tennisa")
+    .maybeSingle()) as { data: { logo_url: string | null } | null };
+  return data;
+}
+
 export type ExternalTournamentPlayer = ExternalPlayerRow & {
   /** Our profile id when the player linked this LT account via external_ratings. */
   our_player_id: string | null;

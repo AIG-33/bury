@@ -972,7 +972,10 @@ function MetaTile({
 }
 
 /** Prefilled Google Calendar event link (no API key; works logged-out). */
-function buildGoogleCalendarUrl(tournament: PublicTournamentRow, locale: string): string {
+function buildGoogleCalendarUrl(
+  tournament: Omit<PublicTournamentRow, "club">,
+  locale: string,
+): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   let dates: string;
   if (tournament.start_time) {

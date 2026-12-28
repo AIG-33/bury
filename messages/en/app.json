@@ -6397,5 +6397,24 @@
     "badge": "Guest",
     "lt_short": "{elo} LT",
     "open_lt": "Liga Tennisa profile"
+  },
+  "tournamentClubs": {
+    "view_label": "Tournament list view",
+    "view_clubs": "By club",
+    "view_date": "By date",
+    "lt_name": "Liga Tennisa",
+    "other_name": "Other organizers",
+    "current": "{count} live",
+    "upcoming": "{count} upcoming",
+    "past": "{count} past",
+    "show_past": "Show past · {count}",
+    "hide_past": "Hide past",
+    "all_past": "All past · {count}",
+    "show_all": "Show all · {count}",
+    "now": "Now",
+    "no_ahead": "No upcoming tournaments in this club yet — past ones are below.",
+    "back_to_clubs": "All clubs",
+    "club_empty_title": "No tournaments of this club match the filters",
+    "club_empty_body": "Reset the filters or go back to all clubs."
   }
 }

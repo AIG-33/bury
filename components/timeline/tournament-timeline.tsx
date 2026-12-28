@@ -105,6 +105,13 @@ export function TournamentTimeline({
         })}
         {marker === entries.length ? nowLine : null}
       </div>
+      <script dangerouslySetInnerHTML={{ __html: SCROLL_TO_NOW_JS }} />
     </TimelineShell>
   );
 }
+
+// Lands on «Сейчас» while the page is still hydrating (a long catalogue can
+// take seconds on a phone, showing January meanwhile). Waits for the marker
+// to get layout — streamed content arrives in a hidden container first — and
+// mirrors measureStickyOffset(). TimelineShell re-anchors after hydration.
+const SCROLL_TO_NOW_JS = `(function(){var n=0;function go(){var m=document.querySelector("[data-now-marker]");if(!m||!m.offsetParent){if(++n<240)requestAnimationFrame(go);return}if(window.scrollY>40)return;var off=0;document.querySelectorAll("[data-timeline-sticky], header.sticky").forEach(function(e){var s=getComputedStyle(e);if(s.position!=="sticky"&&s.position!=="fixed")return;var t=parseFloat(s.top);off=Math.max(off,(isFinite(t)?t:0)+e.offsetHeight)});window.scrollTo(0,Math.max(0,Math.round(m.getBoundingClientRect().top+window.scrollY-off-8)))}go()})()`;

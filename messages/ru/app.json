@@ -6403,5 +6403,24 @@
     "badge": "Гость",
     "lt_short": "{elo} ЛТ",
     "open_lt": "Профиль в Лиге тенниса"
+  },
+  "tournamentClubs": {
+    "view_label": "Вид списка турниров",
+    "view_clubs": "По клубам",
+    "view_date": "По дате",
+    "lt_name": "Лига тенниса",
+    "other_name": "Другие организаторы",
+    "current": "{count, plural, one {# идёт} other {# идут}}",
+    "upcoming": "{count} скоро",
+    "past": "{count, plural, one {# прошёл} other {# прошло}}",
+    "show_past": "Показать прошедшие · {count}",
+    "hide_past": "Скрыть прошедшие",
+    "all_past": "Все прошедшие · {count}",
+    "show_all": "Показать все · {count}",
+    "now": "Сейчас",
+    "no_ahead": "Ближайших турниров у клуба пока нет — прошедшие ниже.",
+    "back_to_clubs": "Все клубы",
+    "club_empty_title": "У клуба нет турниров по этим фильтрам",
+    "club_empty_body": "Сбросьте фильтры или вернитесь к списку всех клубов."
   }
 }

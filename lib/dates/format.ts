@@ -41,3 +41,16 @@ export function formatDateRange(start: string, end: string | null, locale: strin
   if (!to || to.getTime() <= from.getTime()) return formatCalendarDate(start, locale);
   return stripYearSuffix(formatter(locale).formatRange(from, to));
 }
+
+/** «26–28 дек.» / "Dec 26 – 28" — compact range without the year (list previews). */
+export function formatShortDateRange(start: string, end: string | null, locale: string): string {
+  const from = calendarDay(start);
+  const to = end ? calendarDay(end) : null;
+  if (!from) return start;
+  const fmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: TZ });
+  if (!to || to.getTime() <= from.getTime()) return fmt.format(from);
+  // formatRange brings the years back when the range crosses New Year.
+  return from.getUTCFullYear() === to.getUTCFullYear()
+    ? fmt.formatRange(from, to)
+    : `${fmt.format(from)} – ${fmt.format(to)}`;
+}
