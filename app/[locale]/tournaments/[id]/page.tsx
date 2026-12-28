@@ -49,9 +49,8 @@ import { PublicLadderBlock } from "@/components/domain/court-ladder/PublicLadder
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { loadTournamentDetail } from "@/app/[locale]/(player)/me/tournaments/organized/actions";
 import {
-  TournamentManageToolbar,
-  TournamentParticipantsManage,
-  TournamentRunManage,
+  TournamentManageHeader,
+  TournamentRunBoard,
 } from "@/app/[locale]/(player)/me/tournaments/organized/[id]/manage-sections";
 import { ManageViewToggle } from "@/components/domain/ManageViewToggle";
 import { TournamentApplyButton, type ApplyButtonCopy } from "./apply-button";
@@ -66,7 +65,11 @@ import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 // sticky registration card in the sidebar (share / add-to-calendar included).
 // =============================================================================
 
-type Props = { params: Promise<{ locale: string; id: string }> };
+type Props = {
+  params: Promise<{ locale: string; id: string }>;
+  /** `step` opens the run board at a step; only managers have the board. */
+  searchParams: Promise<{ step?: string }>;
+};
 
 const tournamentIdSchema = z.string().uuid();
 
@@ -87,8 +90,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function PublicTournamentDetailPage({ params }: Props) {
+export default async function PublicTournamentDetailPage({ params, searchParams }: Props) {
   const { locale, id } = await params;
+  const { step } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("tournamentsPublic");
   const tNav = await getTranslations("nav");
@@ -159,13 +163,6 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
   ]
     .filter(Boolean)
     .join(" · ");
-
-  const withManage = (manageNode: React.ReactNode, publicNode: React.ReactNode) =>
-    manageNode ? (
-      <ManageViewToggle manage={manageNode} view={publicNode} labels={manageLabels} />
-    ) : (
-      publicNode
-    );
 
   const city = tournament.venues[0]?.city ?? null;
   const theme = buildRoomTheme(tournament.branding);
@@ -321,6 +318,273 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
       what={[t("detail.help.what.1"), t("detail.help.what.2"), t("detail.help.what.3")]}
       result={[t("detail.help.result.1")]}
     />
+  );
+
+  // What everyone sees. A manager switches between this and the run board.
+  const publicContent = (
+    <>
+      {/* Meta tiles */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <MetaTile
+          eyebrow={t("detail.starts")}
+          icon={<CalendarDays className="h-4 w-4" strokeWidth={2} />}
+          value={startLabel}
+        />
+        <MetaTile
+          eyebrow={t("detail.participants")}
+          icon={<Users className="h-4 w-4" strokeWidth={2} />}
+          value={t("detail.players_count", { count: tournament.participants_count })}
+        />
+        <MetaTile
+          eyebrow={t("detail.entry_fee")}
+          icon={<Tag className="h-4 w-4" strokeWidth={2} />}
+          value={feeLabel}
+          mono={Boolean(tournament.entry_fee_byn)}
+        />
+        {tournament.organizer_name && (
+          <MetaTile
+            eyebrow={t("detail.organizer")}
+            icon={<UserRound className="h-4 w-4" strokeWidth={2} />}
+            value={shortNameOf(tournament.organizer_name) ?? "—"}
+          />
+        )}
+        {venueLabel && (
+          <MetaTile
+            eyebrow={t("detail.venues")}
+            icon={<MapPin className="h-4 w-4" strokeWidth={2} />}
+            value={venueLabel}
+          />
+        )}
+      </div>
+
+      {/* Description — organizer's free-form intro. Was lost in the
+                July 2026 hero redesign (used to be the hero subtitle). */}
+      {tournament.description && (
+        <Surface variant="card" as="section">
+          <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
+            {t("detail.about_title")}
+          </h2>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink-700">
+            {tournament.description}
+          </p>
+        </Surface>
+      )}
+
+      {/* Regulations — free-form text and/or a downloadable document */}
+      {(tournament.regulations_text || tournament.regulations_file_url) && (
+        <Surface variant="card" as="section">
+          <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
+            {t("detail.regulations_title")}
+          </h2>
+          {tournament.regulations_text && (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-ink-700">
+              {tournament.regulations_text}
+            </p>
+          )}
+          {tournament.regulations_file_url && (
+            <a
+              href={tournament.regulations_file_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex h-10 items-center gap-2 rounded-lg border border-grass-200 bg-grass-50 px-4 text-sm font-semibold text-grass-800 transition hover:bg-grass-100 ${
+                tournament.regulations_text ? "mt-4" : ""
+              }`}
+            >
+              <FileText className="h-4 w-4" strokeWidth={2} />
+              {t("detail.regulations_download")}
+            </a>
+          )}
+        </Surface>
+      )}
+
+      {/* Group stage — public mirror of the organizer's groups view:
+                roster + standings per group, same computeRoundRobinStandings
+                math (lib/tournaments/draw.ts). */}
+      {hasGroups && (
+        <Surface variant="card" as="section">
+          <h2 className="section-title mb-4 text-[18px] md:text-[20px]">
+            {t("detail.groups_title")}
+          </h2>
+          {/* Single column: the player column needs the full card width
+                    so names never get clipped. */}
+          <div className="grid gap-4">
+            {groups.map((g) => (
+              <div key={g.id} className="rounded-2xl border border-ink-100/70 bg-grass-50/30 p-4">
+                <h3 className="font-display text-[15px] font-extrabold text-ink-900">
+                  {t("detail.group_label", { name: g.name })}
+                </h3>
+                {g.rows.length === 0 ? (
+                  <p className="mt-2 text-sm text-ink-500">{t("detail.group_empty")}</p>
+                ) : (
+                  <div className="mt-2">
+                    {/* The player column takes all leftover width (w-full)
+                              and wraps to a second line instead of truncating;
+                              numeric columns stay narrow via whitespace-nowrap.
+                              Sets/games hide on narrow screens. */}
+                    <table className="w-full text-xs tabular-nums">
+                      <thead>
+                        <tr className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-400">
+                          <th className="py-1 pr-2 text-left">{t("detail.group_col_pos")}</th>
+                          <th className="w-full py-1 pr-2 text-left">
+                            {t("detail.group_col_player")}
+                          </th>
+                          <th className="px-1 py-1 text-center">{t("detail.group_col_played")}</th>
+                          <th className="px-1 py-1 text-center">{t("detail.group_col_wins")}</th>
+                          <th className="px-1 py-1 text-center">{t("detail.group_col_losses")}</th>
+                          <th className="hidden px-1 py-1 text-center sm:table-cell">
+                            {t("detail.group_col_sets")}
+                          </th>
+                          <th className="hidden py-1 pl-1 text-center sm:table-cell">
+                            {t("detail.group_col_games")}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.rows.map((r) => (
+                          <tr key={r.player_id} className="border-t border-ink-100/70">
+                            <td className="whitespace-nowrap py-1.5 pr-2 font-mono font-bold text-ink-500">
+                              {r.position}
+                            </td>
+                            <td className="w-full py-1.5 pr-2 text-[13px] font-bold leading-snug text-ink-900">
+                              <PlayerNameLink id={r.player_id} name={r.name} />
+                            </td>
+                            <td className="whitespace-nowrap px-1 py-1.5 text-center text-ink-600">
+                              {r.matches_played}
+                            </td>
+                            <td className="whitespace-nowrap px-1 py-1.5 text-center font-bold text-grass-700">
+                              {r.wins}
+                            </td>
+                            <td className="whitespace-nowrap px-1 py-1.5 text-center text-ink-600">
+                              {r.losses}
+                            </td>
+                            <td className="hidden whitespace-nowrap px-1 py-1.5 text-center font-mono text-ink-700 sm:table-cell">
+                              {r.sets_won}–{r.sets_lost}
+                            </td>
+                            <td className="hidden whitespace-nowrap py-1.5 pl-1 text-center font-mono text-ink-700 sm:table-cell">
+                              {r.games_won}–{r.games_lost}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Surface>
+      )}
+
+      {/* Playoff bracket — visual tree of the elimination stage: stage
+                columns side by side, winners highlighted, TBD placeholders. */}
+      {eliminationMatches.length > 0 && (
+        <Surface variant="card" as="section">
+          <h2 className="section-title mb-4 text-[18px] md:text-[20px]">
+            {t("detail.bracket_title")}
+          </h2>
+          <PlayoffBracketView
+            matches={eliminationMatches}
+            size="web"
+            labels={{
+              stage_final: t("detail.stage_final"),
+              stage_semifinal: t("detail.stage_semifinal"),
+              stage_quarterfinal: t("detail.stage_quarterfinal"),
+              stage_round_of_16: t("detail.stage_round_of_16"),
+              stage_round_of_32: t("detail.stage_round_of_32"),
+              stage_round: (n: number) => t("detail.stage_round", { n }),
+              stage_third_place: t("detail.stage_third_place"),
+              tbd: t("detail.bracket_tbd"),
+              bye: t("detail.bracket_bye"),
+            }}
+          />
+        </Surface>
+      )}
+
+      {/* Participants — once groups are shown the flat list collapses
+                behind a shutter (the groups above already list everyone). */}
+      <Surface variant="card" as="section">
+        {hasGroups ? (
+          <details className="group/plist">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <h2 className="section-title text-[18px] md:text-[20px]">
+                {t("detail.participants_all", { count: activeParticipants.length })}
+              </h2>
+              <ChevronDown
+                className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-open/plist:rotate-180"
+                strokeWidth={2}
+              />
+            </summary>
+            <div className="mt-4">{participantsBody}</div>
+          </details>
+        ) : (
+          <>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="section-title text-[18px] md:text-[20px]">
+                {t("detail.participants_title")}
+              </h2>
+              <span className="rounded-full bg-grass-50 px-3 py-1 text-xs font-bold tabular-nums text-grass-700">
+                {t("detail.registered_count", { count: activeParticipants.length })}
+              </span>
+            </div>
+            {participantsBody}
+          </>
+        )}
+      </Surface>
+
+      {/* Matches — same scorecard look as /matches; grouped by round so a
+              long bracket reads top → down by stage. */}
+      <Surface variant="card" as="section">
+        <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
+          {t("detail.matches_title")}
+        </h2>
+        {ladder && matches.length > 0 ? (
+          <LiveScoresProvider>
+            <PublicLadderBlock ladder={ladder} />
+          </LiveScoresProvider>
+        ) : matches.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-grass-200 bg-grass-50/40 px-6 py-10 text-center">
+            <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-grass-100 text-grass-600">
+              <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />
+            </span>
+            <p className="font-display text-[15px] font-extrabold text-ink-900">
+              {t("detail.draw_empty_title")}
+            </p>
+            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ink-500">
+              {t("detail.draw_empty_body")}
+            </p>
+          </div>
+        ) : (
+          <LiveScoresProvider>
+            <TournamentMatchesByRound
+              matches={matches}
+              eloDeltas={eloDeltas}
+              eloDeltaLabels={eloDeltaLabels}
+              groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+              format={tournament.format}
+              locale={locale}
+              labels={{
+                round_short: t("detail.round_short"),
+                scheduled: t("detail.scheduled"),
+                live: tFeed("badge.live"),
+                liveFinished: tFeed("live_score.finished_tournament"),
+                liveAria: tFeed.raw("live_score.aria") as string,
+                winner: t("detail.winner"),
+                countLabel: (n: number) => t("detail.matches_count", { n }),
+                tba: t("detail.tba"),
+                groupLabel: (name: string) => t("detail.group_label", { name }),
+                stage_final: t("detail.stage_final"),
+                stage_semifinal: t("detail.stage_semifinal"),
+                stage_quarterfinal: t("detail.stage_quarterfinal"),
+                stage_round_of_16: t("detail.stage_round_of_16"),
+                stage_round_of_32: t("detail.stage_round_of_32"),
+                stage_round: (n: number) => t("detail.stage_round", { n }),
+                stageThirdPlace: t("detail.stage_third_place"),
+              }}
+            />
+          </LiveScoresProvider>
+        )}
+      </Surface>
+    </>
   );
 
   return (
@@ -493,283 +757,15 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* ── Main column ── */}
           <div className="min-w-0 space-y-6">
-            {manageDetail && <TournamentManageToolbar detail={manageDetail} />}
-
-            {/* Meta tiles */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <MetaTile
-                eyebrow={t("detail.starts")}
-                icon={<CalendarDays className="h-4 w-4" strokeWidth={2} />}
-                value={startLabel}
+            {manageDetail ? (
+              <ManageViewToggle
+                header={<TournamentManageHeader detail={manageDetail} />}
+                manage={<TournamentRunBoard detail={manageDetail} step={step} />}
+                view={publicContent}
+                labels={manageLabels}
               />
-              <MetaTile
-                eyebrow={t("detail.participants")}
-                icon={<Users className="h-4 w-4" strokeWidth={2} />}
-                value={t("detail.players_count", { count: tournament.participants_count })}
-              />
-              <MetaTile
-                eyebrow={t("detail.entry_fee")}
-                icon={<Tag className="h-4 w-4" strokeWidth={2} />}
-                value={feeLabel}
-                mono={Boolean(tournament.entry_fee_byn)}
-              />
-              {tournament.organizer_name && (
-                <MetaTile
-                  eyebrow={t("detail.organizer")}
-                  icon={<UserRound className="h-4 w-4" strokeWidth={2} />}
-                  value={shortNameOf(tournament.organizer_name) ?? "—"}
-                />
-              )}
-              {venueLabel && (
-                <MetaTile
-                  eyebrow={t("detail.venues")}
-                  icon={<MapPin className="h-4 w-4" strokeWidth={2} />}
-                  value={venueLabel}
-                />
-              )}
-            </div>
-
-            {/* Description — organizer's free-form intro. Was lost in the
-                July 2026 hero redesign (used to be the hero subtitle). */}
-            {tournament.description && (
-              <Surface variant="card" as="section">
-                <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
-                  {t("detail.about_title")}
-                </h2>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-ink-700">
-                  {tournament.description}
-                </p>
-              </Surface>
-            )}
-
-            {/* Regulations — free-form text and/or a downloadable document */}
-            {(tournament.regulations_text || tournament.regulations_file_url) && (
-              <Surface variant="card" as="section">
-                <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
-                  {t("detail.regulations_title")}
-                </h2>
-                {tournament.regulations_text && (
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-ink-700">
-                    {tournament.regulations_text}
-                  </p>
-                )}
-                {tournament.regulations_file_url && (
-                  <a
-                    href={tournament.regulations_file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`inline-flex h-10 items-center gap-2 rounded-lg border border-grass-200 bg-grass-50 px-4 text-sm font-semibold text-grass-800 transition hover:bg-grass-100 ${
-                      tournament.regulations_text ? "mt-4" : ""
-                    }`}
-                  >
-                    <FileText className="h-4 w-4" strokeWidth={2} />
-                    {t("detail.regulations_download")}
-                  </a>
-                )}
-              </Surface>
-            )}
-
-            {/* Group stage — public mirror of the organizer's groups view:
-                roster + standings per group, same computeRoundRobinStandings
-                math (lib/tournaments/draw.ts). */}
-            {hasGroups && (
-              <Surface variant="card" as="section">
-                <h2 className="section-title mb-4 text-[18px] md:text-[20px]">
-                  {t("detail.groups_title")}
-                </h2>
-                {/* Single column: the player column needs the full card width
-                    so names never get clipped. */}
-                <div className="grid gap-4">
-                  {groups.map((g) => (
-                    <div
-                      key={g.id}
-                      className="rounded-2xl border border-ink-100/70 bg-grass-50/30 p-4"
-                    >
-                      <h3 className="font-display text-[15px] font-extrabold text-ink-900">
-                        {t("detail.group_label", { name: g.name })}
-                      </h3>
-                      {g.rows.length === 0 ? (
-                        <p className="mt-2 text-sm text-ink-500">{t("detail.group_empty")}</p>
-                      ) : (
-                        <div className="mt-2">
-                          {/* The player column takes all leftover width (w-full)
-                              and wraps to a second line instead of truncating;
-                              numeric columns stay narrow via whitespace-nowrap.
-                              Sets/games hide on narrow screens. */}
-                          <table className="w-full text-xs tabular-nums">
-                            <thead>
-                              <tr className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-400">
-                                <th className="py-1 pr-2 text-left">{t("detail.group_col_pos")}</th>
-                                <th className="w-full py-1 pr-2 text-left">
-                                  {t("detail.group_col_player")}
-                                </th>
-                                <th className="px-1 py-1 text-center">
-                                  {t("detail.group_col_played")}
-                                </th>
-                                <th className="px-1 py-1 text-center">
-                                  {t("detail.group_col_wins")}
-                                </th>
-                                <th className="px-1 py-1 text-center">
-                                  {t("detail.group_col_losses")}
-                                </th>
-                                <th className="hidden px-1 py-1 text-center sm:table-cell">
-                                  {t("detail.group_col_sets")}
-                                </th>
-                                <th className="hidden py-1 pl-1 text-center sm:table-cell">
-                                  {t("detail.group_col_games")}
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {g.rows.map((r) => (
-                                <tr key={r.player_id} className="border-t border-ink-100/70">
-                                  <td className="whitespace-nowrap py-1.5 pr-2 font-mono font-bold text-ink-500">
-                                    {r.position}
-                                  </td>
-                                  <td className="w-full py-1.5 pr-2 text-[13px] font-bold leading-snug text-ink-900">
-                                    <PlayerNameLink id={r.player_id} name={r.name} />
-                                  </td>
-                                  <td className="whitespace-nowrap px-1 py-1.5 text-center text-ink-600">
-                                    {r.matches_played}
-                                  </td>
-                                  <td className="whitespace-nowrap px-1 py-1.5 text-center font-bold text-grass-700">
-                                    {r.wins}
-                                  </td>
-                                  <td className="whitespace-nowrap px-1 py-1.5 text-center text-ink-600">
-                                    {r.losses}
-                                  </td>
-                                  <td className="hidden whitespace-nowrap px-1 py-1.5 text-center font-mono text-ink-700 sm:table-cell">
-                                    {r.sets_won}–{r.sets_lost}
-                                  </td>
-                                  <td className="hidden whitespace-nowrap py-1.5 pl-1 text-center font-mono text-ink-700 sm:table-cell">
-                                    {r.games_won}–{r.games_lost}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </Surface>
-            )}
-
-            {/* Playoff bracket — visual tree of the elimination stage: stage
-                columns side by side, winners highlighted, TBD placeholders. */}
-            {eliminationMatches.length > 0 && (
-              <Surface variant="card" as="section">
-                <h2 className="section-title mb-4 text-[18px] md:text-[20px]">
-                  {t("detail.bracket_title")}
-                </h2>
-                <PlayoffBracketView
-                  matches={eliminationMatches}
-                  size="web"
-                  labels={{
-                    stage_final: t("detail.stage_final"),
-                    stage_semifinal: t("detail.stage_semifinal"),
-                    stage_quarterfinal: t("detail.stage_quarterfinal"),
-                    stage_round_of_16: t("detail.stage_round_of_16"),
-                    stage_round_of_32: t("detail.stage_round_of_32"),
-                    stage_round: (n: number) => t("detail.stage_round", { n }),
-                    stage_third_place: t("detail.stage_third_place"),
-                    tbd: t("detail.bracket_tbd"),
-                    bye: t("detail.bracket_bye"),
-                  }}
-                />
-              </Surface>
-            )}
-
-            {/* Participants — once groups are shown the flat list collapses
-                behind a shutter (the groups above already list everyone). */}
-            {withManage(
-              manageDetail && <TournamentParticipantsManage detail={manageDetail} />,
-              <Surface variant="card" as="section">
-                {hasGroups ? (
-                  <details className="group/plist">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                      <h2 className="section-title text-[18px] md:text-[20px]">
-                        {t("detail.participants_all", { count: activeParticipants.length })}
-                      </h2>
-                      <ChevronDown
-                        className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-open/plist:rotate-180"
-                        strokeWidth={2}
-                      />
-                    </summary>
-                    <div className="mt-4">{participantsBody}</div>
-                  </details>
-                ) : (
-                  <>
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <h2 className="section-title text-[18px] md:text-[20px]">
-                        {t("detail.participants_title")}
-                      </h2>
-                      <span className="rounded-full bg-grass-50 px-3 py-1 text-xs font-bold tabular-nums text-grass-700">
-                        {t("detail.registered_count", { count: activeParticipants.length })}
-                      </span>
-                    </div>
-                    {participantsBody}
-                  </>
-                )}
-              </Surface>,
-            )}
-
-            {/* Matches — same scorecard look as /matches; grouped by round so a
-              long bracket reads top → down by stage. */}
-            {withManage(
-              manageDetail && <TournamentRunManage detail={manageDetail} />,
-              <Surface variant="card" as="section">
-                <h2 className="section-title mb-3 text-[18px] md:text-[20px]">
-                  {t("detail.matches_title")}
-                </h2>
-                {ladder && matches.length > 0 ? (
-                  <LiveScoresProvider>
-                    <PublicLadderBlock ladder={ladder} />
-                  </LiveScoresProvider>
-                ) : matches.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-grass-200 bg-grass-50/40 px-6 py-10 text-center">
-                    <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-grass-100 text-grass-600">
-                      <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />
-                    </span>
-                    <p className="font-display text-[15px] font-extrabold text-ink-900">
-                      {t("detail.draw_empty_title")}
-                    </p>
-                    <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ink-500">
-                      {t("detail.draw_empty_body")}
-                    </p>
-                  </div>
-                ) : (
-                  <LiveScoresProvider>
-                    <TournamentMatchesByRound
-                      matches={matches}
-                      eloDeltas={eloDeltas}
-                      eloDeltaLabels={eloDeltaLabels}
-                      groups={groups.map((g) => ({ id: g.id, name: g.name }))}
-                      format={tournament.format}
-                      locale={locale}
-                      labels={{
-                        round_short: t("detail.round_short"),
-                        scheduled: t("detail.scheduled"),
-                        live: tFeed("badge.live"),
-                        liveFinished: tFeed("live_score.finished_tournament"),
-                        liveAria: tFeed.raw("live_score.aria") as string,
-                        winner: t("detail.winner"),
-                        countLabel: (n: number) => t("detail.matches_count", { n }),
-                        tba: t("detail.tba"),
-                        groupLabel: (name: string) => t("detail.group_label", { name }),
-                        stage_final: t("detail.stage_final"),
-                        stage_semifinal: t("detail.stage_semifinal"),
-                        stage_quarterfinal: t("detail.stage_quarterfinal"),
-                        stage_round_of_16: t("detail.stage_round_of_16"),
-                        stage_round_of_32: t("detail.stage_round_of_32"),
-                        stage_round: (n: number) => t("detail.stage_round", { n }),
-                        stageThirdPlace: t("detail.stage_third_place"),
-                      }}
-                    />
-                  </LiveScoresProvider>
-                )}
-              </Surface>,
+            ) : (
+              publicContent
             )}
           </div>
 

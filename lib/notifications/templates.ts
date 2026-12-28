@@ -8,6 +8,7 @@
  * Supported locales: ru (default), en.
  */
 
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { MY_MATCH_TEMPLATES, type MyMatchTemplate } from "./my-matches";
 import { myMatchMessage } from "./my-match-copy";
 
@@ -516,7 +517,7 @@ function tgParts(code: TemplateCode, L: Strings, payload: Payload, locale: Local
         emoji: "📨",
         subject: t.subject,
         intro: fill(t.intro, vars),
-        url: `${SITE}/${locale}/me/tournaments/organized/${payload.tournament_id ?? ""}`,
+        url: `${SITE}/${locale}${tournamentRunPath(String(payload.tournament_id ?? ""), { step: "applications" })}`,
         cta: t.cta,
       };
     }
@@ -868,7 +869,7 @@ export function renderTemplate(
       const vars = {
         tournament: String(payload.tournament_name ?? ""),
       };
-      const url = `${SITE}/${locale}/me/tournaments/organized/${payload.tournament_id ?? ""}`;
+      const url = `${SITE}/${locale}${tournamentRunPath(String(payload.tournament_id ?? ""), { step: "applications" })}`;
       const subject = t.subject;
       const html = shell(
         subject,

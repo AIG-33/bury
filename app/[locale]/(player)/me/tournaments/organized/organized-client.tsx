@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsNativeApp } from "@/lib/is-native-app";
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { formatDateRange } from "@/lib/dates/format";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -111,6 +113,7 @@ export function OrganizedTournamentsClient({
   } | null>(null);
   const [pending, startT] = useTransition();
   const router = useRouter();
+  const native = useIsNativeApp();
 
   function tournamentToForm(t: TournamentRow): TournamentForm {
     return {
@@ -383,7 +386,7 @@ export function OrganizedTournamentsClient({
                   )}
                 </div>
                 <Link
-                  href={`/${locale}/me/tournaments/organized/${tour.id}`}
+                  href={`/${locale}${tournamentRunPath(tour.id, { mobile: native })}`}
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-ink-900 px-3 text-xs font-semibold text-white transition hover:bg-ink-700"
                 >
                   {copy.open} <ArrowRight className="h-3 w-3" />
@@ -415,7 +418,7 @@ export function OrganizedTournamentsClient({
         onSaved={(id) => {
           setOpen(false);
           if (mode === "edit") router.refresh();
-          else router.push(`/${locale}/me/tournaments/organized/${id}` as never);
+          else router.push(`/${locale}${tournamentRunPath(id, { mobile: native })}` as never);
         }}
       />
 

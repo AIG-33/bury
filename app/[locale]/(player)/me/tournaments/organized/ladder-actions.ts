@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import { notifyNewTournamentMatches } from "@/lib/notifications/tournament-match";
+import {
+  countRecipients,
+  notifyNewTournamentMatches,
+  planTournamentMatchNotifications,
+} from "@/lib/notifications/tournament-match";
 import {
   DeleteLastLadderRoundSchema,
   GenerateLadderRoundSchema,
@@ -23,6 +27,7 @@ import {
 } from "@/lib/tournaments/court-ladder";
 import {
   buildLadderView,
+  type LadderView,
   type LadderSourceParticipant,
   type LadderSourceRow,
 } from "@/lib/tournaments/court-ladder-view";
@@ -122,6 +127,103 @@ function scheduledAt(
   return fromZonedTime(`${t.starts_on}T${slot.start}:00`, TZ).toISOString();
 }
 
+async function planLadderRound(
+  supabase: Parameters<typeof computeLadderSeeding>[0],
+  t: LadderTournament,
+  settings: CourtLadderSettings,
+  source: {
+    participants: Array<LadderSourceParticipant & { id: string }>;
+    rows: LadderSourceRow[];
+    view: LadderView;
+    round: number;
+  },
+) {
+  const { participants, rows, view, round } = source;
+  const active = participants.filter((p) => p.status === "approved" && !p.withdrawn);
+  if (active.length < 4) return { ok: false as const, error: "not_enough_players" };
+  const activeIds = new Set(active.map((p) => p.player_id));
+  const order =
+    round === 1
+      ? (
+          await computeLadderSeeding(supabase, {
+            tournamentId: t.id,
+            method: t.draw_method,
+            rating: settings.seeding_rating,
+            participants: active,
+          })
+        ).map((e) => e.player_id)
+      : view.standings.map((s) => s.player_id).filter((id) => activeIds.has(id));
+
+  const built = buildLadderRound({
+    round,
+    order,
+    previous: ladderMatchesFromRows(rows),
+    courts: settings.courts,
+    rngSeed: ladderRngSeed(t.id, round),
+  });
+  if (!built.ok) return { ok: false as const, error: built.error };
+  return { ok: true as const, active, order, draw: built.draw };
+}
+
+export type LadderFirstRoundPreview = {
+  players: number;
+  courts: number;
+  rest: number;
+  /** Resting players have no match yet, so they are not notified. */
+  notified: number;
+  guests: number;
+};
+
+/** Round 1 as it would be created right now; read when the organizer presses the button. */
+export async function previewLadderFirstRound(
+  input: unknown,
+): Promise<Result<LadderFirstRoundPreview>> {
+  const parsed = GenerateLadderRoundSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const gate = await requireLadderManager(parsed.data.tournament_id);
+  if (!gate.ok) return gate;
+  const { supabase, t, settings } = gate;
+  const { participants, rows } = await loadLadderSource(supabase, t.id);
+  const view = buildLadderView({ settings, startTime: null, participants, rows });
+  const plan = await planLadderRound(supabase, t, settings, { participants, rows, view, round: 1 });
+  if (!plan.ok) return plan;
+
+  const service = createSupabaseServiceClient();
+  const [outbox, { count: guests }] = await Promise.all([
+    planTournamentMatchNotifications(
+      service,
+      t.id,
+      plan.draw.matches.map((m) => ({
+        id: crypto.randomUUID(),
+        p1_id: m.a[0],
+        p1_partner_id: m.a[1],
+        p2_id: m.b[0],
+        p2_partner_id: m.b[1],
+        is_doubles: true,
+        stage: null,
+      })),
+    ),
+    service
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .in(
+        "id",
+        plan.active.map((p) => p.player_id),
+      )
+      .eq("is_guest", true) as unknown as Promise<{ count: number | null }>,
+  ]);
+  return {
+    ok: true,
+    data: {
+      players: plan.active.length,
+      courts: plan.draw.matches.length,
+      rest: plan.draw.rest.length,
+      notified: countRecipients(outbox),
+      guests: guests ?? 0,
+    },
+  };
+}
+
 /**
  * Create the next round. Round 1 also fixes the seeds (stored on the
  * participants, used as the last standings tie-break) and starts the
@@ -151,29 +253,9 @@ export async function generateLadderRound(
   if (!view.lastRoundComplete) return { ok: false, error: "previous_round_incomplete" };
   const round = view.nextRound;
 
-  const active = participants.filter((p) => p.status === "approved" && !p.withdrawn);
-  if (active.length < 4) return { ok: false, error: "not_enough_players" };
-  const activeIds = new Set(active.map((p) => p.player_id));
-  const order =
-    round === 1
-      ? (
-          await computeLadderSeeding(supabase, {
-            tournamentId: t.id,
-            method: t.draw_method,
-            rating: settings.seeding_rating,
-            participants: active,
-          })
-        ).map((e) => e.player_id)
-      : view.standings.map((s) => s.player_id).filter((id) => activeIds.has(id));
-
-  const built = buildLadderRound({
-    round,
-    order,
-    previous: ladderMatchesFromRows(rows),
-    courts: settings.courts,
-    rngSeed: ladderRngSeed(t.id, round),
-  });
-  if (!built.ok) return { ok: false, error: built.error };
+  const plan = await planLadderRound(supabase, t, settings, { participants, rows, view, round });
+  if (!plan.ok) return plan;
+  const { active, order, draw } = plan;
 
   if (round === 1) {
     const idByPlayer = new Map(active.map((p) => [p.player_id, p.id] as const));
@@ -187,7 +269,7 @@ export async function generateLadderRound(
   }
 
   const when = scheduledAt(t, settings, round);
-  const insertRows = built.draw.matches.map((m) => ({
+  const insertRows = draw.matches.map((m) => ({
     tournament_id: t.id,
     round,
     bracket_slot: m.court,
@@ -238,7 +320,7 @@ export async function generateLadderRound(
   revalidatePath(`/tournaments/${t.id}`);
   return {
     ok: true,
-    data: { round, matches: built.draw.matches.length, rest: built.draw.rest.length },
+    data: { round, matches: draw.matches.length, rest: draw.rest.length },
   };
 }
 

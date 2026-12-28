@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTournamentMatchNotifications,
+  countRecipients,
   tournamentMatchDedupKey,
   type NotifiableMatch,
   type RecipientProfile,
@@ -215,5 +216,30 @@ describe("tournament_match_scheduled email template", () => {
       opponent_name: "Boris",
     });
     expect(r.subject).toContain("New match");
+  });
+});
+
+describe("countRecipients", () => {
+  it("counts people, not rows: several matches, two channels, guests left out", () => {
+    const rows = buildTournamentMatchNotifications({
+      tournamentId: T_ID,
+      tournamentName: "Round robin",
+      matches: [
+        { ...singlesMatch, stage: null },
+        { ...singlesMatch, stage: null, p2_id: C },
+        { ...singlesMatch, stage: null, p1_id: B, p2_id: C },
+        // A bye or an undecided pair concerns nobody yet.
+        { ...singlesMatch, stage: null, p1_id: D, p2_id: null },
+      ],
+      profiles: profiles([
+        [A, { notification_telegram: true }],
+        [B, {}],
+        [C, { is_guest: true }],
+        [D, {}],
+      ]),
+      existingKeys: new Set(),
+    });
+    expect(rows.length).toBeGreaterThan(2);
+    expect(countRecipients(rows)).toBe(2);
   });
 });

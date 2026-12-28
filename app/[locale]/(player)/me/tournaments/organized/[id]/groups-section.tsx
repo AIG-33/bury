@@ -16,6 +16,8 @@ import {
   type GroupStandingsBlock,
 } from "../actions";
 import { MatchCard, type BracketCopy } from "./bracket-section";
+import { StepButton } from "./run-board";
+import { useFirstDrawConfirm } from "./use-first-draw-confirm";
 import { PlayerNameLink } from "@/components/domain/player-name-link";
 import {
   SEEDING_METHODS,
@@ -141,8 +143,7 @@ export function GroupsSection({
   const anyPlayoffScored = useMemo(
     () =>
       matches.some(
-        (m) =>
-          (m.stage === "playoff" || m.stage === "third_place") && m.played_at != null,
+        (m) => (m.stage === "playoff" || m.stage === "third_place") && m.played_at != null,
       ),
     [matches],
   );
@@ -164,8 +165,25 @@ export function GroupsSection({
     );
   }
 
+  // Until the groups are played this card only explains what comes next; once
+  // they are, starting the playoff is the main action and goes first.
+  const closeGroups = (
+    <CloseGroupsCard
+      tournamentId={tournamentId}
+      groupsCount={groups.length}
+      allDone={allGroupMatchesDone}
+      thirdPlaceMatch={thirdPlaceMatch}
+      copy={copy}
+      pending={pending}
+      startT={startT}
+      onSaved={() => router.refresh()}
+    />
+  );
+
   return (
     <section className="space-y-6">
+      {playoffSize == null && allGroupMatchesDone && closeGroups}
+
       {/* Re-generation re-opens the full setup form (count + method) so the
           organizer isn't locked into the original settings. */}
       {showRegenerate && !anyGroupResults && (
@@ -391,20 +409,7 @@ export function GroupsSection({
         </ul>
       </div>
 
-      {/* "Close groups → start playoff" — only when groups are done and the
-          playoff bracket hasn't been seeded yet. */}
-      {playoffSize == null && (
-        <CloseGroupsCard
-          tournamentId={tournamentId}
-          groupsCount={groups.length}
-          allDone={allGroupMatchesDone}
-          thirdPlaceMatch={thirdPlaceMatch}
-          copy={copy}
-          pending={pending}
-          startT={startT}
-          onSaved={() => router.refresh()}
-        />
-      )}
+      {playoffSize == null && !allGroupMatchesDone && closeGroups}
 
       {/* Already closed: summary line + (while no playoff match has a score)
           the option to re-seed the playoff with different settings. */}
@@ -473,9 +478,11 @@ function SetupGroupsCard({
   onCancel?: () => void;
 }) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tRun = useTranslations("tournamentManage.run");
   const approvedCount = approved.length;
   const maxGroups = Math.max(2, Math.floor(approvedCount / 2));
   const defaultCount = approvedCount >= 8 ? 4 : approvedCount >= 6 ? 3 : 2;
+  const confirmFirst = useFirstDrawConfirm(tournamentId);
   const [groupsCount, setGroupsCount] = useState<number>(Math.min(defaultCount, maxGroups));
   const [method, setMethod] = useState<SeedingMethod>("rating");
 
@@ -485,9 +492,10 @@ function SetupGroupsCard({
       <p className="mt-1 text-xs text-ink-600">{copy.setup_help}</p>
 
       {approvedCount < 4 ? (
-        <p className="mt-3 rounded-lg bg-clay-50 px-3 py-2 text-xs text-clay-800">
-          {copy.not_enough_players}
-        </p>
+        <div className="mt-3 space-y-3 rounded-lg bg-clay-50 p-3">
+          <p className="text-xs text-clay-800">{copy.not_enough_players}</p>
+          <StepButton step="applications">{tRun("add_players")}</StepButton>
+        </div>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end">
           <label className="block">
@@ -530,18 +538,23 @@ function SetupGroupsCard({
                 onClick={() => {
                   if (confirmText && !confirm(confirmText)) return;
                   startT(async () => {
+                    if (!confirmText && (await confirmFirst("groups")) === null) return;
                     const r = await generateGroups({
                       tournament_id: tournamentId,
                       groups_count: groupsCount,
                       method,
                     });
-                    if (r.ok) onSaved();
+                    if (r.ok) startT(onSaved);
                     else alert(localizeActionError(tErrors, r.error));
                   });
                 }}
                 className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[11px] bg-pt-primary px-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
               >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />}
+                {pending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Shuffle className="h-4 w-4" />
+                )}
                 {pending ? copy.generating : copy.generate}
               </button>
             )}
@@ -605,6 +618,7 @@ function ManualAssignPanel({
   confirmText?: string;
 }) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const confirmFirst = useFirstDrawConfirm(tournamentId);
   // participant_id → 0-based group index; absent key = not assigned yet.
   const [picks, setPicks] = useState<Record<string, number>>({});
 
@@ -684,6 +698,7 @@ function ManualAssignPanel({
           onClick={() => {
             if (confirmText && !confirm(confirmText)) return;
             startT(async () => {
+              if (!confirmText && (await confirmFirst("groups")) === null) return;
               const r = await generateGroupsManual({
                 tournament_id: tournamentId,
                 groups_count: groupsCount,
@@ -692,7 +707,7 @@ function ManualAssignPanel({
                   group_index,
                 })),
               });
-              if (r.ok) onSaved();
+              if (r.ok) startT(onSaved);
               else alert(localizeActionError(tErrors, r.error));
             });
           }}
@@ -790,6 +805,7 @@ function CloseGroupsCard({
   onCancel?: () => void;
 }) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const t = useTranslations("tournamentManage.playoff");
   const [advanceN, setAdvanceN] = useState<number>(2);
   // "Best runner-up" slots: K best among the (advanceN+1)-th places across
   // groups. At most one candidate per group.
@@ -813,10 +829,12 @@ function CloseGroupsCard({
       <p className="mt-1 text-xs text-ink-700">{copy.close_groups_help}</p>
 
       {!allDone ? (
-        <p className="mt-3 rounded-lg bg-white px-3 py-2 text-xs text-ink-700">{copy.groups_pending}</p>
+        <p className="mt-3 rounded-lg bg-white px-3 py-2 text-xs text-ink-700">
+          {copy.groups_pending}
+        </p>
       ) : (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-4">
+          <div className="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end">
             <label className="block">
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-ink-600">
                 {copy.advance_per_group_label}
@@ -828,7 +846,7 @@ function CloseGroupsCard({
               >
                 {[1, 2, 3].map((n) => (
                   <option key={n} value={n}>
-                    top-{n}
+                    {t("top", { n })}
                   </option>
                 ))}
               </select>
@@ -861,17 +879,17 @@ function CloseGroupsCard({
               >
                 {PLAYOFF_SIZES.filter((s) => s >= qualifiers).map((s) => (
                   <option key={s} value={s}>
-                    {labelForPlayoffSize(s)}
+                    {t(`size.${s}`)}
                   </option>
                 ))}
               </select>
             </label>
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-2 sm:col-span-full">
               <button
                 type="button"
                 disabled={pending || playoffSize < qualifiers}
                 onClick={() => {
-                  if (confirmText && !confirm(confirmText)) return;
+                  if (!confirm(confirmText ?? t("confirm", { n: qualifiers }))) return;
                   startT(async () => {
                     const r = await closeGroupsAndStartPlayoff({
                       tournament_id: tournamentId,
@@ -879,13 +897,17 @@ function CloseGroupsCard({
                       extra_qualifiers: extraK,
                       playoff_size: playoffSize,
                     });
-                    if (r.ok) onSaved();
+                    if (r.ok) startT(onSaved);
                     else alert(localizeActionError(tErrors, r.error));
                   });
                 }}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-clay-600 px-3 text-sm font-semibold text-white transition hover:bg-clay-700 disabled:opacity-60"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-clay-600 px-4 text-sm font-semibold text-white transition hover:bg-clay-700 disabled:opacity-60 sm:flex-none"
               >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
+                {pending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trophy className="h-4 w-4" />
+                )}
                 {pending ? copy.closing : copy.close_groups_cta}
               </button>
               {onCancel && (
@@ -917,27 +939,10 @@ function CloseGroupsCard({
               .replace("{n}", String(advanceN))
               .replace("{k}", String(extraK))
               .replace("{size}", String(playoffSize))}
-            {thirdPlaceMatch ? " · 3rd-place match: on" : ""}
+            {thirdPlaceMatch ? ` · ${t("third_place_on")}` : ""}
           </p>
         </>
       )}
     </section>
   );
-}
-
-function labelForPlayoffSize(size: number): string {
-  switch (size) {
-    case 2:
-      return "Final";
-    case 4:
-      return "1/2 (semis)";
-    case 8:
-      return "1/4";
-    case 16:
-      return "1/8";
-    case 32:
-      return "1/16";
-    default:
-      return String(size);
-  }
 }

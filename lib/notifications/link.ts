@@ -5,6 +5,7 @@
  * their /m twins where one exists.
  */
 
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { z } from "zod";
 
 const PayloadSchema = z.record(z.string(), z.unknown());
@@ -27,7 +28,7 @@ function deriveFromTemplate(template: string, payload: Record<string, unknown>):
     }
     case "tournament_application_submitted": {
       const id = str(payload, "tournament_id");
-      return id ? `/me/tournaments/organized/${id}` : null;
+      return id ? tournamentRunPath(id, { step: "applications" }) : null;
     }
     case "match_proposal":
       return "/me/find/proposals";
@@ -67,7 +68,7 @@ function deriveFromTemplate(template: string, payload: Record<string, unknown>):
 
 /** Web path → its /m twin, where the mobile app has one. */
 export function toMobilePath(path: string): string {
-  if (/^\/tournaments\/(lt\/)?[^/]+$/.test(path)) return `/m${path}`;
+  if (/^\/tournaments\/(lt\/)?[^/?]+(\?.*)?$/.test(path)) return `/m${path}`;
   if (path === "/tournaments") return "/m/tournaments";
   if (/^\/clubs\/[^/]+$/.test(path)) return `/m${path}`;
   if (path === "/me/matches") return "/m/matches?scope=mine";
@@ -85,7 +86,10 @@ export function notificationHref(args: {
   linkUrl?: string | null;
   mobile?: boolean;
 }): string | null {
-  let path = args.linkUrl && args.linkUrl.startsWith("/") ? args.linkUrl : null;
+  // Applications are sorted out on the tournament page now; rows sent before
+  // that still carry the organizer panel in link_url.
+  const stored = args.template === "tournament_application_submitted" ? null : args.linkUrl;
+  let path = stored?.startsWith("/") ? stored : null;
   if (!path) {
     const parsed = PayloadSchema.safeParse(args.payload);
     path = deriveFromTemplate(args.template, parsed.success ? parsed.data : {});

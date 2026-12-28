@@ -170,6 +170,76 @@ export function buildTournamentMatchNotifications(args: {
 type AnySupabase = any;
 
 /**
+ * The outbox rows new pairs would produce, without writing anything: the same
+ * people the notification itself reaches. The organizer's confirmation counts
+ * its recipients from here.
+ */
+export async function planTournamentMatchNotifications(
+  service: AnySupabase,
+  tournamentId: string,
+  matches: NotifiableMatch[],
+): Promise<OutboxMatchRow[]> {
+  const paired = matches.filter((m) => m.p1_id && m.p2_id);
+  if (paired.length === 0) return [];
+
+  const playerIds = Array.from(
+    new Set(paired.flatMap((m) => [m.p1_id, m.p2_id, m.p1_partner_id, m.p2_partner_id])),
+  ).filter((x): x is string => !!x);
+
+  const { data: t } = (await service
+    .from("tournaments")
+    .select("name")
+    .eq("id", tournamentId)
+    .maybeSingle()) as { data: { name: string } | null };
+  if (!t) return [];
+
+  const { data: profileRows } = (await service
+    .from("profiles")
+    .select("id, display_name, locale, notification_email, notification_telegram, is_guest")
+    .in("id", playerIds)) as {
+    data: Array<{
+      id: string;
+      display_name: string | null;
+      locale: Locale;
+      notification_email: boolean;
+      notification_telegram: boolean;
+      is_guest: boolean;
+    }> | null;
+  };
+  const profiles = new Map<string, RecipientProfile>((profileRows ?? []).map((p) => [p.id, p]));
+
+  // Everything already notified in this tournament, keyed for dedup.
+  const { data: existing } = (await service
+    .from("notifications_outbox")
+    .select("recipient_id, payload")
+    .eq("template", TOURNAMENT_MATCH_TEMPLATE)
+    .eq("payload->>tournament_id", tournamentId)
+    .in("recipient_id", playerIds)) as {
+    data: Array<{ recipient_id: string; payload: unknown }> | null;
+  };
+  const existingKeys = new Set<string>();
+  for (const row of existing ?? []) {
+    const parsed = TournamentMatchPayloadSchema.safeParse(row.payload);
+    if (!parsed.success) continue;
+    existingKeys.add(
+      tournamentMatchDedupKey(row.recipient_id, parsed.data.opponent_id, parsed.data.stage),
+    );
+  }
+
+  return buildTournamentMatchNotifications({
+    tournamentId,
+    tournamentName: t.name,
+    matches: paired,
+    profiles,
+    existingKeys,
+  });
+}
+
+export function countRecipients(rows: readonly Pick<OutboxMatchRow, "recipient_id">[]): number {
+  return new Set(rows.map((r) => r.recipient_id)).size;
+}
+
+/**
  * Best-effort side effect: never throws, never blocks the primary action.
  * MUST be called with the service-role client — it reads other players'
  * profiles and inserts outbox rows for them.
@@ -180,60 +250,7 @@ export async function notifyNewTournamentMatches(
   matches: NotifiableMatch[],
 ): Promise<{ enqueued: number }> {
   try {
-    const paired = matches.filter((m) => m.p1_id && m.p2_id);
-    if (paired.length === 0) return { enqueued: 0 };
-
-    const playerIds = Array.from(
-      new Set(paired.flatMap((m) => [m.p1_id, m.p2_id, m.p1_partner_id, m.p2_partner_id])),
-    ).filter((x): x is string => !!x);
-
-    const { data: t } = (await service
-      .from("tournaments")
-      .select("name")
-      .eq("id", tournamentId)
-      .maybeSingle()) as { data: { name: string } | null };
-    if (!t) return { enqueued: 0 };
-
-    const { data: profileRows } = (await service
-      .from("profiles")
-      .select("id, display_name, locale, notification_email, notification_telegram, is_guest")
-      .in("id", playerIds)) as {
-      data: Array<{
-        id: string;
-        display_name: string | null;
-        locale: Locale;
-        notification_email: boolean;
-        notification_telegram: boolean;
-        is_guest: boolean;
-      }> | null;
-    };
-    const profiles = new Map<string, RecipientProfile>((profileRows ?? []).map((p) => [p.id, p]));
-
-    // Everything already notified in this tournament, keyed for dedup.
-    const { data: existing } = (await service
-      .from("notifications_outbox")
-      .select("recipient_id, payload")
-      .eq("template", TOURNAMENT_MATCH_TEMPLATE)
-      .eq("payload->>tournament_id", tournamentId)
-      .in("recipient_id", playerIds)) as {
-      data: Array<{ recipient_id: string; payload: unknown }> | null;
-    };
-    const existingKeys = new Set<string>();
-    for (const row of existing ?? []) {
-      const parsed = TournamentMatchPayloadSchema.safeParse(row.payload);
-      if (!parsed.success) continue;
-      existingKeys.add(
-        tournamentMatchDedupKey(row.recipient_id, parsed.data.opponent_id, parsed.data.stage),
-      );
-    }
-
-    const rows = buildTournamentMatchNotifications({
-      tournamentId,
-      tournamentName: t.name,
-      matches: paired,
-      profiles,
-      existingKeys,
-    });
+    const rows = await planTournamentMatchNotifications(service, tournamentId, matches);
     if (rows.length === 0) return { enqueued: 0 };
 
     const { error } = await service.from("notifications_outbox").insert(rows as never);

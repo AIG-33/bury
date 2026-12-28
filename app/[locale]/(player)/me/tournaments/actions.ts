@@ -1,5 +1,6 @@
 "use server";
 
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
@@ -533,7 +534,7 @@ export async function applyToTournament(
         recipientId: t.owner_id,
         template: "tournament_application_submitted",
         payload: { tournament_id: tournamentId, tournament_name: t.name },
-        linkUrl: `/me/tournaments/organized/${tournamentId}`,
+        linkUrl: tournamentRunPath(tournamentId, { step: "applications" }),
       });
       // Auto mode: the applicant is in immediately — tell them so.
       if (decision.nextStatus === "approved") {

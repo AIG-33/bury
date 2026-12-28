@@ -27,13 +27,22 @@ describe("notificationHref", () => {
     ).toBe("/tournaments/t1");
   });
 
-  it("routes organizer application alerts to the organized panel", () => {
+  it("routes organizer application alerts to the applications step", () => {
     expect(
       notificationHref({
         template: "tournament_application_submitted",
         payload: { tournament_id: "t1" },
       }),
-    ).toBe("/me/tournaments/organized/t1");
+    ).toBe("/tournaments/t1?step=applications");
+    // Rows sent before the move carry the panel.
+    expect(
+      notificationHref({
+        template: "tournament_application_submitted",
+        payload: { tournament_id: "t1" },
+        linkUrl: "/me/tournaments/organized/t1",
+        mobile: true,
+      }),
+    ).toBe("/m/tournaments/t1?step=applications");
   });
 
   it("maps match / booking / club / venue templates", () => {
@@ -78,6 +87,7 @@ describe("notificationHref", () => {
 describe("toMobilePath", () => {
   it("only rewrites known twins", () => {
     expect(toMobilePath("/tournaments/abc")).toBe("/m/tournaments/abc");
+    expect(toMobilePath("/tournaments/abc?step=score")).toBe("/m/tournaments/abc?step=score");
     expect(toMobilePath("/clubs/ace")).toBe("/m/clubs/ace");
     expect(toMobilePath("/me/rating")).toBe("/m/rating");
     expect(toMobilePath("/me/tournaments/organized/t1")).toBe("/me/tournaments/organized/t1");

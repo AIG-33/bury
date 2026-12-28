@@ -1,7 +1,25 @@
-import { getTranslations } from "next-intl/server";
-import { ExternalLink, Settings2 } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Settings2, SlidersHorizontal } from "lucide-react";
 import { Link } from "@/i18n/routing";
+import { EmptyState } from "@/components/help/empty-state";
 import { HelpPanel } from "@/components/help/help-panel";
+import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
+import { LiveScoresProvider } from "@/components/match/live-score-provider";
+import type { LiveStatusLabels } from "@/components/match/live-score-status";
+import { formatDateRange } from "@/lib/dates/format";
+import { overlayPhase } from "@/lib/matches/live-score";
+import { loadLiveOverlays } from "@/lib/matches/live-score-query";
+import { computePodium } from "@/lib/tournaments/podium";
+import { playoffStageTitle } from "@/lib/tournaments/round-names";
+import {
+  courtBoard,
+  currentRunStep,
+  drawStepKind,
+  parseRunStep,
+  readyForPlayoff,
+  runPhaseKey,
+  type RunState,
+} from "@/lib/tournaments/run-steps";
 import {
   loadAdministrableClubs,
   loadGroupStandings,
@@ -17,9 +35,16 @@ import { GroupsSection, type GroupsCopy } from "./groups-section";
 import { ThirdPlaceControl, type ThirdPlaceControlCopy } from "./third-place-control";
 import { StandingsSection, type StandingsCopy } from "./standings-section";
 import { StatusControl, type StatusControlCopy } from "./status-control";
-import { LadderSection } from "./ladder-section";
+import { LadderSection, LadderStandings } from "./ladder-section";
+import { NowBoard } from "./now-board";
+import { RegistrationLink } from "./registration-link";
+import { RunBoard, StepButton } from "./run-board";
 import type { LadderSeedPreviewData } from "./ladder-seed-preview";
-import { buildLadderView } from "@/lib/tournaments/court-ladder-view";
+import {
+  buildLadderView,
+  ladderPodium,
+  type LadderView,
+} from "@/lib/tournaments/court-ladder-view";
 import { buildLadderRound, ladderRngSeed } from "@/lib/tournaments/court-ladder";
 import { computeLadderSeeding } from "@/lib/tournaments/court-ladder-seeding-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -35,15 +60,14 @@ import {
   type MatchOutcomeInput,
 } from "@/lib/tournaments/schema";
 
-// Management blocks shared by the organizer page and the public tournament
-// pages (web + mobile), so an organizer runs the event from either place
-// with the same server actions and permission checks.
+// Running a tournament: the board on the public tournament pages (web and /m)
+// for its owner, co-organizers and site admins.
 
 export type ManageDetail = Extract<Awaited<ReturnType<typeof loadTournamentDetail>>, { ok: true }>;
 
 type OrganizedT = Awaited<ReturnType<typeof getTranslations<"tournamentsOrganized">>>;
 
-export function isRegistrationOpen(detail: ManageDetail): boolean {
+function isRegistrationOpen(detail: ManageDetail): boolean {
   const { tournament } = detail;
   return registrationAcceptsEntries({
     status: tournament.status,
@@ -54,11 +78,8 @@ export function isRegistrationOpen(detail: ManageDetail): boolean {
   });
 }
 
-/**
- * Top of the public tournament page for a manager: role, edit-details
- * shortcut, link to the full organizer page and the registration controls.
- */
-export async function TournamentManageToolbar({
+/** Who the viewer is on this tournament page, plus the help panel. */
+export async function TournamentManageHeader({
   detail,
   compact = false,
 }: {
@@ -66,6 +87,141 @@ export async function TournamentManageToolbar({
   /** Mobile layout: the help panel collapses into a button. */
   compact?: boolean;
 }) {
+  const tm = await getTranslations("tournamentManage");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-grass-700 text-white">
+        <Settings2 className="h-4 w-4" />
+      </span>
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="font-display text-sm font-bold text-ink-900">{tm("title")}</p>
+        <p className="text-xs text-ink-600">
+          {detail.tournament.is_owner ? tm("role_owner") : tm("role_manager")}
+        </p>
+      </div>
+      <HelpPanel
+        pageId="tournament-public-manage"
+        variant={compact ? "button" : "inline"}
+        why={tm("help.why")}
+        what={[tm("help.what.1"), tm("help.what.2"), tm("help.what.3"), tm("help.what.4")]}
+        result={[tm("help.result.1"), tm("help.result.2")]}
+      />
+    </div>
+  );
+}
+
+function runStateOf(detail: ManageDetail): RunState {
+  const { tournament, matches } = detail;
+  return {
+    format: tournament.format,
+    status: tournament.status,
+    registrationOpen: isRegistrationOpen(detail),
+    approved: tournament.participants_count,
+    pending: tournament.pending_count,
+    matches,
+  };
+}
+
+/**
+ * Running a tournament on its own page (docs/TZ.md §5.5a): five steps, the
+ * current one derived from the tournament's state. Same server actions and
+ * permission checks as before; the organizer panel keeps the settings.
+ */
+export async function TournamentRunBoard({
+  detail,
+  step,
+}: {
+  detail: ManageDetail;
+  /** `?step=` of the page: a notification opens the applications, for example. */
+  step: unknown;
+}) {
+  const locale = await getLocale();
+  const tm = await getTranslations("tournamentManage");
+  const { tournament } = detail;
+  const state = runStateOf(detail);
+  const current = currentRunStep(state);
+  const kind = drawStepKind(tournament.format);
+  const started = tournament.status === "in_progress" || tournament.status === "finished";
+  const drawn = detail.matches.length > 0;
+  const overlays = await loadLiveOverlays(
+    detail.matches.filter((m) => m.outcome === "pending").map((m) => m.id),
+    "viewer",
+  );
+  const live = await liveView(overlays);
+  const unplayed = detail.matches.filter((m) => m.outcome === "pending").length;
+
+  return (
+    <RunBoard
+      current={current}
+      phase={runPhaseKey(state)}
+      initialStep={parseRunStep(step)}
+      labels={{
+        settings: tm("steps.settings"),
+        applications: tm("steps.applications"),
+        draw: tm(`steps.${kind}`),
+        score: tm("steps.score"),
+        results: tm("steps.results"),
+      }}
+      hints={{
+        settings: started
+          ? tm("hints.settings_started")
+          : tournament.status === "draft"
+            ? tm("hints.settings_draft")
+            : tm("hints.settings"),
+        applications: started
+          ? tm("hints.applications_started")
+          : tournament.status === "draft"
+            ? tm("hints.applications_draft")
+            : state.registrationOpen
+              ? tm("hints.applications_open")
+              : tm("hints.applications_closed"),
+        draw: readyForPlayoff(state)
+          ? tm("hints.playoff")
+          : drawn
+            ? tm(`hints.${kind}_drawn`)
+            : tm(`hints.${kind}`),
+        score: drawn ? tm("hints.score") : tm("hints.score_empty"),
+        results:
+          tournament.status === "finished"
+            ? tm("hints.results")
+            : tournament.status === "cancelled"
+              ? tm("hints.cancelled")
+              : tm("hints.results_pending"),
+      }}
+      badges={{
+        applications: tournament.status === "registration" ? tournament.pending_count : 0,
+      }}
+      panels={{
+        settings: <SettingsStep detail={detail} locale={locale} />,
+        applications: <ApplicationsStep detail={detail} locale={locale} />,
+        draw: <TournamentDrawManage detail={detail} live={live} />,
+        score: <ScoreStep detail={detail} live={live} locale={locale} />,
+        results: <ResultsStep detail={detail} unplayed={unplayed} locale={locale} />,
+      }}
+    />
+  );
+}
+
+type LiveView = {
+  overlays: Awaited<ReturnType<typeof loadLiveOverlays>>;
+  labels: LiveStatusLabels;
+  nowIso: string;
+};
+
+async function liveView(overlays: LiveView["overlays"]): Promise<LiveView> {
+  const tFeed = await getTranslations("matchFeed");
+  return {
+    overlays,
+    labels: {
+      live: tFeed("badge.live"),
+      finished: tFeed("live_score.finished_tournament"),
+      scoreAria: tFeed.raw("live_score.aria") as string,
+    },
+    nowIso: new Date().toISOString(),
+  };
+}
+
+async function SettingsStep({ detail, locale }: { detail: ManageDetail; locale: string }) {
   const t = await getTranslations("tournamentsOrganized");
   const tm = await getTranslations("tournamentManage");
   const [venueOptions, clubOptions] = await Promise.all([
@@ -74,52 +230,347 @@ export async function TournamentManageToolbar({
   ]);
   const { tournament } = detail;
   const locked = tournament.status === "in_progress" || tournament.status === "finished";
+  const rows: Array<[string, string]> = [
+    [
+      tm("summary.format"),
+      `${t(`formats.${tournament.format}`)} · ${t(`disciplines.${tournament.discipline}`)}`,
+    ],
+    [
+      tm("summary.when"),
+      [
+        formatDateRange(tournament.starts_on, tournament.ends_on, locale),
+        tournament.start_time?.slice(0, 5),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ],
+    [tm("summary.where"), tournament.venues.map((v) => v.name).join(", ") || tm("summary.not_set")],
+    [
+      tm("summary.players"),
+      tournament.max_participants
+        ? tm("summary.players_of", {
+            n: tournament.participants_count,
+            max: tournament.max_participants,
+          })
+        : String(tournament.participants_count),
+    ],
+    [
+      tm("summary.privacy"),
+      tournament.privacy === "club_members" && tournament.club_name
+        ? `${t("privacy.club_members")} · ${tournament.club_name}`
+        : t(`privacy.${tournament.privacy}`),
+    ],
+  ];
   return (
-    <section
-      className="space-y-3 rounded-2xl border border-grass-200 bg-grass-50/50 p-4"
-      aria-label={tm("title")}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-grass-700 text-white">
-          <Settings2 className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="font-display text-sm font-bold text-ink-900">{tm("title")}</p>
-          <p className="text-xs text-ink-600">
-            {tournament.is_owner ? tm("role_owner") : tm("role_manager")}
-          </p>
+    <>
+      {tournament.status === "draft" && <TournamentStatusManage detail={detail} />}
+      <section className="space-y-4 rounded-xl2 border border-ink-100 bg-white p-4 shadow-card sm:p-5">
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-ink-500">{label}</dt>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink-900 [overflow-wrap:anywhere]">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-4">
+          <EditTournamentButton
+            tournament={tournament}
+            venueOptions={venueOptions}
+            clubOptions={clubOptions}
+            dialogCopy={buildTournamentDialogCopy(t)}
+            label={tm("edit")}
+            lockedHint={locked ? t("detail.edit_locked_hint") : null}
+          />
+          <Link
+            href={`/me/tournaments/organized/${tournament.id}` as never}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-[12px] font-medium text-ink-700 transition hover:bg-ink-50"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+            {tm("open_settings")}
+          </Link>
         </div>
-        <HelpPanel
-          pageId="tournament-public-manage"
-          variant={compact ? "button" : "inline"}
-          why={tm("help.why")}
-          what={[tm("help.what.1"), tm("help.what.2"), tm("help.what.3"), tm("help.what.4")]}
-          result={[tm("help.result.1"), tm("help.result.2")]}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <EditTournamentButton
-          tournament={tournament}
-          venueOptions={venueOptions}
-          clubOptions={clubOptions}
-          dialogCopy={buildTournamentDialogCopy(t)}
-          label={tm("edit")}
-          lockedHint={locked ? t("detail.edit_locked_hint") : null}
-        />
-        <Link
-          href={`/me/tournaments/organized/${tournament.id}` as never}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-[12px] font-medium text-ink-700 transition hover:bg-ink-50"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          {tm("open_full")}
-        </Link>
-      </div>
-      <TournamentStatusManage detail={detail} />
-    </section>
+      </section>
+    </>
   );
 }
 
-export async function TournamentStatusManage({ detail }: { detail: ManageDetail }) {
+async function ApplicationsStep({ detail, locale }: { detail: ManageDetail; locale: string }) {
+  const t = await getTranslations("tournamentsOrganized");
+  const { tournament } = detail;
+  const link = (tournament.status === "draft" || tournament.status === "registration") && (
+    <RegistrationLink
+      path={`/${locale}/tournaments/${tournament.id}`}
+      status={tournament.status}
+      registrationOpen={isRegistrationOpen(detail)}
+      privacy={tournament.privacy}
+      copy={{
+        title: t("registration_link.title"),
+        description: t("registration_link.description"),
+        copy: t("registration_link.copy"),
+        copied: t("registration_link.copied"),
+        open: t("registration_link.open"),
+        hint_draft: t("registration_link.hint_draft"),
+        hint_club: t("registration_link.hint_club"),
+        hint_club_members: t("registration_link.hint_club_members"),
+        hint_ready: t("registration_link.hint_ready"),
+        hint_closed: t("registration_link.hint_closed"),
+      }}
+    />
+  );
+  // Applications waiting for a decision come before anything else.
+  const inboxFirst = tournament.pending_count > 0;
+  return (
+    <>
+      {inboxFirst && <TournamentParticipantsManage detail={detail} />}
+      <TournamentStatusManage detail={detail} />
+      {link}
+      {!inboxFirst && <TournamentParticipantsManage detail={detail} />}
+    </>
+  );
+}
+
+/** «Группа A · Раунд 2», «Полуфинал»: where a match belongs, plus its time. */
+async function matchContext(detail: ManageDetail, locale: string): Promise<Record<string, string>> {
+  const t = await getTranslations("tournamentsOrganized.bracket");
+  const tm = await getTranslations("tournamentManage");
+  const { tournament, matches, groups } = detail;
+  const groupName = new Map(groups.map((g) => [g.id, g.name]));
+  const elimination = matches.filter((m) =>
+    tournament.format === "group_playoff" ? m.stage === "playoff" : m.stage == null,
+  );
+  const maxRound = Math.max(0, ...elimination.map((m) => m.round ?? 0));
+  const time = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Minsk",
+  });
+  const stage = (m: ManageDetail["matches"][number]): string => {
+    const round = m.round ?? 1;
+    if (m.stage === "third_place") return t("third_place_label");
+    if (m.stage === "group") {
+      const name = (m.group_id && groupName.get(m.group_id)) ?? "";
+      return tm("now.group_round", { name, n: round });
+    }
+    if (tournament.format === "round_robin") return tm("now.round", { n: round });
+    return playoffStageTitle(round, maxRound, {
+      stage_final: t("stage_final"),
+      stage_semifinal: t("stage_semifinal"),
+      stage_quarterfinal: t("stage_quarterfinal"),
+      stage_round_of_16: t("stage_round_of_16"),
+      stage_round_of_32: t("stage_round_of_32"),
+      stage_round: (n) => tm("now.round", { n }),
+    });
+  };
+  return Object.fromEntries(
+    matches.map((m) => [
+      m.id,
+      [stage(m), m.scheduled_at && time.format(new Date(m.scheduled_at))]
+        .filter(Boolean)
+        .join(" · "),
+    ]),
+  );
+}
+
+async function ScoreStep({
+  detail,
+  live,
+  locale,
+}: {
+  detail: ManageDetail;
+  live: LiveView;
+  locale: string;
+}) {
+  const t = await getTranslations("tournamentsOrganized");
+  const tm = await getTranslations("tournamentManage");
+  const { tournament, matches } = detail;
+  if (tournament.format === "court_ladder") {
+    return <LadderManage detail={detail} mode="score" live={live} seedPreview={null} />;
+  }
+  const now = new Date(live.nowIso);
+  const liveIds = new Set(
+    matches
+      .filter((m) => overlayPhase(live.overlays[m.id], { hasResult: m.outcome !== "pending" }, now))
+      .map((m) => m.id),
+  );
+  return (
+    <NowBoard
+      board={courtBoard(matches, liveIds)}
+      matches={matches}
+      context={await matchContext(detail, locale)}
+      overlays={live.overlays}
+      liveLabels={live.labels}
+      nowIso={live.nowIso}
+      copy={bracketCopy(t)}
+      matchRules={tournament.match_rules}
+      readyForPlayoff={readyForPlayoff(runStateOf(detail))}
+      drawLabel={tm(`steps.${drawStepKind(tournament.format)}`)}
+    />
+  );
+}
+
+async function ResultsStep({
+  detail,
+  unplayed,
+  locale,
+}: {
+  detail: ManageDetail;
+  unplayed: number;
+  locale: string;
+}) {
+  const t = await getTranslations("tournamentsOrganized");
+  const tm = await getTranslations("tournamentManage");
+  const { tournament, participants, matches } = detail;
+  const finished = tournament.status === "finished";
+  const ladder = tournament.format === "court_ladder" ? ladderViewOf(detail) : null;
+  const names = Object.fromEntries(participants.map((p) => [p.player_id, p.display_name]));
+  const podium = !finished
+    ? null
+    : ladder
+      ? ladderPodium(ladder.standings)
+      : computePodium(
+          tournament.format,
+          matches.map((m) => ({
+            ...m,
+            winner_id: m.winner_side === "p1" ? m.p1_id : m.winner_side === "p2" ? m.p2_id : null,
+          })),
+          participants
+            .filter((p) => p.status === "approved" && !p.withdrawn)
+            .map((p) => p.player_id),
+        );
+  const nameOf = (id: string): string => {
+    const p = participants.find((x) => x.player_id === id);
+    if (!p) return "—";
+    return p.partner_name
+      ? `${p.display_name ?? "—"} / ${p.partner_name}`
+      : (p.display_name ?? "—");
+  };
+  const places: Array<[string, string | null]> = podium
+    ? [
+        [tm("results.first"), podium.winner_id],
+        [tm("results.second"), podium.runner_up_id],
+        [tm("results.third"), podium.third_id],
+      ]
+    : [];
+  return (
+    <>
+      {podium ? (
+        <section className="space-y-4 rounded-xl2 border border-ink-100 bg-white p-4 shadow-card sm:p-5">
+          <h2 className="font-display text-lg font-semibold text-ink-900">{tm("results.title")}</h2>
+          <dl className="space-y-2">
+            {places.map(
+              ([label, id]) =>
+                id && (
+                  <div key={label} className="flex items-baseline gap-3 text-sm">
+                    <dt className="w-24 shrink-0 text-ink-500">{label}</dt>
+                    <dd className="min-w-0 font-semibold text-ink-900 [overflow-wrap:anywhere]">
+                      {nameOf(id)}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <CloneTournamentLink
+            variant="pill"
+            locale={locale}
+            tournamentId={tournament.id}
+            authenticated
+            label={t("clone.cta")}
+          />
+        </section>
+      ) : (
+        <EmptyState
+          title={
+            tournament.status === "cancelled"
+              ? tm("results.cancelled_title")
+              : tm("results.pending_title")
+          }
+          description={
+            tournament.status === "cancelled"
+              ? tm("results.cancelled_body")
+              : matches.length > 0
+                ? unplayed > 0
+                  ? tm("results.pending_left", { n: unplayed })
+                  : tm("results.pending_next")
+                : tm("results.pending_body")
+          }
+          action={
+            tournament.status === "cancelled" ? undefined : matches.length > 0 ? (
+              <StepButton step="score">{tm("steps.score")}</StepButton>
+            ) : (
+              <StepButton step="draw">{tm(`steps.${drawStepKind(tournament.format)}`)}</StepButton>
+            )
+          }
+        />
+      )}
+      {ladder && matches.length > 0 && <LadderStandings view={ladder} names={names} />}
+      {tournament.format === "round_robin" && matches.length > 0 && (
+        <StandingsSection
+          rows={await loadRoundRobinStandings(tournament.id)}
+          copy={
+            {
+              title: t("standings.title"),
+              empty: t("standings.empty"),
+              col_pos: t("standings.col_pos"),
+              col_player: t("standings.col_player"),
+              col_played: t("standings.col_played"),
+              col_wins: t("standings.col_wins"),
+              col_losses: t("standings.col_losses"),
+              col_sets: t("standings.col_sets"),
+              col_games: t("standings.col_games"),
+              col_elo: t("standings.col_elo"),
+            } satisfies StandingsCopy
+          }
+        />
+      )}
+    </>
+  );
+}
+
+function ladderViewOf(detail: ManageDetail): LadderView {
+  const { tournament, participants, matches } = detail;
+  return buildLadderView({
+    settings: tournament.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS,
+    startTime: tournament.start_time ? tournament.start_time.slice(0, 5) : null,
+    participants,
+    rows: matches,
+  });
+}
+
+function LadderManage({
+  detail,
+  mode,
+  live,
+  seedPreview,
+}: {
+  detail: ManageDetail;
+  mode: "rounds" | "score";
+  live: LiveView;
+  seedPreview: LadderSeedPreviewData | null;
+}) {
+  const { tournament, participants } = detail;
+  return (
+    <LiveScoresProvider initial={live.overlays}>
+      <LadderSection
+        mode={mode}
+        live={live}
+        tournamentId={tournament.id}
+        view={ladderViewOf(detail)}
+        names={Object.fromEntries(participants.map((p) => [p.player_id, p.display_name]))}
+        settings={tournament.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS}
+        status={tournament.status}
+        isRated={tournament.is_rated}
+        seedPreview={seedPreview}
+      />
+    </LiveScoresProvider>
+  );
+}
+
+async function TournamentStatusManage({ detail }: { detail: ManageDetail }) {
   const t = await getTranslations("tournamentsOrganized");
   const { tournament } = detail;
   const registrationOpen = isRegistrationOpen(detail);
@@ -315,7 +766,7 @@ function groupsCopy(t: OrganizedT): GroupsCopy {
   };
 }
 
-export async function TournamentParticipantsManage({ detail }: { detail: ManageDetail }) {
+async function TournamentParticipantsManage({ detail }: { detail: ManageDetail }) {
   const t = await getTranslations("tournamentsOrganized");
   const { tournament, participants, matches, playerOptions, groups } = detail;
   const locked = tournament.status === "in_progress" || tournament.status === "finished";
@@ -393,13 +844,33 @@ async function ladderSeedPreview(
   return { entries, draw: built.ok ? built.draw : null, method, rating: settings.seeding_rating };
 }
 
-/** Draw / rounds / score entry / standings for the tournament's format. */
-export async function TournamentRunManage({ detail }: { detail: ManageDetail }) {
+/** Third step: the bracket, schedule, groups or rounds, with every correction. */
+async function TournamentDrawManage({ detail, live }: { detail: ManageDetail; live: LiveView }) {
   const t = await getTranslations("tournamentsOrganized");
+  const tm = await getTranslations("tournamentManage");
   const { tournament, participants, matches, groups } = detail;
-  const bracket = bracketCopy(t);
-  const ladderSettings = tournament.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS;
-  const activeApproved = participants.filter((p) => p.status === "approved" && !p.withdrawn);
+  const bracket =
+    tournament.format === "round_robin"
+      ? {
+          ...bracketCopy(t),
+          title: tm("schedule.title"),
+          generate: tm("schedule.generate"),
+          no_matches: tm("schedule.no_matches"),
+          regenerate_warning: tm("schedule.regenerate_warning"),
+          insufficient_players: tm("schedule.insufficient_players"),
+        }
+      : bracketCopy(t);
+  if (tournament.format === "court_ladder") {
+    const settings = tournament.format_settings ?? DEFAULT_COURT_LADDER_SETTINGS;
+    return (
+      <LadderManage
+        detail={detail}
+        mode="rounds"
+        live={live}
+        seedPreview={await ladderSeedPreview(detail, settings)}
+      />
+    );
+  }
 
   return (
     <>
@@ -446,55 +917,18 @@ export async function TournamentRunManage({ detail }: { detail: ManageDetail }) 
         />
       )}
 
-      {tournament.format === "court_ladder" ? (
-        <LadderSection
-          tournamentId={tournament.id}
-          view={buildLadderView({
-            settings: ladderSettings,
-            startTime: tournament.start_time ? tournament.start_time.slice(0, 5) : null,
-            participants,
-            rows: matches,
-          })}
-          names={Object.fromEntries(participants.map((p) => [p.player_id, p.display_name]))}
-          settings={ladderSettings}
-          status={tournament.status}
-          isRated={tournament.is_rated}
-          notifyCounts={{
-            accounts: activeApproved.filter((p) => !p.is_guest).length,
-            guests: activeApproved.filter((p) => p.is_guest).length,
-          }}
-          seedPreview={await ladderSeedPreview(detail, ladderSettings)}
-        />
-      ) : (
+      {/* The playoff has nothing to say before there are groups. */}
+      {(tournament.format !== "group_playoff" || groups.length > 0) && (
         <BracketSection
           tournamentId={tournament.id}
           matches={matches}
           copy={bracket}
+          started={tournament.status === "in_progress" || tournament.status === "finished"}
           participantsCount={tournament.participants_count}
           initialMethod={tournament.draw_method ?? "rating"}
           format={tournament.format}
           matchRules={tournament.match_rules}
           participants={participants}
-        />
-      )}
-
-      {tournament.format === "round_robin" && (
-        <StandingsSection
-          rows={await loadRoundRobinStandings(tournament.id)}
-          copy={
-            {
-              title: t("standings.title"),
-              empty: t("standings.empty"),
-              col_pos: t("standings.col_pos"),
-              col_player: t("standings.col_player"),
-              col_played: t("standings.col_played"),
-              col_wins: t("standings.col_wins"),
-              col_losses: t("standings.col_losses"),
-              col_sets: t("standings.col_sets"),
-              col_games: t("standings.col_games"),
-              col_elo: t("standings.col_elo"),
-            } satisfies StandingsCopy
-          }
         />
       )}
     </>

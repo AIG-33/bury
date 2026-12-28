@@ -31,9 +31,8 @@ import {
 import { loadTournamentViewerState } from "@/app/[locale]/(player)/me/tournaments/actions";
 import { loadTournamentDetail } from "@/app/[locale]/(player)/me/tournaments/organized/actions";
 import {
-  TournamentManageToolbar,
-  TournamentParticipantsManage,
-  TournamentRunManage,
+  TournamentManageHeader,
+  TournamentRunBoard,
 } from "@/app/[locale]/(player)/me/tournaments/organized/[id]/manage-sections";
 import { ManageViewToggle } from "@/components/domain/ManageViewToggle";
 import { buildRoomTheme } from "@/lib/tournaments/branding";
@@ -76,7 +75,7 @@ import { registrationAcceptsEntries } from "@/lib/tournaments/applications";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; step?: string }>;
 };
 
 export default async function MobileTournamentDetailPage({ params, searchParams }: Props) {
@@ -93,16 +92,6 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   // Owner, co-organizer or site admin: the page doubles as the control room.
   const manageDetail = manage.ok ? manage : null;
   const tManage = await getTranslations("tournamentManage");
-  const withManage = (manageNode: React.ReactNode, publicNode: React.ReactNode) =>
-    manageNode ? (
-      <ManageViewToggle
-        manage={manageNode}
-        view={publicNode}
-        labels={{ manage: tManage("view_manage"), view: tManage("view_public") }}
-      />
-    ) : (
-      publicNode
-    );
   if (!detail) {
     // Missing ids are answered with a real 404 by proxy.ts (this page streams
     // behind loading.tsx); a guest here is looking at a closed tournament.
@@ -303,6 +292,165 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
     </div>
   ));
 
+  // What everyone sees. A manager switches between this and the run board.
+  // An organizer sees it only in «Как видят игроки»: it would cover the board.
+  const ctaBar = (
+    <MCtaBar
+      aboveTabBar
+      left={
+        <div>
+          <MEyebrow>{t("tournament.cta_fee_label")}</MEyebrow>
+          <p className="font-mono text-[19px] font-bold tabular-nums leading-tight text-ink-900">
+            {tournament.entry_fee_byn
+              ? `${tournament.entry_fee_byn}\u00A0BYN`
+              : t("tournaments.fee_free")}
+          </p>
+        </div>
+      }
+    >
+      <TournamentApplyCta
+        tournamentId={id}
+        state={ctaState}
+        discipline={tournament.discipline}
+        accentColor={accent}
+        labels={{
+          apply: t("tournament.cta_apply"),
+          login: t("tournament.cta_login"),
+          pending: t("tournament.cta_pending"),
+          approved: t("tournament.cta_approved"),
+          closed: t("tournament.cta_closed"),
+          owner: t("tournament.cta_owner"),
+          withdraw: t("tournament.cta_withdraw"),
+          withdraw_confirm: t("tournament.cta_withdraw_confirm"),
+          cancel: t("common.cancel"),
+          error: t("common.error_generic"),
+        }}
+      />
+    </MCtaBar>
+  );
+  const publicContent = (
+    <div>
+      {/* Meta tiles */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <MetaTile
+          eyebrow={t("tournament.meta_start")}
+          icon={<CalendarDays className="h-[13px] w-[13px]" strokeWidth={2} />}
+          value={startLabel}
+        />
+        <MetaTile
+          eyebrow={t("tournament.meta_participants")}
+          icon={<Users className="h-[13px] w-[13px]" strokeWidth={2} />}
+          value={t("tournament.players_count", { count: tournament.participants_count })}
+        />
+        <MetaTile
+          eyebrow={t("tournament.meta_cost")}
+          icon={<Tag className="h-[13px] w-[13px]" strokeWidth={2} />}
+          value={
+            tournament.entry_fee_byn ? `${tournament.entry_fee_byn} BYN` : t("tournaments.fee_free")
+          }
+          mono={Boolean(tournament.entry_fee_byn)}
+        />
+        {tournament.organizer_name ? (
+          <MetaTile
+            eyebrow={t("tournament.info_organizer")}
+            icon={<UserRound className="h-[13px] w-[13px]" strokeWidth={2} />}
+            value={shortNameOf(tournament.organizer_name) ?? "—"}
+          />
+        ) : null}
+        <MetaTile
+          eyebrow={t("tournament.meta_place")}
+          icon={<MapPin className="h-[13px] w-[13px]" strokeWidth={2} />}
+          value={venueLabel}
+        />
+      </div>
+
+      <div className="mt-4">
+        <MSegment
+          items={[
+            {
+              label: t("tournament.seg_players"),
+              href: segHref("players"),
+              active: tab === "players",
+            },
+            { label: t("tournament.seg_draw"), href: segHref("draw"), active: tab === "draw" },
+            { label: t("tournament.seg_info"), href: segHref("info"), active: tab === "info" },
+          ]}
+        />
+      </div>
+
+      <div className="mt-4">
+        {tab === "players" ? (
+          <div className="space-y-[8px]">
+            {hasGroups ? (
+              <>
+                {/* Group stage: per-group standings (same math as the
+                      organizer page), flat list collapses below. */}
+                {groups.map((g) => (
+                  <GroupCard key={g.id} group={g} t={t} />
+                ))}
+                {bracketBlock}
+                <details className="group/mplist">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] [&::-webkit-details-marker]:hidden">
+                    <span className="text-[13.5px] font-bold text-ink-900">
+                      {t("tournament.participants_all", { count: active.length })}
+                    </span>
+                    <ChevronDown
+                      className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-transform group-open/mplist:rotate-180"
+                      strokeWidth={2}
+                    />
+                  </summary>
+                  <div className="mt-2 space-y-[8px]">{playersList}</div>
+                </details>
+              </>
+            ) : active.length === 0 ? (
+              <MEmptyState
+                icon={<Users className="h-[22px] w-[22px]" strokeWidth={1.8} />}
+                title={t("tournament.no_players_title")}
+                body={t("tournament.no_players_body")}
+              />
+            ) : (
+              <>
+                {bracketBlock}
+                {playersList}
+              </>
+            )}
+            {freeSlots && freeSlots > 0 ? (
+              <div className="rounded-[14px] border border-dashed border-[rgba(20,60,30,0.18)] px-3 py-3 text-center text-[12.5px] font-bold text-[#8AA093]">
+                {t("tournament.free_slots", { count: freeSlots })}
+              </div>
+            ) : null}
+          </div>
+        ) : tab === "draw" ? (
+          ladder && matches.length > 0 ? (
+            <LiveScoresProvider>
+              <div className="rounded-[18px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
+                <PublicLadderBlock ladder={ladder} compact />
+              </div>
+            </LiveScoresProvider>
+          ) : (
+            <DrawList
+              matches={matches}
+              eloDeltas={eloDeltas}
+              eloDeltaLabels={eloDeltaLabels}
+              groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+              format={tournament.format}
+              t={t}
+              liveLabel={tFeed("badge.live")}
+              liveLabels={{
+                live: tFeed("badge.live"),
+                finished: tFeed("live_score.finished_tournament"),
+                scoreAria: tFeed.raw("live_score.aria") as string,
+              }}
+              locale={locale}
+            />
+          )
+        ) : (
+          <InfoTab tournament={tournament} t={t} locale={locale} />
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="flex min-h-dvh flex-col"
@@ -460,138 +608,23 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           ) : null}
         </div>
 
-        {/* Meta tiles */}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <MetaTile
-            eyebrow={t("tournament.meta_start")}
-            icon={<CalendarDays className="h-[13px] w-[13px]" strokeWidth={2} />}
-            value={startLabel}
-          />
-          <MetaTile
-            eyebrow={t("tournament.meta_participants")}
-            icon={<Users className="h-[13px] w-[13px]" strokeWidth={2} />}
-            value={t("tournament.players_count", { count: tournament.participants_count })}
-          />
-          <MetaTile
-            eyebrow={t("tournament.meta_cost")}
-            icon={<Tag className="h-[13px] w-[13px]" strokeWidth={2} />}
-            value={
-              tournament.entry_fee_byn
-                ? `${tournament.entry_fee_byn} BYN`
-                : t("tournaments.fee_free")
-            }
-            mono={Boolean(tournament.entry_fee_byn)}
-          />
-          {tournament.organizer_name ? (
-            <MetaTile
-              eyebrow={t("tournament.info_organizer")}
-              icon={<UserRound className="h-[13px] w-[13px]" strokeWidth={2} />}
-              value={shortNameOf(tournament.organizer_name) ?? "—"}
-            />
-          ) : null}
-          <MetaTile
-            eyebrow={t("tournament.meta_place")}
-            icon={<MapPin className="h-[13px] w-[13px]" strokeWidth={2} />}
-            value={venueLabel}
-          />
-        </div>
-
-        {manageDetail && (
+        {manageDetail ? (
           <div className="mt-4">
-            <TournamentManageToolbar detail={manageDetail} compact />
+            <ManageViewToggle
+              header={<TournamentManageHeader detail={manageDetail} compact />}
+              manage={<TournamentRunBoard detail={manageDetail} step={sp.step} />}
+              view={
+                <>
+                  {publicContent}
+                  {ctaBar}
+                </>
+              }
+              labels={{ manage: tManage("view_manage"), view: tManage("view_public") }}
+            />
           </div>
+        ) : (
+          publicContent
         )}
-
-        <div className="mt-4">
-          <MSegment
-            items={[
-              {
-                label: t("tournament.seg_players"),
-                href: segHref("players"),
-                active: tab === "players",
-              },
-              { label: t("tournament.seg_draw"), href: segHref("draw"), active: tab === "draw" },
-              { label: t("tournament.seg_info"), href: segHref("info"), active: tab === "info" },
-            ]}
-          />
-        </div>
-
-        <div className="mt-4">
-          {tab === "players" ? (
-            withManage(
-              manageDetail && <TournamentParticipantsManage detail={manageDetail} />,
-              <div className="space-y-[8px]">
-                {hasGroups ? (
-                  <>
-                    {/* Group stage: per-group standings (same math as the
-                      organizer page), flat list collapses below. */}
-                    {groups.map((g) => (
-                      <GroupCard key={g.id} group={g} t={t} />
-                    ))}
-                    {bracketBlock}
-                    <details className="group/mplist">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[14px] border border-[rgba(20,60,30,0.06)] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(20,60,30,0.04)] [&::-webkit-details-marker]:hidden">
-                        <span className="text-[13.5px] font-bold text-ink-900">
-                          {t("tournament.participants_all", { count: active.length })}
-                        </span>
-                        <ChevronDown
-                          className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-transform group-open/mplist:rotate-180"
-                          strokeWidth={2}
-                        />
-                      </summary>
-                      <div className="mt-2 space-y-[8px]">{playersList}</div>
-                    </details>
-                  </>
-                ) : active.length === 0 ? (
-                  <MEmptyState
-                    icon={<Users className="h-[22px] w-[22px]" strokeWidth={1.8} />}
-                    title={t("tournament.no_players_title")}
-                    body={t("tournament.no_players_body")}
-                  />
-                ) : (
-                  <>
-                    {bracketBlock}
-                    {playersList}
-                  </>
-                )}
-                {freeSlots && freeSlots > 0 ? (
-                  <div className="rounded-[14px] border border-dashed border-[rgba(20,60,30,0.18)] px-3 py-3 text-center text-[12.5px] font-bold text-[#8AA093]">
-                    {t("tournament.free_slots", { count: freeSlots })}
-                  </div>
-                ) : null}
-              </div>,
-            )
-          ) : tab === "draw" ? (
-            withManage(
-              manageDetail && <TournamentRunManage detail={manageDetail} />,
-              ladder && matches.length > 0 ? (
-                <LiveScoresProvider>
-                  <div className="rounded-[18px] border border-[rgba(20,60,30,0.06)] bg-white p-3 shadow-[0_1px_2px_rgba(20,60,30,0.04)]">
-                    <PublicLadderBlock ladder={ladder} compact />
-                  </div>
-                </LiveScoresProvider>
-              ) : (
-                <DrawList
-                  matches={matches}
-                  eloDeltas={eloDeltas}
-                  eloDeltaLabels={eloDeltaLabels}
-                  groups={groups.map((g) => ({ id: g.id, name: g.name }))}
-                  format={tournament.format}
-                  t={t}
-                  liveLabel={tFeed("badge.live")}
-                  liveLabels={{
-                    live: tFeed("badge.live"),
-                    finished: tFeed("live_score.finished_tournament"),
-                    scoreAria: tFeed.raw("live_score.aria") as string,
-                  }}
-                  locale={locale}
-                />
-              ),
-            )
-          ) : (
-            <InfoTab tournament={tournament} t={t} locale={locale} />
-          )}
-        </div>
 
         <CloneTournamentLink
           className="mt-5"
@@ -603,38 +636,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
         />
       </MContent>
 
-      <MCtaBar
-        aboveTabBar
-        left={
-          <div>
-            <MEyebrow>{t("tournament.cta_fee_label")}</MEyebrow>
-            <p className="font-mono text-[19px] font-bold tabular-nums leading-tight text-ink-900">
-              {tournament.entry_fee_byn
-                ? `${tournament.entry_fee_byn}\u00A0BYN`
-                : t("tournaments.fee_free")}
-            </p>
-          </div>
-        }
-      >
-        <TournamentApplyCta
-          tournamentId={id}
-          state={ctaState}
-          discipline={tournament.discipline}
-          accentColor={accent}
-          labels={{
-            apply: t("tournament.cta_apply"),
-            login: t("tournament.cta_login"),
-            pending: t("tournament.cta_pending"),
-            approved: t("tournament.cta_approved"),
-            closed: t("tournament.cta_closed"),
-            owner: t("tournament.cta_owner"),
-            withdraw: t("tournament.cta_withdraw"),
-            withdraw_confirm: t("tournament.cta_withdraw_confirm"),
-            cancel: t("common.cancel"),
-            error: t("common.error_generic"),
-          }}
-        />
-      </MCtaBar>
+      {!manageDetail && ctaBar}
 
       <MTabBar
         labels={getMobileTabLabels(t)}

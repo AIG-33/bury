@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsNativeApp } from "@/lib/is-native-app";
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,6 +81,7 @@ export function ClubTournamentsSection({
   const t = useTranslations("clubsOwned.detail.tournaments");
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const router = useRouter();
+  const native = useIsNativeApp();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<TournamentDialogMode>("create");
@@ -254,7 +257,7 @@ export function ClubTournamentsSection({
                   <Link
                     href={
                       m.tournament_is_mine
-                        ? `/${locale}/me/tournaments/organized/${m.tournament_id}`
+                        ? `/${locale}${tournamentRunPath(m.tournament_id, { step: "score", mobile: native })}`
                         : `/${locale}/tournaments/${m.tournament_id}`
                     }
                     className="inline-flex items-center gap-0.5 font-semibold text-grass-800 hover:underline"
@@ -341,7 +344,7 @@ export function ClubTournamentsSection({
                 <Link
                   href={
                     tour.is_mine
-                      ? `/${locale}/me/tournaments/organized/${tour.id}`
+                      ? `/${locale}${tournamentRunPath(tour.id, { mobile: native })}`
                       : `/${locale}/tournaments/${tour.id}`
                   }
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-ink-900 px-3 text-xs font-semibold text-white transition hover:bg-ink-700"
@@ -366,7 +369,7 @@ export function ClubTournamentsSection({
         copy={dialogCopy}
         onSaved={(id) => {
           setDialogOpen(false);
-          router.push(`/${locale}/me/tournaments/organized/${id}` as never);
+          router.push(`/${locale}${tournamentRunPath(id, { mobile: native })}` as never);
         }}
       />
 

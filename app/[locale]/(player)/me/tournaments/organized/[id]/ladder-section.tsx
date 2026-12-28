@@ -18,9 +18,10 @@ import {
 import { Link } from "@/i18n/routing";
 import { HelpPanel } from "@/components/help/help-panel";
 import { HelpTooltip } from "@/components/help/help-tooltip";
-import { FlowDiagram } from "@/components/help/flow-diagram";
 import { EmptyState } from "@/components/help/empty-state";
 import { LadderStandingsTable } from "@/components/domain/court-ladder/LadderStandingsTable";
+import { LiveScoreStatus, type LiveStatusLabels } from "@/components/match/live-score-status";
+import type { LiveOverlay } from "@/lib/matches/live-score";
 import { cn } from "@/lib/utils";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
 import type { LadderPair } from "@/lib/tournaments/court-ladder";
@@ -28,7 +29,13 @@ import type { LadderView, LadderViewMatch } from "@/lib/tournaments/court-ladder
 import type { CourtLadderSettings } from "@/lib/validators/court-ladder";
 import type { TournamentStatus } from "@/lib/tournaments/schema";
 import { resetMatchScore, setMatchScore } from "../actions";
-import { deleteLastLadderRound, generateLadderRound, swapLadderPlayer } from "../ladder-actions";
+import {
+  deleteLastLadderRound,
+  generateLadderRound,
+  previewLadderFirstRound,
+  swapLadderPlayer,
+} from "../ladder-actions";
+import { StepButton } from "./run-board";
 import { LadderSeedPreview, type LadderSeedPreviewData } from "./ladder-seed-preview";
 
 const LADDER_OUTCOMES = [
@@ -52,21 +59,27 @@ export function LadderSection({
   settings,
   status,
   isRated,
-  notifyCounts,
   seedPreview,
+  mode,
+  live,
 }: {
+  /**
+   * rounds — «Раунды»: draw, correct or delete a round, every round so far;
+   * score — «Счёт»: the courts of the current round and the next round.
+   */
+  mode: "rounds" | "score";
+  live: { overlays: Record<string, LiveOverlay>; labels: LiveStatusLabels; nowIso: string };
   tournamentId: string;
   view: LadderView;
   names: Record<string, string | null>;
   settings: CourtLadderSettings;
   status: TournamentStatus;
   isRated: boolean;
-  /** Who gets the round-1 notification: account holders yes, guests never. */
-  notifyCounts: { accounts: number; guests: number };
   /** Round-1 seeding + projected courts; null once round 1 exists. */
   seedPreview: LadderSeedPreviewData | null;
 }) {
   const t = useTranslations("tournamentsOrganized.ladderRun");
+  const tNow = useTranslations("tournamentManage.now");
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const router = useRouter();
   const [pending, startT] = useTransition();
@@ -78,7 +91,8 @@ export function LadderSection({
   const closed = status === "finished" || status === "cancelled";
   const canGenerate =
     !closed && view.nextRound != null && view.lastRoundComplete && view.activePlayers >= 4;
-  const currentStep = generated === 0 ? (view.activePlayers >= 4 ? 1 : 0) : view.finished ? 3 : 2;
+  const scoring = mode === "score";
+  const shownRounds = scoring ? view.rounds.slice(-1) : [...view.rounds].reverse();
   const playing = Math.min(settings.courts, Math.floor(view.activePlayers / 4)) * 4;
   // Swap / replace candidates for the current round: every active player,
   // labelled with where they stand now (court N or resting).
@@ -104,18 +118,28 @@ export function LadderSection({
 
   function onGenerate() {
     const round = view.nextRound ?? 1;
-    const msg =
-      round === 1
-        ? t("confirm_round1", {
-            players: view.activePlayers,
-            courts: playing / 4,
-            rest: view.activePlayers - playing,
-            accounts: notifyCounts.accounts,
-            guests: notifyCounts.guests,
-          })
-        : t("confirm_next", { n: round });
-    if (!confirm(msg)) return;
-    run(() => generateLadderRound({ tournament_id: tournamentId }));
+    if (round > 1) {
+      if (!confirm(t("confirm_next", { n: round }))) return;
+      run(() => generateLadderRound({ tournament_id: tournamentId }));
+      return;
+    }
+    // Fresh numbers: the page may be older than the last approval.
+    setError(null);
+    startT(async () => {
+      const p = await previewLadderFirstRound({ tournament_id: tournamentId });
+      if (!p.ok) {
+        setError(localizeActionError(tErrors, p.error));
+        router.refresh();
+        return;
+      }
+      const { players, courts, rest, notified, guests } = p.data;
+      if (!confirm(t("confirm_round1", { players, courts, rest, accounts: notified, guests }))) {
+        return;
+      }
+      const r = await generateLadderRound({ tournament_id: tournamentId });
+      if (!r.ok) setError(localizeActionError(tErrors, r.error));
+      router.refresh();
+    });
   }
 
   function onDeleteLast() {
@@ -133,30 +157,22 @@ export function LadderSection({
   }
 
   return (
-    <section className="surface-card space-y-5" id="ladder">
+    <section className="surface-card space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1 font-display text-lg font-semibold text-ink-900">
-          {t("title")}
+          {scoring ? tNow("title") : t("title")}
           <HelpTooltip term="court_ladder" />
         </h2>
-        <HelpPanel
-          pageId="me-tournaments-organized-ladder"
-          variant="inline"
-          why={t("help.why")}
-          what={[t("help.what.1"), t("help.what.2"), t("help.what.3"), t("help.what.4")]}
-          result={[t("help.result.1"), t("help.result.2"), t("help.result.3")]}
-        />
+        {!scoring && (
+          <HelpPanel
+            pageId="me-tournaments-organized-ladder"
+            variant="inline"
+            why={t("help.why")}
+            what={[t("help.what.1"), t("help.what.2"), t("help.what.3"), t("help.what.4")]}
+            result={[t("help.result.1"), t("help.result.2"), t("help.result.3")]}
+          />
+        )}
       </div>
-
-      <FlowDiagram
-        currentStep={currentStep}
-        steps={[
-          { id: "players", label: t("flow.players") },
-          { id: "round1", label: t("flow.round1") },
-          { id: "rounds", label: t("flow.rounds", { total: view.roundsTotal }) },
-          { id: "results", label: t("flow.results") },
-        ]}
-      />
 
       <p className="text-xs tabular-nums text-ink-600">
         {t("summary", {
@@ -175,11 +191,17 @@ export function LadderSection({
         </p>
       )}
 
-      {generated === 0 && seedPreview && seedPreview.entries.length > 0 && (
+      {!scoring && generated === 0 && seedPreview && seedPreview.entries.length > 0 && (
         <LadderSeedPreview tournamentId={tournamentId} data={seedPreview} names={names} />
       )}
 
-      {generated === 0 ? (
+      {generated === 0 && scoring ? (
+        <EmptyState
+          title={tNow("empty_title")}
+          description={tNow("empty_body")}
+          action={<StepButton step="draw">{t("generate_first")}</StepButton>}
+        />
+      ) : generated === 0 ? (
         <EmptyState
           title={view.activePlayers >= 4 ? t("empty.ready_title") : t("empty.wait_title")}
           description={
@@ -202,9 +224,7 @@ export function LadderSection({
                 {t("generate_first")}
               </button>
             ) : (
-              <a href="#participants" className={btnPrimary}>
-                {t("empty.add_players")}
-              </a>
+              <StepButton step="applications">{t("empty.add_players")}</StepButton>
             )
           }
         />
@@ -226,7 +246,7 @@ export function LadderSection({
                 {t("generate_next", { n: view.nextRound })}
               </button>
             )}
-            {last && !closed && (
+            {!scoring && last && !closed && (
               <button type="button" className={btnGhost} disabled={pending} onClick={onDeleteLast}>
                 <Trash2 className="h-3.5 w-3.5" />
                 {t("delete_last", { n: last.round })}
@@ -238,10 +258,13 @@ export function LadderSection({
             {view.finished && (
               <span className="text-xs font-semibold text-grass-700">{t("finished")}</span>
             )}
+            {scoring && view.finished && (
+              <StepButton step="results">{tNow("to_results")}</StepButton>
+            )}
           </div>
 
           <div className="space-y-3">
-            {[...view.rounds].reverse().map((r) => (
+            {shownRounds.map((r) => (
               <div key={r.round} className="rounded-xl border border-ink-100 p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="font-display text-sm font-bold text-ink-900">
@@ -256,7 +279,8 @@ export function LadderSection({
                 <ul className="grid gap-2 md:grid-cols-2">
                   {r.matches.map((m) => (
                     <CourtCard
-                      key={m.id}
+                      key={`${m.id}:${m.sa}:${m.sb}:${m.outcome}`}
+                      live={live}
                       match={m}
                       names={names}
                       courts={r.matches.length}
@@ -284,38 +308,52 @@ export function LadderSection({
           </div>
         </>
       )}
+    </section>
+  );
+}
 
-      <div>
-        <h3 className="mb-2 flex items-center gap-1 text-sm font-semibold text-ink-900">
-          {t("standings_title")}
-          {hasRests && <HelpTooltip term="ladder_rest_points" />}
-        </h3>
-        {view.standings.length === 0 ? (
-          <p className="text-sm text-ink-500">{t("standings_empty")}</p>
-        ) : (
-          <LadderStandingsTable
-            rows={view.standings}
-            names={names}
-            showRests={hasRests}
-            labels={{
-              pos: t("col.pos"),
-              player: t("col.player"),
-              points: t("col.points"),
-              diff: t("col.diff"),
-              played: t("col.played"),
-              wins: t("col.wins"),
-              rests: t("col.rests"),
-              court: t("col.court"),
-            }}
-          />
-        )}
-        <p className="mt-1 text-[11px] text-ink-500">{t("tiebreak_note")}</p>
-      </div>
+/** Personal points table: «Итоги» step, live while the rounds go on. */
+export function LadderStandings({
+  view,
+  names,
+}: {
+  view: LadderView;
+  names: Record<string, string | null>;
+}) {
+  const t = useTranslations("tournamentsOrganized.ladderRun");
+  const rests = view.rounds.some((r) => r.rest.length > 0);
+  return (
+    <section className="surface-card">
+      <h3 className="mb-2 flex items-center gap-1 text-sm font-semibold text-ink-900">
+        {t("standings_title")}
+        {rests && <HelpTooltip term="ladder_rest_points" />}
+      </h3>
+      {view.standings.length === 0 ? (
+        <p className="text-sm text-ink-500">{t("standings_empty")}</p>
+      ) : (
+        <LadderStandingsTable
+          rows={view.standings}
+          names={names}
+          showRests={rests}
+          labels={{
+            pos: t("col.pos"),
+            player: t("col.player"),
+            points: t("col.points"),
+            diff: t("col.diff"),
+            played: t("col.played"),
+            wins: t("col.wins"),
+            rests: t("col.rests"),
+            court: t("col.court"),
+          }}
+        />
+      )}
+      <p className="mt-1 text-[11px] text-ink-500">{t("tiebreak_note")}</p>
     </section>
   );
 }
 
 function CourtCard({
+  live,
   match,
   names,
   courts,
@@ -327,6 +365,7 @@ function CourtCard({
   tournamentId,
   onError,
 }: {
+  live: { overlays: Record<string, LiveOverlay>; labels: LiveStatusLabels; nowIso: string };
   match: LadderViewMatch;
   names: Record<string, string | null>;
   courts: number;
@@ -482,6 +521,15 @@ function CourtCard({
             {t(`outcome_badge.${storedOutcome}`)}
           </span>
         )}
+        <LiveScoreStatus
+          id={match.id}
+          initial={live.overlays[match.id]}
+          hasResult={played}
+          nowIso={live.nowIso}
+          labels={live.labels}
+          variant="text"
+          size="sm"
+        />
         {match.repeat && (
           <span
             className="inline-flex items-center gap-1 rounded-full bg-sun-50 px-2 py-0.5 text-[10px] font-semibold text-sun-700"

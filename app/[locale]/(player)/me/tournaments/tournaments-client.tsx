@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsNativeApp } from "@/lib/is-native-app";
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import { formatDateRange } from "@/lib/dates/format";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -519,6 +521,7 @@ function OrganizedTournamentCard({
   copy: PlayerTournamentsCopy;
   locale: string;
 }) {
+  const native = useIsNativeApp();
   return (
     <li className="hover:shadow-pop flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition">
       <div className="flex items-start justify-between gap-3">
@@ -560,7 +563,7 @@ function OrganizedTournamentCard({
       <div className="mt-4 flex justify-end">
         <Link
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          href={`/${locale}/me/tournaments/organized/${tournament.id}` as any}
+          href={`/${locale}${tournamentRunPath(tournament.id, { mobile: native })}` as any}
           className="inline-flex h-8 items-center gap-1 rounded-md bg-ink-900 px-3 text-xs font-semibold text-white transition hover:bg-ink-700"
         >
           {copy.open_organizer} <ArrowRight className="h-3 w-3" />

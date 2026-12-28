@@ -6,7 +6,11 @@ import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { notifyUser } from "@/lib/notifications/notify";
-import { notifyNewTournamentMatches } from "@/lib/notifications/tournament-match";
+import {
+  countRecipients,
+  notifyNewTournamentMatches,
+  planTournamentMatchNotifications,
+} from "@/lib/notifications/tournament-match";
 import {
   TournamentSaveSchema,
   PRIVACY_OPTIONS,
@@ -28,6 +32,7 @@ import {
   type TournamentFormat,
   type TournamentStatus,
   type TournamentDiscipline,
+  SEEDING_METHODS,
   type SeedingMethod,
   type Privacy,
   type ApplicationMode,
@@ -1559,45 +1564,38 @@ async function loadPlayerBasics(
   );
 }
 
-export async function generateBracket(
-  tournamentId: string,
-  opts: { method?: SeedingMethod; rngSeed?: number } = {},
-): Promise<{ ok: true; matchesCount: number } | { ok: false; error: string }> {
-  const auth = await requireUser();
-  if (!auth.ok) return { ok: false, error: auth.error };
-  const { supabase, userId } = auth;
+type BracketPlanRow = {
+  tournament_id: string;
+  round: number;
+  bracket_slot: number;
+  p1_id: string | null;
+  p2_id: string | null;
+  is_doubles: boolean;
+  p1_partner_id: string | null;
+  p2_partner_id: string | null;
+  outcome: "pending" | "walkover_p1";
+  winner_side: "p1" | null;
+  match_rules: MatchRules;
+};
 
-  const { data: t } = (await supabase
-    .from("tournaments")
-    .select("id, owner_id, format, discipline, status, draw_method, match_rules")
-    .eq("id", tournamentId)
-    .single()) as {
-    data: {
-      id: string;
-      owner_id: string;
-      format: TournamentFormat;
-      discipline: TournamentDiscipline;
-      status: TournamentStatus;
-      draw_method: SeedingMethod | null;
-      match_rules: MatchRules;
-    } | null;
-  };
-  if (!t) return { ok: false, error: "not_found" };
-  {
-    const manage = await assertCanManageTournament(supabase, tournamentId, userId, t.owner_id);
-    if (!manage.ok) return manage;
-  }
-  if (t.format !== "single_elimination" && t.format !== "round_robin") {
-    // Hybrid (group_playoff) tournaments use generateGroups → closeGroupsAndStartPlayoff instead.
-    return { ok: false, error: "format_not_supported_yet" };
-  }
-  if (t.status === "in_progress" || t.status === "finished") {
-    return { ok: false, error: "already_started" };
-  }
-
-  // Wipe any previous matches (re-draw before start is allowed).
-  await supabase.from("matches").delete().eq("tournament_id", tournamentId);
-
+/**
+ * The matches a knockout or round-robin draw creates. Reads only: the draw
+ * inserts these rows, the confirmation before it counts who they concern.
+ */
+async function planBracket(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  t: {
+    id: string;
+    format: TournamentFormat;
+    discipline: TournamentDiscipline;
+    draw_method: SeedingMethod | null;
+    match_rules: MatchRules;
+  },
+  opts: { method?: SeedingMethod; rngSeed?: number },
+): Promise<
+  | { ok: true; rows: BracketPlanRow[]; isDoubles: boolean; people: string[] }
+  | { ok: false; error: string }
+> {
   // Only APPROVED, non-withdrawn players land in the bracket.
   // NOTE: no `profiles` join — `profiles_self_read` RLS would return null for
   // every participant except the caller, silently degrading rating-based
@@ -1606,7 +1604,7 @@ export async function generateBracket(
   const { data: parts } = (await supabase
     .from("tournament_participants")
     .select("player_id, partner_id, seed, withdrawn, status")
-    .eq("tournament_id", tournamentId)
+    .eq("tournament_id", t.id)
     .eq("status", "approved")
     .eq("withdrawn", false)) as {
     data: Array<{
@@ -1667,24 +1665,12 @@ export async function generateBracket(
     p2_partner_id: isDoubles && p2 ? (partnerByCaptain.get(p2) ?? null) : null,
   });
 
-  let rows: Array<{
-    tournament_id: string;
-    round: number;
-    bracket_slot: number;
-    p1_id: string | null;
-    p2_id: string | null;
-    is_doubles: boolean;
-    p1_partner_id: string | null;
-    p2_partner_id: string | null;
-    outcome: "pending" | "walkover_p1";
-    winner_side: "p1" | null;
-    match_rules: MatchRules;
-  }>;
+  let rows: BracketPlanRow[];
 
   if (t.format === "round_robin") {
     const { matches } = buildRoundRobinSchedule(orderedPlayers);
     rows = matches.map((m) => ({
-      tournament_id: tournamentId,
+      tournament_id: t.id,
       round: m.round,
       bracket_slot: m.bracket_slot,
       p1_id: m.p1_id,
@@ -1712,7 +1698,7 @@ export async function generateBracket(
       const [p1, p2] =
         isAutoBye && m.p1_id == null && m.p2_id != null ? [m.p2_id, null] : [m.p1_id, m.p2_id];
       return {
-        tournament_id: tournamentId,
+        tournament_id: t.id,
         round: m.round,
         bracket_slot: m.bracket_slot,
         p1_id: p1,
@@ -1724,6 +1710,162 @@ export async function generateBracket(
       };
     });
   }
+
+  const people = (parts ?? [])
+    .flatMap((p) => [p.player_id, p.partner_id])
+    .filter((x): x is string => !!x);
+  return { ok: true, rows, isDoubles, people };
+}
+
+const PreviewFirstDrawSchema = z.object({
+  tournament_id: z.string().uuid(),
+  method: z.enum(SEEDING_METHODS).optional(),
+});
+
+export type FirstDrawPreview = {
+  /** Approved entries that will be drawn; a doubles pair is one entry. */
+  entries: number;
+  isDoubles: boolean;
+  /** Applications nobody has decided on. */
+  pending: number;
+  /** People who get a «new match» notification from this very draw. */
+  notified: number;
+  guests: number;
+  /** Pass it to the draw, so a random draw is the one that was counted. */
+  rngSeed: number;
+};
+
+/**
+ * What the first draw is about to do, read when the organizer presses the
+ * button. The page may be older than their last approval, and with byes or a
+ * random draw only the planned pairs say who is notified.
+ */
+export async function previewFirstDraw(
+  input: unknown,
+): Promise<{ ok: true; data: FirstDrawPreview } | { ok: false; error: string }> {
+  const parsed = PreviewFirstDrawSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const { supabase, userId } = auth;
+  const id = parsed.data.tournament_id;
+
+  const { data: t } = (await supabase
+    .from("tournaments")
+    .select("id, owner_id, format, discipline, draw_method, match_rules")
+    .eq("id", id)
+    .maybeSingle()) as {
+    data: {
+      id: string;
+      owner_id: string;
+      format: TournamentFormat;
+      discipline: TournamentDiscipline;
+      draw_method: SeedingMethod | null;
+      match_rules: MatchRules;
+    } | null;
+  };
+  if (!t) return { ok: false, error: "not_found" };
+  const manage = await assertCanManageTournament(supabase, id, userId, t.owner_id);
+  if (!manage.ok) return manage;
+
+  const service = createSupabaseServiceClient();
+  const rngSeed = Date.now() % 1_000_000;
+  let people: string[];
+  let entries: number;
+  let isDoubles = t.discipline === "doubles";
+  let notified: number | null = null;
+  if (t.format === "group_playoff") {
+    const drawn = await loadApprovedDrawPlayers(supabase, id, t.discipline);
+    if (drawn.incomplete) return { ok: false, error: "pair_incomplete" };
+    entries = drawn.players.length;
+    people = [...drawn.players.map((p) => p.id), ...drawn.partnerByCaptain.values()];
+  } else if (t.format === "single_elimination" || t.format === "round_robin") {
+    const plan = await planBracket(supabase, t, { method: parsed.data.method, rngSeed });
+    if (!plan.ok) return plan;
+    people = plan.people;
+    isDoubles = plan.isDoubles;
+    entries = isDoubles ? people.length / 2 : people.length;
+    const rows = await planTournamentMatchNotifications(
+      service,
+      id,
+      plan.rows
+        .filter((row) => row.outcome === "pending")
+        .map((row) => ({ ...row, id: crypto.randomUUID(), stage: null })),
+    );
+    notified = countRecipients(rows);
+  } else {
+    return { ok: false, error: "format_not_supported_yet" };
+  }
+
+  const [{ count: guests }, { count: pending }] = (await Promise.all([
+    service
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .in("id", people)
+      .eq("is_guest", true),
+    supabase
+      .from("tournament_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", id)
+      .eq("status", "pending")
+      .eq("withdrawn", false),
+  ])) as unknown as Array<{ count: number | null }>;
+  return {
+    ok: true,
+    data: {
+      entries,
+      isDoubles,
+      pending: pending ?? 0,
+      // In groups everyone has an opponent, so everyone with an account hears.
+      notified: notified ?? people.length - (guests ?? 0),
+      guests: guests ?? 0,
+      rngSeed,
+    },
+  };
+}
+
+export async function generateBracket(
+  tournamentId: string,
+  opts: { method?: SeedingMethod; rngSeed?: number } = {},
+): Promise<{ ok: true; matchesCount: number } | { ok: false; error: string }> {
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const { supabase, userId } = auth;
+
+  const { data: t } = (await supabase
+    .from("tournaments")
+    .select("id, owner_id, format, discipline, status, draw_method, match_rules")
+    .eq("id", tournamentId)
+    .single()) as {
+    data: {
+      id: string;
+      owner_id: string;
+      format: TournamentFormat;
+      discipline: TournamentDiscipline;
+      status: TournamentStatus;
+      draw_method: SeedingMethod | null;
+      match_rules: MatchRules;
+    } | null;
+  };
+  if (!t) return { ok: false, error: "not_found" };
+  {
+    const manage = await assertCanManageTournament(supabase, tournamentId, userId, t.owner_id);
+    if (!manage.ok) return manage;
+  }
+  if (t.format !== "single_elimination" && t.format !== "round_robin") {
+    // Hybrid (group_playoff) tournaments use generateGroups → closeGroupsAndStartPlayoff instead.
+    return { ok: false, error: "format_not_supported_yet" };
+  }
+  if (t.status === "in_progress" || t.status === "finished") {
+    return { ok: false, error: "already_started" };
+  }
+
+  const plan = await planBracket(supabase, t, opts);
+  if (!plan.ok) return plan;
+  const { rows, isDoubles } = plan;
+
+  // Wipe any previous matches (re-draw before start is allowed).
+  await supabase.from("matches").delete().eq("tournament_id", tournamentId);
 
   const { data: insertedMatches, error: insertErr } = (await supabase
     .from("matches")

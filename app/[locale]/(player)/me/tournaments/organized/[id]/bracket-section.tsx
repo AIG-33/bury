@@ -15,6 +15,8 @@ import {
 } from "../actions";
 import { localizeActionError } from "@/lib/tournaments/action-errors";
 import { playoffStageTitle } from "@/lib/tournaments/round-names";
+import { StepButton } from "./run-board";
+import { useFirstDrawConfirm } from "./use-first-draw-confirm";
 import { PlayerNameLink } from "@/components/domain/player-name-link";
 import { MatchScoreTiles } from "@/components/domain/match-score";
 import {
@@ -75,6 +77,7 @@ export function BracketSection({
   participantsCount,
   initialMethod,
   format,
+  started,
   matchRules,
   participants,
 }: {
@@ -84,13 +87,17 @@ export function BracketSection({
   participantsCount: number;
   initialMethod: SeedingMethod;
   format: string;
+  /** The tournament is running or over: the draw cannot be made again. */
+  started: boolean;
   matchRules: MatchRules;
   /** Enables the manual "replace player in a playoff pair" editor. */
   participants?: ParticipantRow[];
 }) {
   const t = useTranslations("tournamentsOrganized.bracket");
   const tErrors = useTranslations("tournamentsOrganized.errors");
+  const tRun = useTranslations("tournamentManage.run");
   const router = useRouter();
+  const confirmFirst = useFirstDrawConfirm(tournamentId);
   const [pending, startT] = useTransition();
   const [method, setMethod] = useState<SeedingMethod>(initialMethod);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -143,9 +150,13 @@ export function BracketSection({
   }, [participants, isHybrid, format]);
 
   function onGenerate() {
-    if (matches.length > 0 && !confirm(copy.regenerate_warning)) return;
+    const first = matches.length === 0;
+    if (!first && !confirm(copy.regenerate_warning)) return;
     startT(async () => {
-      const r = await generateBracket(tournamentId, { method });
+      const kind = format === "round_robin" ? "schedule" : "bracket";
+      const rngSeed = first ? await confirmFirst(kind, method) : undefined;
+      if (rngSeed === null) return;
+      const r = await generateBracket(tournamentId, { method, rngSeed });
       if (r.ok) router.refresh();
       else alert(localizeActionError(tErrors, r.error));
     });
@@ -181,7 +192,7 @@ export function BracketSection({
       : t("round_label", { n: round, total: totalRounds });
   // For hybrids the "Generate" button is replaced by group-stage + close-groups
   // UI in <GroupsSection>. BracketSection only renders the resulting bracket.
-  const showGenerate = !isHybrid;
+  const showGenerate = !isHybrid && !started;
 
   return (
     <section className="rounded-xl2 border border-ink-100 bg-white p-5 shadow-card">
@@ -223,9 +234,10 @@ export function BracketSection({
       </div>
 
       {showGenerate && participantsCount < 2 && (
-        <p className="mt-2 rounded-lg bg-clay-50 px-3 py-2 text-xs text-clay-800">
-          {copy.insufficient_players}
-        </p>
+        <div className="mt-3 space-y-3 rounded-lg bg-clay-50 p-3">
+          <p className="text-xs text-clay-800">{copy.insufficient_players}</p>
+          <StepButton step="applications">{tRun("add_players")}</StepButton>
+        </div>
       )}
 
       {playoffMatches.length === 0 ? (
@@ -292,6 +304,7 @@ export function MatchCard({
   pending,
   startT,
   slotOptions,
+  primaryScore = false,
 }: {
   match: MatchRow;
   copy: BracketCopy;
@@ -303,6 +316,8 @@ export function MatchCard({
   startT: (cb: () => void) => void;
   /** When present, unplayed matches expose the manual player-slot editor. */
   slotOptions?: SlotPlayerOption[];
+  /** «Счёт» is the main action of the screen («Сейчас на кортах»). */
+  primaryScore?: boolean;
 }) {
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const isEditing = editingId === match.id;
@@ -366,7 +381,11 @@ export function MatchCard({
                   type="button"
                   onClick={() => setEditingId(match.id)}
                   disabled={pending}
-                  className="inline-flex h-8 items-center rounded-md border border-grass-300 bg-white px-3 text-xs font-medium text-grass-700 hover:bg-grass-50 disabled:opacity-60"
+                  className={
+                    primaryScore
+                      ? "inline-flex h-9 items-center rounded-[11px] bg-pt-primary px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                      : "inline-flex h-8 items-center rounded-md border border-grass-300 bg-white px-3 text-xs font-medium text-grass-700 hover:bg-grass-50 disabled:opacity-60"
+                  }
                 >
                   {match.outcome !== "pending"
                     ? (copy.change_score ?? copy.edit_score)
@@ -389,7 +408,7 @@ export function MatchCard({
                     if (copy.reset_confirm && !confirm(copy.reset_confirm)) return;
                     startT(async () => {
                       const r = await resetMatchScore({ match_id: match.id });
-                      if (r.ok) onSaved();
+                      if (r.ok) startT(onSaved);
                       else alert(localizeActionError(tErrors, r.error));
                     });
                   }}
@@ -433,7 +452,8 @@ export function MatchCard({
                   const r = await setMatchScore(values);
                   if (r.ok) {
                     setEditingId(null);
-                    onSaved();
+                    // Keeps the buttons disabled until the refreshed match is on screen.
+                    startT(onSaved);
                   } else {
                     alert(localizeActionError(tErrors, r.error));
                   }
@@ -477,7 +497,7 @@ function SlotEditor({
         side,
         player_id: playerId === "" ? null : playerId,
       });
-      if (r.ok) onSaved();
+      if (r.ok) startT(onSaved);
       else alert(localizeActionError(tErrors, r.error));
     });
   }

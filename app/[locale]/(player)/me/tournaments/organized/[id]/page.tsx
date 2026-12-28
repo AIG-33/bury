@@ -1,8 +1,19 @@
 import { formatDateRange } from "@/lib/dates/format";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { Link } from "@/i18n/routing";
-import { ArrowLeft, CalendarDays, Clock, Coins, FileText, MapPin, Trophy, Eye } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Clock,
+  Coins,
+  FileText,
+  MapPin,
+  Trophy,
+  Eye,
+} from "lucide-react";
 import { HelpPanel } from "@/components/help/help-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { Chip } from "@/components/ui/surface";
@@ -17,15 +28,9 @@ import { AdminsSection, type AdminsCopy } from "./admins-section";
 import { PrivacyControl } from "./privacy-control";
 import { EditTournamentButton } from "./edit-tournament-button";
 import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
-import { RegistrationLink, type RegistrationLinkCopy } from "./registration-link";
 import { TournamentBrandingSection } from "./branding-section";
 import { loadTournamentBranding } from "../branding-actions";
-import {
-  TournamentParticipantsManage,
-  TournamentRunManage,
-  TournamentStatusManage,
-  isRegistrationOpen,
-} from "./manage-sections";
+import { tournamentRunPath } from "@/lib/tournaments/run-path";
 import {
   TOURNAMENT_FORMATS,
   TOURNAMENT_STATUSES,
@@ -85,19 +90,9 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
   };
 
   const dialogCopy = buildTournamentDialogCopy(t);
-  const registrationOpen = isRegistrationOpen(result);
-  const registrationLinkCopy: RegistrationLinkCopy = {
-    title: t("registration_link.title"),
-    description: t("registration_link.description"),
-    copy: t("registration_link.copy"),
-    copied: t("registration_link.copied"),
-    open: t("registration_link.open"),
-    hint_draft: t("registration_link.hint_draft"),
-    hint_club: t("registration_link.hint_club"),
-    hint_club_members: t("registration_link.hint_club_members"),
-    hint_ready: t("registration_link.hint_ready"),
-    hint_closed: t("registration_link.hint_closed"),
-  };
+  const tm = await getTranslations("tournamentManage");
+  const mobile = (await headers()).get("user-agent")?.includes("PlayTennisApp") ?? false;
+  const pendingCount = tournament.status === "registration" ? tournament.pending_count : 0;
 
   const statusTone = (
     tournament.status === "draft"
@@ -154,6 +149,32 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
           </>
         }
       />
+
+      {/* Old links and notifications still open this page: say where the rest went. */}
+      <section className="flex flex-wrap items-center gap-3 rounded-xl2 border border-grass-200 bg-grass-50/60 p-4 shadow-card">
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-display text-sm font-bold text-ink-900">{tm("panel.title")}</p>
+          <p className="mt-0.5 text-xs text-ink-600">{tm("panel.body")}</p>
+        </div>
+        <Link
+          href={tournamentRunPath(tournament.id, { mobile }) as never}
+          className={
+            pendingCount > 0
+              ? "inline-flex h-10 items-center gap-1.5 rounded-[13px] border border-ink-200 bg-white px-4 text-sm font-semibold text-ink-700 transition hover:bg-ink-50"
+              : "inline-flex h-10 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+          }
+        >
+          {tm("panel.open")} <ArrowRight className="h-4 w-4" />
+        </Link>
+        {pendingCount > 0 && (
+          <Link
+            href={tournamentRunPath(tournament.id, { mobile, step: "applications" }) as never}
+            className="inline-flex h-10 items-center gap-1.5 rounded-[13px] bg-pt-primary px-4 text-sm font-semibold tabular-nums text-white transition hover:-translate-y-0.5"
+          >
+            {tm("panel.applications", { n: pendingCount })}
+          </Link>
+        )}
+      </section>
 
       <div className="surface-card">
         <p className="inline-flex items-center gap-1 text-sm text-ink-600">
@@ -230,25 +251,11 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         )}
       </div>
 
-      <TournamentStatusManage detail={result} />
-
-      <RegistrationLink
-        path={`/${locale}/tournaments/${tournament.id}`}
-        status={tournament.status}
-        registrationOpen={registrationOpen}
-        privacy={tournament.privacy}
-        copy={registrationLinkCopy}
-      />
-
       <PrivacyControl
         tournamentId={tournament.id}
         privacy={tournament.privacy}
         clubName={tournament.club_name ?? null}
       />
-
-      <TournamentParticipantsManage detail={result} />
-
-      <TournamentRunManage detail={result} />
 
       {tournament.is_owner && adminsResult.ok && (
         <AdminsSection

@@ -1,24 +1,138 @@
 {
   "tournamentManage": {
     "title": "You manage this tournament",
-    "role_owner": "Organizer — run it right from this page",
-    "role_manager": "Co-organizer or admin — run it right from this page",
+    "role_owner": "Organizer: you run the tournament right on this page",
+    "role_manager": "Co-organizer or administrator: you run the tournament right on this page",
     "edit": "Edit details",
-    "open_full": "Full organizer panel",
     "view_manage": "Manage",
     "view_public": "Public view",
     "help": {
-      "why": "So you can run the tournament without leaving the page players see: enter scores, build rounds and change the roster right here. Regular visitors don't see these controls.",
+      "why": "Run the tournament here from the first application to the results, on the same page players see. The steps go in order, but you can open any of them at any time to fix something. Regular visitors do not see these controls.",
       "what": {
-        "1": "Open or close registration and adjust the tournament details.",
-        "2": "Add a participant or a guest, approve or reject applications.",
-        "3": "Build the bracket, groups or the next round and enter match scores.",
-        "4": "Switch to «Public view» to check what players see."
+        "1": "Open registration, sort out applications, or add players and guests yourself.",
+        "2": "Create the bracket, groups, schedule or first round.",
+        "3": "Enter scores from the “On court now” block.",
+        "4": "Switch to “As players see it” to check the public view."
       },
       "result": {
-        "1": "For you: changes show up on this page and in the organizer panel right away.",
-        "2": "For players: scores, standings and the roster update; a notification is sent only about the first match (never to guests)."
+        "1": "For you: the page moves to the next step by itself when the tournament moves on.",
+        "2": "For players: the roster, scores and table update right away. They are notified about a new match (guests never are)."
       }
+    },
+    "open_settings": "Visibility, branding, co-organizers",
+    "steps": {
+      "settings": "Settings",
+      "applications": "Players",
+      "bracket": "Bracket",
+      "schedule": "Schedule",
+      "groups": "Groups",
+      "rounds": "Rounds",
+      "score": "Score",
+      "results": "Results"
+    },
+    "run": {
+      "title": "Tournament steps",
+      "next_step": "Next: {step}",
+      "to_current": "Go to the current step: {step}",
+      "add_players": "Add players"
+    },
+    "hints": {
+      "settings_draft": "Check the date, format and visibility. When it all looks right, open registration.",
+      "settings": "Registration is on, but you can still change the details.",
+      "settings_started": "The tournament has started: you can change the description, dates, venues and fee, but not the format or match rules.",
+      "applications_draft": "Applications are closed while this is a draft. You can add players yourself.",
+      "applications_open": "Sort out the applications and build the roster. When everyone is in, close registration or just move on.",
+      "applications_closed": "No new applications are accepted. Check the roster and move on.",
+      "applications_started": "The roster. If a player cannot continue, withdraw them here.",
+      "bracket": "Choose how to place the players and create the bracket. This starts the tournament.",
+      "bracket_drawn": "The whole bracket. Correct a score or replace a player in an unplayed match here.",
+      "schedule": "Create the schedule: everyone plays everyone. This starts the tournament.",
+      "schedule_drawn": "All matches by round. Correct a score here.",
+      "groups": "Split the players into groups. This starts the tournament.",
+      "groups_drawn": "Groups, their tables and the playoff. Correct a score or replace a playoff player here.",
+      "playoff": "The groups are done. Choose how many players advance from each and start the playoff.",
+      "rounds": "Check the player order and create the first round. This starts the tournament.",
+      "rounds_drawn": "All rounds by court. Correct a score, swap a player or delete the last round here.",
+      "score": "Enter the score after a match, or keep it live: viewers see it right away.",
+      "score_empty": "Matches appear here once the tournament starts.",
+      "results": "The tournament is over. If a score is wrong, you can still fix it on the Score step.",
+      "results_pending": "The tournament finishes by itself once the last score is in.",
+      "cancelled": "The tournament is cancelled."
+    },
+    "now": {
+      "title": "On court now",
+      "next": "Up next",
+      "next_only": "Next matches",
+      "later": "Other unplayed matches: {n}",
+      "played": "Played: {n}",
+      "waiting": "More matches: {n}. Their players will be decided along the way.",
+      "round": "Round {n}",
+      "group_round": "Group {name} · round {n}",
+      "empty_title": "No matches yet",
+      "empty_body": "Pair the players up first. The next matches will then appear here.",
+      "to_draw": "Go to {step}",
+      "all_played_title": "All matches are played",
+      "all_played_body": "See the results. If a score is wrong, open the played match below and fix it.",
+      "to_results": "See the results",
+      "groups_done_title": "The groups are done",
+      "groups_done_body": "Choose how many players advance from each group and start the playoff.",
+      "to_playoff": "Start the playoff"
+    },
+    "schedule": {
+      "title": "Schedule",
+      "generate": "Create schedule",
+      "no_matches": "No schedule yet. It takes at least 2 players.",
+      "regenerate_warning": "A schedule already exists. A new one deletes all current matches. Continue?",
+      "insufficient_players": "It takes at least 2 players to make a schedule."
+    },
+    "confirm": {
+      "bracket": "Create the bracket? The tournament starts and no new applications are accepted.",
+      "schedule": "Create the schedule? The tournament starts and no new applications are accepted.",
+      "groups": "Create the groups? The tournament starts and no new applications are accepted.",
+      "players": "Players: {n}.",
+      "pairs": "Pairs: {n}.",
+      "notify": "Players notified about their match: {n}.",
+      "guests": "Guests without an account ({n}) are not notified.",
+      "pending": "Applications not sorted out: {n}. These players will not be in the tournament."
+    },
+    "playoff": {
+      "confirm": "Start the playoff? Advancing: {n}. Those who already have an opponent are notified about their match (guests without an account are not).",
+      "top": "Top {n}",
+      "third_place_on": "with a third-place match",
+      "size": {
+        "2": "Final",
+        "4": "Semifinals",
+        "8": "Quarterfinals",
+        "16": "Round of 16",
+        "32": "Round of 32"
+      }
+    },
+    "summary": {
+      "format": "Format",
+      "when": "When",
+      "where": "Where",
+      "players": "Players",
+      "players_of": "{n} of {max}",
+      "privacy": "Who can see it",
+      "not_set": "Not set"
+    },
+    "results": {
+      "title": "Results",
+      "first": "1st place",
+      "second": "2nd place",
+      "third": "3rd place",
+      "pending_title": "No results yet",
+      "pending_body": "They appear once the tournament has started and all matches are played.",
+      "pending_left": "Unplayed matches: {n}. The tournament finishes by itself after the last score.",
+      "pending_next": "The matches are played, but the tournament is not over: the next stage is ahead.",
+      "cancelled_title": "The tournament is cancelled",
+      "cancelled_body": "The matches and roster are kept, but there will be no results."
+    },
+    "panel": {
+      "title": "Applications, draw and scores are now on the tournament page",
+      "body": "The settings stay here: details, visibility, branding and co-organizers.",
+      "open": "Run the tournament",
+      "applications": "Sort out applications: {n}"
     }
   },
   "levels": {
@@ -2679,7 +2793,7 @@
       "delete": "Delete",
       "delete_confirm": "Delete this tournament? Participants and matches will be removed.",
       "deleting": "Deleting…",
-      "open": "Open",
+      "open": "Run it",
       "co_organizer": "Co-organizer",
       "no_surface": "Surface n/a",
       "participants_count": "{max, plural, =0 {Players: {n}} other {Players: {n} of #}}",
@@ -2740,7 +2854,7 @@
       "open_registration": "Open registration",
       "opening": "Opening…",
       "registration_title": "Registration is open",
-      "registration_body": "Players are applying. Once the field is set, create the draw, groups or first round below — the tournament switches to “In progress” by itself.",
+      "registration_body": "Players are applying. When the roster is ready, move to the next step: the tournament switches to “In progress” once you pair the players up.",
       "revert_to_draft": "Revert to draft",
       "reverting": "Reverting…",
       "revert_confirm": "Revert this tournament to draft? It will disappear from the public catalogue and players won't be able to submit new applications. Existing applications are kept.",
@@ -2750,7 +2864,7 @@
       "reopen_confirm": "Reopen registration? The application deadline is cleared: players can apply until the start while places are left.",
       "reopen_full_hint": "All places are taken. To accept applications again, raise the participant limit in the tournament settings.",
       "registration_closed_title": "Registration closed",
-      "registration_closed_body": "No new applications: the deadline has passed or all places are taken. You can still change the roster; creating the draw, groups or first round starts the tournament."
+      "registration_closed_body": "No new applications are accepted: you closed registration, the deadline passed or all places are taken. You can still change the roster by hand. When it is ready, move to the next step."
     },
     "errors": {
       "registration_full": "All places are taken — raise the participant limit in the tournament settings first.",
@@ -3120,15 +3234,15 @@
       "entry_fee_free": "Free",
       "entry_fee_byn": "{n} BYN",
       "help": {
-        "why": "This is where you review applications, lock the field, control visibility and enter scores. Players see your changes instantly.",
+        "why": "These are the tournament settings: the details, who can see it, how its page looks and who helps you run it. Applications, the draw and scores are on the tournament page.",
         "what": {
-          "1": "In the Applications block, approve or reject each request — only approved players will land in the bracket.",
-          "2": "When the field is ready, choose how to place players and press “Create the draw”.",
-          "3": "After each match enter the score — ratings update by themselves, and a public tournament's match appears in the “Matches” feed."
+          "1": "Change the details: date, venue, fee, description, regulations.",
+          "2": "Choose who can see the tournament: participants only, club members or everyone.",
+          "3": "Add co-organizers, a logo, a cover and sponsors."
         },
         "result": {
-          "1": "The roster is locked: nobody steps onto a court without your approval.",
-          "2": "One draw or table for everyone: players see exactly what you see."
+          "1": "Co-organizers can run the tournament together with you.",
+          "2": "Players see the new details and branding on the tournament page right away."
         }
       }
     },
@@ -3138,7 +3252,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "open": "Open",
-      "hint_draft": "The tournament is a draft — applications are closed. Open registration above to make the link work.",
+      "hint_draft": "The tournament is a draft and applications are closed. Open registration to make the link work.",
       "hint_club": "Only participants can see the tournament — the link will not open for anyone else. Make it public to accept applications from everyone.",
       "hint_ready": "Registration is open — players can apply via the link.",
       "hint_closed": "Registration is closed — the link opens the tournament page in view-only mode.",
@@ -3200,7 +3314,7 @@
       "help": {
         "why": "This is where the event runs: the system places players on courts and builds the pairs for every round, you enter the scores. Winners move a court up and losers a court down, so by the end players of the same level meet each other.",
         "what": {
-          "1": "Generate round 1 once everyone is added: fours are placed on courts by seed.",
+          "1": "Create round 1 once everyone is added: fours are placed on courts by seed.",
           "2": "Enter each court's score when the round ends.",
           "3": "Create the next round — pairs follow the up/down rule without repeat partners.",
           "4": "Delete the latest round if you need to rebuild it (e.g. after a withdrawal)."
@@ -3211,22 +3325,16 @@
           "3": "After the last round the tournament finishes automatically and the page shows the podium."
         }
       },
-      "flow": {
-        "players": "Participants",
-        "round1": "Round 1",
-        "rounds": "Rounds 2–{total}",
-        "results": "Results"
-      },
       "summary": "Rounds: {done} of {total} · courts: {courts} · {minutes} min per round · players: {players}",
       "unrated": "no Elo impact",
       "empty": {
         "ready_title": "Ready to start",
         "ready_body": "Players: {players}. Round 1 uses courts: {courts}, resting: {rest}. Seeds are fixed at generation.",
         "wait_title": "At least 4 players needed",
-        "wait_body": "Participants now: {players}. Add players above — filling every court needs a multiple of 4.",
+        "wait_body": "Players now: {players}. To fill every court the number has to be a multiple of 4.",
         "add_players": "Add participants"
       },
-      "generate_first": "Generate round 1",
+      "generate_first": "Create round 1",
       "generate_next": "Create round {n}",
       "delete_last": "Delete round {n}",
       "score_all_first": "Enter every court's score of the current round, then create the next one.",
@@ -3272,7 +3380,7 @@
           "singles": "our singles Elo"
         },
         "projected_title": "Round 1 will look like this",
-        "projected_note": "This is exact: «Generate round 1» creates these pairs as long as the roster and ratings don't change.",
+        "projected_note": "This is exact: «Create round 1» creates these pairs as long as the roster and ratings don't change.",
         "court": "Court {n}",
         "vs": "vs",
         "rest": "Resting",
