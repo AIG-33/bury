@@ -645,6 +645,23 @@ renamed to 1.1.0, build 5 attached, resubmitted with a reviewer note).
 
 ## 10. Release log
 
+### 2026-12-28 — 1.2.0 (iOS build 9 / Android versionCode 9)
+
+**iOS:** archived `build/App-1.2.0-9.xcarchive` from a clean worktree of `main`
+(team `VH4L4R7PKW`, ASC API key `TRS8NZAGX5` from
+`~/.appstoreconnect/private_keys/`). Export needs **manual** signing: the API key
+has no access to cloud-managed certificates, so `ExportOptions.plist` uses
+`signingStyle: manual`, certificate `Apple Distribution` and profile
+`by.playtennis.app AppStore` (expires 2027-04-06). Uploaded via `xcrun altool`
+(delivery `7424deda-9dc4-466e-a0fc-7ae75a9e2f20`), attached to version 1.2.0 and
+submitted via Spaceship → `WAITING_FOR_REVIEW` (submission
+`1719cfa6-d273-49ed-a13b-db9f6bb16752`). Release type is **manual**: after
+approval someone has to press Release. Includes the UIScene fix for the launch
+crash on iOS 27. Sign-in on a physical iPhone was not tested before submission.
+
+**Android:** `build/PlayTennis-1.2.0-vc9.aab` → production, 100 % rollout; the
+public Play page shows 1.2.0.
+
 ### 2026-07-15 — 1.1.0 (iOS build 7 / Android versionCode 7)
 
 Splash-screen fix release: native launch splash re-enabled with a static
