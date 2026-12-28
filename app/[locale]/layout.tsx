@@ -10,6 +10,7 @@ import { BottomTabBar, type BottomTabItem } from "@/components/layout/bottom-tab
 import { InstallAppPrompt } from "@/components/layout/install-app-card";
 import { HideOnMobileApp } from "@/components/layout/hide-on-mobile-app";
 import { HideInNativeApp } from "@/components/layout/hide-in-native-app";
+import { KeyboardWatcher } from "@/components/mobile/keyboard-watcher";
 import { NativeTabBar } from "@/components/mobile/native-tab-bar";
 import { LaunchSplash } from "@/components/mobile/launch-splash";
 import { getMobilePlayLabels, getMobileTabLabels } from "@/app/[locale]/m/tab-labels";
@@ -99,6 +100,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       <Suspense fallback={null}>
         <PostHogProvider />
       </Suspense>
+      <KeyboardWatcher />
       <div className="flex min-h-screen flex-col">
         <HideOnMobileApp>
           <TopNav />

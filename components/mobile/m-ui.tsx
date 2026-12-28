@@ -345,7 +345,7 @@ export function MCtaBar({
 }) {
   return (
     <div
-      className="fixed inset-x-0 z-50 border-t border-[rgba(20,60,30,0.07)] bg-white/[0.92] backdrop-blur-[16px]"
+      className="hide-on-keyboard fixed inset-x-0 z-50 border-t border-[rgba(20,60,30,0.07)] bg-white/[0.92] backdrop-blur-[16px]"
       style={
         aboveTabBar
           ? { bottom: "calc(max(env(safe-area-inset-bottom), 12px) + 55px)", paddingBottom: 24 }

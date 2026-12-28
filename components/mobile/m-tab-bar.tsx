@@ -144,7 +144,7 @@ export function MTabBar({ labels, playLabels, authed }: Props) {
   return (
     <nav
       aria-label="Mobile app navigation"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[rgba(20,60,30,0.07)] bg-white/90 backdrop-blur-[16px]"
+      className="hide-on-keyboard fixed inset-x-0 bottom-0 z-50 border-t border-[rgba(20,60,30,0.07)] bg-white/90 backdrop-blur-[16px]"
       style={{
         paddingBottom: "max(env(safe-area-inset-bottom), 12px)",
       }}

@@ -278,6 +278,12 @@
     padding-bottom: calc(env(safe-area-inset-bottom) + 80px);
   }
 
+  /* Set by KeyboardWatcher: bottom bars must not cover the focused field. */
+  html[data-keyboard-open] .hide-on-keyboard {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   /* Mobile start screen: the app-icon logo gently "breathes" (scale only,
      no opacity change — unlike animate-breathe which is for glow layers). */
   .pt-logo-breathe {

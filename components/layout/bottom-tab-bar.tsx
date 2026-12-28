@@ -38,7 +38,7 @@ export function BottomTabBar({ items }: Props) {
   return (
     <nav
       aria-label="Mobile primary navigation"
-      className="fixed inset-x-0 bottom-0 z-50 md:hidden"
+      className="hide-on-keyboard fixed inset-x-0 bottom-0 z-50 md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="mx-auto max-w-[600px] px-3 pb-2 pt-2">
