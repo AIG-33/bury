@@ -1374,7 +1374,8 @@
     "quiz_cta": "Take the quiz",
     "skip": "Skip",
     "source_note": "Rating source:",
-    "coach_note": "Coaches can import their rating too — students see it as a credibility signal."
+    "coach_note": "Coaches can import their rating too — students see it as a credibility signal.",
+    "return_note": "After this step we'll take you back to the page you came from."
   },
   "onboardingImportLt": {
     "title": "Import rating from Liga Tennisa",
@@ -1435,7 +1436,8 @@
     "done": {
       "title": "Done — rating imported",
       "body": "Starting Elo: {elo}. You can book a coach, find a sparring partner, or just check out your card.",
-      "cta": "Open my rating"
+      "cta": "Open my rating",
+      "cta_return": "Continue"
     },
     "errors": {
       "invalid_query": "Type at least 2 characters.",

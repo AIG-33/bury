@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { withNext } from "@/lib/auth/next-path";
+import { useRouter, usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, X } from "lucide-react";
 import type { ClubViewerState } from "@/app/[locale]/clubs/actions";
@@ -32,6 +33,7 @@ export function JoinCta({ locale, clubId, clubName, joinPolicy, viewer }: Props)
   const t = useTranslations("clubPublic.join_cta");
   const tDlg = useTranslations("clubPublic.apply_dialog");
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function JoinCta({ locale, clubId, clubName, joinPolicy, viewer }: Props)
   if (!viewer.authenticated) {
     return (
       <a
-        href={`/${locale}/login`}
+        href={withNext(`/${locale}/login`, pathname)}
         className="inline-flex h-10 items-center rounded-[13px] bg-pt-primary px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
       >
         {t("login")}

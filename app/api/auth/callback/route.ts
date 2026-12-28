@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { routing } from "@/i18n/routing";
-import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
+import { localizeNextPath, nextTarget, postAuthPath, withNext } from "@/lib/auth/next-path";
 
 // PKCE / OAuth callback. Email-based flows (signup confirm, magic link,
 // password recovery) should use `/api/auth/confirm` (token_hash) so the
@@ -19,6 +19,12 @@ export async function GET(request: NextRequest) {
     ? (cookieLocale as string)
     : routing.defaultLocale;
 
+  // A failed attempt keeps the target, so the retry still leads back to it.
+  const loginError = (query: string) =>
+    NextResponse.redirect(
+      `${origin}${withNext(`/${fallbackLocale}/login?${query}`, nextTarget(next, fallbackLocale))}`,
+    );
+
   // When the provider round-trip fails on the Supabase side (wrong client
   // secret, consent-screen denial, "Database error saving new user", ...),
   // GoTrue redirects back here with `error` / `error_description` and NO
@@ -29,19 +35,17 @@ export async function GET(request: NextRequest) {
     const description =
       searchParams.get("error_description") ?? searchParams.get("error_code") ?? oauthError;
     q.set("error_detail", description);
-    return NextResponse.redirect(`${origin}/${fallbackLocale}/login?${q.toString()}`);
+    return loginError(q.toString());
   }
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/${fallbackLocale}/login?error=missing_code`);
+    return loginError("error=missing_code");
   }
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    return NextResponse.redirect(
-      `${origin}/${fallbackLocale}/login?error=${encodeURIComponent(error.message)}`,
-    );
+    return loginError(`error=${encodeURIComponent(error.message)}`);
   }
 
   return resolvePostAuthDestination(supabase, origin, next, fallbackLocale);
@@ -75,17 +79,11 @@ async function resolvePostAuthDestination(
 
   const locale = profile?.locale ?? fallbackLocale;
 
-  // Explicit "next" target wins. Common cases: `/auth/update-password`
-  // for the recovery flow, `/invite/<token>` for the coach invitation.
-  if (next && stripNextLocale(next) !== "/") {
-    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
-  }
-
-  if (!profile?.onboarding_completed_at) {
-    return NextResponse.redirect(`${origin}/${locale}/onboarding`);
-  }
-  if (profile.is_coach) {
-    return NextResponse.redirect(`${origin}/${locale}/coach/dashboard`);
-  }
-  return NextResponse.redirect(`${origin}/${locale}/me/rating`);
+  const path = postAuthPath({
+    next,
+    locale,
+    onboarded: Boolean(profile?.onboarding_completed_at),
+    isCoach: Boolean(profile?.is_coach),
+  });
+  return NextResponse.redirect(`${origin}${path}`);
 }

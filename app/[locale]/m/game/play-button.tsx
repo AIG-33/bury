@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { withNext } from "@/lib/auth/next-path";
+import { usePathname } from "next/navigation";
 import { useRouter } from "@/i18n/routing";
 import { Check } from "lucide-react";
 import { applyToOpenMatch } from "@/app/[locale]/open-matches/actions";
@@ -19,6 +21,7 @@ type Props = {
 
 export function PlayButton({ openMatchId, authenticated, alreadyApplied, labels }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState(alreadyApplied);
   const [error, setError] = useState(false);
@@ -40,7 +43,7 @@ export function PlayButton({ openMatchId, authenticated, alreadyApplied, labels 
         className="inline-flex h-9 items-center rounded-[11px] bg-pt-primary px-4 font-display text-[12.5px] font-extrabold text-white shadow-[0_6px_14px_rgba(28,122,70,0.3)] transition-opacity active:opacity-85 disabled:opacity-60"
         onClick={() => {
           if (!authenticated) {
-            router.push("/login" as never);
+            router.push(withNext("/login", pathname) as never);
             return;
           }
           startTransition(async () => {

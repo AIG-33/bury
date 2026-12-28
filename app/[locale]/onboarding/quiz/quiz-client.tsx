@@ -24,12 +24,14 @@ type Copy = {
 
 type Props = {
   locale: Locale;
+  /** Validated page to return to after onboarding, if any. */
+  target: string | null;
   versionId: string;
   questions: QuizQuestionRow[];
   copy: Copy;
 };
 
-export function QuizClient({ locale, versionId, questions, copy }: Props) {
+export function QuizClient({ locale, target, versionId, questions, copy }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | number | string[]>>({});
@@ -85,7 +87,7 @@ export function QuizClient({ locale, versionId, questions, copy }: Props) {
         <p className="mx-auto mt-3 max-w-md text-sm text-ink-700">{copy.done_body}</p>
         <button
           type="button"
-          onClick={() => router.push("/me/rating")}
+          onClick={() => (target ? window.location.assign(target) : router.push("/me/rating"))}
           className="mt-5 inline-flex h-11 items-center rounded-[13px] bg-pt-primary px-6 text-sm font-medium text-white shadow-card transition hover:-translate-y-0.5"
         >
           {copy.done_cta}

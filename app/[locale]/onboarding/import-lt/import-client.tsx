@@ -92,11 +92,14 @@ export type ImportLtCopy = {
 
 export function ImportLtClient({
   locale,
+  target,
   initialQuery,
   initialCity,
   copy,
 }: {
   locale: Locale;
+  /** Validated page to return to after onboarding, if any. */
+  target: string | null;
   initialQuery: string;
   initialCity: string | null;
   copy: ImportLtCopy;
@@ -171,7 +174,7 @@ export function ImportLtClient({
   }
 
   if (imported) {
-    return <ImportSuccess locale={locale} elo={imported.elo} copy={copy.done} />;
+    return <ImportSuccess locale={locale} target={target} elo={imported.elo} copy={copy.done} />;
   }
 
   if (preview) {
@@ -570,10 +573,12 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 
 function ImportSuccess({
   locale,
+  target,
   elo,
   copy,
 }: {
   locale: Locale;
+  target: string | null;
   elo: number;
   copy: ImportLtCopy["done"];
 }) {
@@ -587,7 +592,7 @@ function ImportSuccess({
         {copy.body.replace("{elo}", String(elo))}
       </p>
       <a
-        href={`/${locale}/me/rating`}
+        href={target ?? `/${locale}/me/rating`}
         className="mt-6 inline-flex h-11 items-center gap-2 rounded-[13px] bg-pt-primary px-6 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5"
       >
         {copy.cta} <ArrowRight className="h-4 w-4" />

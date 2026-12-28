@@ -176,7 +176,10 @@ export function LoginForm({ labels, locale }: { labels: LoginLabels; locale: str
       password,
       // `locale` lands in raw_user_meta_data so the handle_new_user trigger
       // seeds profiles.locale with the language the user signed up in.
-      options: { emailRedirectTo: confirmRedirectUrl(), data: { locale } },
+      options: {
+        emailRedirectTo: confirmRedirectUrl(),
+        data: { locale, ...(next ? { signup_next: next } : {}) },
+      },
     });
     setBusy(false);
     if (error) {

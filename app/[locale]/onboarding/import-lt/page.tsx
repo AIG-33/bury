@@ -2,16 +2,21 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { nextTarget, withNext } from "@/lib/auth/next-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { HelpPanel } from "@/components/help/help-panel";
 import { ImportLtClient } from "./import-client";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
+};
 
-export default async function OnboardingImportLtPage({ params }: Props) {
+export default async function OnboardingImportLtPage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const target = nextTarget((await searchParams).next, locale);
   setRequestLocale(locale);
   const t = await getTranslations("onboardingImportLt");
 
@@ -19,7 +24,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect(withNext(`/${locale}/login`, target));
 
   // Pre-fill the search query with the user's profile name (if any).
   const { data: profile } = (await supabase
@@ -43,7 +48,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
     <div className="page-shell space-y-6">
       <div className="space-y-4">
         <Button variant="ghost" size="sm" asChild>
-          <Link href={`/${locale}/onboarding`}>
+          <Link href={withNext(`/${locale}/onboarding`, target)}>
             <ArrowLeft className="h-3 w-3" />
             {t("back")}
           </Link>
@@ -65,6 +70,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
 
       <ImportLtClient
         locale={locale as "ru" | "en"}
+        target={target}
         initialQuery={initialQuery}
         initialCity={profile?.city ?? null}
         copy={{
@@ -110,7 +116,7 @@ export default async function OnboardingImportLtPage({ params }: Props) {
           done: {
             title: t("done.title"),
             body: t.raw("done.body") as string,
-            cta: t("done.cta"),
+            cta: target ? t("done.cta_return") : t("done.cta"),
           },
           errors: {
             invalid_query: t("errors.invalid_query"),

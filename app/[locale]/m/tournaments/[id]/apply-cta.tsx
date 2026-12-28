@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { withNext } from "@/lib/auth/next-path";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { ChevronRight, Check, Clock3 } from "lucide-react";
@@ -52,6 +54,7 @@ export function TournamentApplyCta({
   labels,
 }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   // Known action-error codes (deadline_passed, full, partner_required, …) get
   // their proper message; anything unexpected falls back to the generic label
   // so the user isn't shown a raw DB error.
@@ -71,7 +74,7 @@ export function TournamentApplyCta({
         type="button"
         className={PRIMARY}
         style={accentStyle}
-        onClick={() => router.push("/login" as never)}
+        onClick={() => router.push(withNext("/login", pathname) as never)}
       >
         {labels.login}
         <ChevronRight className="h-4 w-4" strokeWidth={2.4} />

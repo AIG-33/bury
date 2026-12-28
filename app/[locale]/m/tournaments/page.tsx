@@ -380,7 +380,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
               title={t("common.login_required_title")}
               body={t("common.login_required_body")}
               cta={t("common.login")}
-              href="/login"
+              href="/login?next=%2Fm%2Ftournaments%3Ftab%3Dmine"
             />
           ) : mineRows.length === 0 ? (
             q ? (

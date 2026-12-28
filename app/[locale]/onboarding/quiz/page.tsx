@@ -2,6 +2,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Trophy, ArrowRight } from "lucide-react";
+import { nextTarget, withNext } from "@/lib/auth/next-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadActiveQuiz } from "./actions";
 import { QuizClient } from "./quiz-client";
@@ -9,10 +10,14 @@ import { HelpPanel } from "@/components/help/help-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { Surface } from "@/components/ui/surface";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
+};
 
-export default async function OnboardingQuizPage({ params }: Props) {
+export default async function OnboardingQuizPage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const target = nextTarget((await searchParams).next, locale);
   setRequestLocale(locale);
   const t = await getTranslations("quiz");
 
@@ -20,7 +25,7 @@ export default async function OnboardingQuizPage({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect(withNext(`/${locale}/login`, target));
 
   // Onboarding is one-shot: redoing the quiz would overwrite an Elo that
   // already evolved through matches. Mirrors the guard in ../page.tsx.
@@ -31,7 +36,7 @@ export default async function OnboardingQuizPage({ params }: Props) {
     .single()) as { data: { onboarding_completed_at: string | null } | null };
 
   if (profile?.onboarding_completed_at) {
-    redirect(`/${locale}/me/rating`);
+    redirect(target ?? `/${locale}/me/rating`);
   }
 
   const { version, questions } = await loadActiveQuiz();
@@ -52,10 +57,7 @@ export default async function OnboardingQuizPage({ params }: Props) {
         }
       />
 
-      <Link
-        href={`/${locale}/onboarding/import-lt`}
-        className="group block"
-      >
+      <Link href={withNext(`/${locale}/onboarding/import-lt`, target)} className="group block">
         <Surface variant="soft" className="lift-on-hover flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-grass-100 text-grass-700">
             <Trophy className="h-5 w-5" />
@@ -72,6 +74,7 @@ export default async function OnboardingQuizPage({ params }: Props) {
 
       <QuizClient
         locale={locale as "ru" | "en"}
+        target={target}
         versionId={version.id}
         questions={questions}
         copy={{

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { routing } from "@/i18n/routing";
-import { localizeNextPath, stripNextLocale } from "@/lib/auth/next-path";
+import { nextTarget, postAuthPath } from "@/lib/auth/next-path";
 
 // Email confirmation endpoint that accepts the OTP `token_hash` Supabase
 // sends in transactional emails (signup, magic link, recovery, email
@@ -61,18 +61,16 @@ export async function GET(request: NextRequest) {
 
   const locale = profile?.locale ?? fallbackLocale;
 
-  // Recovery flow always goes to /auth/update-password (or whatever
-  // explicit `next` was passed). The user must set a new password while
-  // the recovery session is fresh.
-  if (next && stripNextLocale(next) !== "/") {
-    return NextResponse.redirect(`${origin}${localizeNextPath(next, locale)}`);
-  }
-
-  if (!profile?.onboarding_completed_at) {
-    return NextResponse.redirect(`${origin}/${locale}/onboarding`);
-  }
-  if (profile.is_coach) {
-    return NextResponse.redirect(`${origin}/${locale}/coach/dashboard`);
-  }
-  return NextResponse.redirect(`${origin}/${locale}/me/rating`);
+  // The email template may not carry the query of `emailRedirectTo`, so the
+  // sign-up form also leaves the target in the user's metadata.
+  const signupNext: unknown = user.user_metadata?.signup_next;
+  const path = postAuthPath({
+    next:
+      nextTarget(next, locale) ??
+      (type !== "recovery" && typeof signupNext === "string" ? signupNext : null),
+    locale,
+    onboarded: Boolean(profile?.onboarding_completed_at),
+    isCoach: Boolean(profile?.is_coach),
+  });
+  return NextResponse.redirect(`${origin}${path}`);
 }

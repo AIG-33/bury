@@ -18,6 +18,7 @@ import {
   type SearchResult,
   type PreviewResult,
 } from "./import-lt/actions";
+import { withNext } from "@/lib/auth/next-path";
 import { confirmImportFromLtQuick, type ImportResult } from "./quick-import-actions";
 import type { LtPreview } from "@/lib/rating/external/actions-impl";
 import type { LtSearchCandidate } from "@/lib/rating/external/liga-tennisa";
@@ -75,10 +76,13 @@ const SEARCH_DEBOUNCE_MS = 300;
  */
 export function LtQuickImport({
   locale,
+  target,
   initialQuery,
   copy,
 }: {
   locale: Locale;
+  /** Validated page to return to after onboarding, if any. */
+  target: string | null;
   initialQuery: string;
   copy: LtQuickImportCopy;
 }) {
@@ -171,7 +175,7 @@ export function LtQuickImport({
           {copy.done.body.replace("{elo}", String(done.elo))}
         </p>
         <a
-          href={`/${locale}/me/rating`}
+          href={target ?? `/${locale}/me/rating`}
           className="mt-5 inline-flex h-11 items-center gap-2 rounded-[13px] bg-pt-primary px-6 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5"
         >
           {copy.done.cta} <ArrowRight className="h-4 w-4" />
@@ -196,10 +200,7 @@ export function LtQuickImport({
         />
       ) : (
         <div className="space-y-2">
-          <label
-            htmlFor="lt-quick-search"
-            className="block text-sm font-semibold text-ink-900"
-          >
+          <label htmlFor="lt-quick-search" className="block text-sm font-semibold text-ink-900">
             {copy.search.label}
           </label>
           <div className="relative">
@@ -283,7 +284,7 @@ export function LtQuickImport({
           {copy.quiz_hint}
         </p>
         <Link
-          href={`/${locale}/onboarding/quiz`}
+          href={withNext(`/${locale}/onboarding/quiz`, target)}
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-4 text-sm font-semibold text-ink-800 shadow-card transition hover:border-grass-300 hover:bg-grass-50/60"
         >
           <Sparkles className="h-4 w-4 text-grass-600" />
@@ -293,7 +294,7 @@ export function LtQuickImport({
 
       <p className="text-center">
         <a
-          href={`/${locale}/me/rating`}
+          href={target ?? `/${locale}/me/rating`}
           className="text-xs text-ink-500 underline-offset-2 hover:text-ink-700 hover:underline"
         >
           {copy.skip}
@@ -359,11 +360,7 @@ function ConfirmCard({
   return (
     <div className="space-y-3 rounded-xl2 border border-grass-200 bg-white p-4 shadow-card">
       <div className="flex items-center gap-3">
-        <CandidateAvatar
-          name={preview.display_name}
-          avatar={preview.avatar}
-          size="h-12 w-12"
-        />
+        <CandidateAvatar name={preview.display_name} avatar={preview.avatar} size="h-12 w-12" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-base font-bold text-ink-900">
             {preview.display_name}

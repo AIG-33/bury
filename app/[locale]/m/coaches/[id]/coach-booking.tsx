@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { withNext } from "@/lib/auth/next-path";
+import { usePathname } from "next/navigation";
 import { useRouter } from "@/i18n/routing";
 import { MapPin } from "lucide-react";
 import type { CoachUpcomingSlot } from "@/app/[locale]/coaches/actions";
@@ -41,6 +43,7 @@ export function CoachBooking({ slots, authed, fallbackPrice, locale, labels }: P
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const pathname = usePathname();
 
   const selected = slots.find((s) => s.id === selectedId) ?? null;
 
@@ -84,7 +87,7 @@ export function CoachBooking({ slots, authed, fallbackPrice, locale, labels }: P
   const submit = () => {
     if (!selected) return;
     if (!authed) {
-      router.push("/login" as never);
+      router.push(withNext("/login", pathname) as never);
       return;
     }
     setError(null);
@@ -158,10 +161,7 @@ export function CoachBooking({ slots, authed, fallbackPrice, locale, labels }: P
                 {selected.venue_name} · {selected.court_label}
               </p>
               <p className="mt-0.5 truncate text-[11.5px] font-semibold text-ink-500">
-                {[
-                  selected.city,
-                  selected.country ? getCountryName(selected.country, locale) : null,
-                ]
+                {[selected.city, selected.country ? getCountryName(selected.country, locale) : null]
                   .filter(Boolean)
                   .join(", ") || "—"}
               </p>

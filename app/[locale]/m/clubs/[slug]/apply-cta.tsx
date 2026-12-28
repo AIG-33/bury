@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { withNext } from "@/lib/auth/next-path";
+import { usePathname } from "next/navigation";
 import { useRouter, Link } from "@/i18n/routing";
 import { Check, Clock3, Pencil, Plus } from "lucide-react";
 import { applyToJoinClub } from "@/app/[locale]/clubs/actions";
@@ -34,6 +36,7 @@ const NEUTRAL =
 
 export function ClubApplyCta({ clubId, state, accentColor, labels }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState(false);
 
@@ -45,7 +48,7 @@ export function ClubApplyCta({ clubId, state, accentColor, labels }: Props) {
         type="button"
         className={PRIMARY}
         style={accentStyle}
-        onClick={() => router.push("/login" as never)}
+        onClick={() => router.push(withNext("/login", pathname) as never)}
       >
         {labels.login}
       </button>

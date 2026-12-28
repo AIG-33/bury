@@ -1,12 +1,16 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
+import { nextTarget, withNext } from "@/lib/auth/next-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { HelpPanel } from "@/components/help/help-panel";
 import { LT_BASE_URL } from "@/lib/rating/external/liga-tennisa";
 import { LtQuickImport } from "./lt-quick-import";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
+};
 
 /**
  * Onboarding entry point — shown once after sign-up. Optimised for speed:
@@ -17,8 +21,9 @@ type Props = { params: Promise<{ locale: string }> };
  * If the player's onboarding is already complete, we bounce them to
  * /me/rating so refreshing this URL doesn't show a confusing screen.
  */
-export default async function OnboardingHomePage({ params }: Props) {
+export default async function OnboardingHomePage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const target = nextTarget((await searchParams).next, locale);
   setRequestLocale(locale);
   const t = await getTranslations("onboardingHome");
   // Error / candidate strings are shared with the full import page so the
@@ -29,7 +34,7 @@ export default async function OnboardingHomePage({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect(withNext(`/${locale}/login`, target));
 
   const { data: profile } = (await supabase
     .from("profiles")
@@ -45,7 +50,7 @@ export default async function OnboardingHomePage({ params }: Props) {
   };
 
   if (profile?.onboarding_completed_at) {
-    redirect(`/${locale}/me/rating`);
+    redirect(target ?? `/${locale}/me/rating`);
   }
 
   // Pre-fill the search with the signup name so most players see their LT
@@ -75,10 +80,14 @@ export default async function OnboardingHomePage({ params }: Props) {
             />
           </div>
           <p className="mt-1 text-sm leading-snug text-ink-500 md:text-base">{t("subtitle")}</p>
+          {target && (
+            <p className="mt-1.5 text-sm font-medium text-grass-700">{t("return_note")}</p>
+          )}
         </header>
 
         <LtQuickImport
           locale={locale as "ru" | "en"}
+          target={target}
           initialQuery={initialQuery}
           copy={{
             search: {
