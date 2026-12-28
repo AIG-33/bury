@@ -1,1 +1,6 @@
-The app is now called PlayTennis. Plus an Instagram link and minor improvements.
+What's new:
+• Live scoring: players keep the score during the match, everyone else follows in real time.
+• Match feed: PlayTennis and Liga Tennisa in one place.
+• Rating history: see how it changed match by match.
+• Mexicano tournaments.
+• Create a new tournament from an existing one.
