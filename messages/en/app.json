@@ -2720,6 +2720,7 @@
     },
     "privacy": {
       "club": "Participants only",
+      "club_members": "Club members only",
       "public": "Public (open to all)"
     },
     "application_modes": {
@@ -2727,17 +2728,11 @@
       "auto": "Automatically"
     },
     "privacy_control": {
-      "status_label": "Visibility:",
-      "club_hint": "nobody else sees the page or the results.",
-      "public_hint": "everyone sees the page and the results.",
-      "publish_button": "Make public",
-      "unpublish_button": "Limit to participants",
-      "publishing": "Publishing…",
-      "hidden_results_title": "Only participants can see this tournament",
-      "hidden_results_body": "Make it public to list it in “Tournaments” and show played matches in the “Matches” feed.",
-      "visible_results_title": "Everyone can see this tournament",
-      "visible_results_body": "Enter a score with the match's “Score” button — it shows on the tournament page and in the “Matches” feed right away.",
-      "view_public": "Open public page"
+      "title": "Who can see the tournament",
+      "club_hint": "Participants and organizers. Nobody else sees the page or the matches.",
+      "club_members_hint": "Approved members of {club} can see it and apply. Matches stay out of the public feed.",
+      "public_hint": "Everyone. The tournament is listed and its matches are in the public feed.",
+      "needs_club": "Choose a club in the tournament settings first."
     },
     "status_control": {
       "draft_title": "Draft — only you can see it",
@@ -2848,7 +2843,8 @@
       "ladder_swap_not_current": "Players can only be swapped in the latest (current) round — refresh the page.",
       "ladder_swap_scored": "The match already has a score — reset it first, then swap players.",
       "ladder_swap_stale": "The match line-up already changed (double tap or another organizer) — refresh the page.",
-      "ladder_swap_not_participant": "Only approved, non-withdrawn participants can come in. Add a newcomer under «Participants» first."
+      "ladder_swap_not_participant": "Only approved, non-withdrawn participants can come in. Add a newcomer under «Participants» first.",
+      "club_required": "Choose a club, otherwise there is nobody to show the tournament to."
     },
     "match_rule_kinds": {
       "best_of_3": "Best of 3 sets",
@@ -2935,7 +2931,7 @@
       "hints": {
         "format": "Single elimination — lose and you're out. Round robin — everyone plays everyone. Groups + playoff — groups first, then knockout. Mexicano — partners change every round.",
         "discipline": "Doubles tournament: entries are registered as pairs, seeded by the average doubles Elo, and results feed the doubles rating. The discipline is locked once participants exist.",
-        "privacy": "A public tournament is listed in “Tournaments” and anyone can apply. A private one is visible only to its participants and organizers.",
+        "privacy": "Public: everyone sees it and any player can apply. Club members only: approved members of the chosen club see it and can apply. Participants only: the players you add and the organizers.",
         "application_mode": "\"Manually\" — every application waits for your approval. \"Automatically\" — a player joins the field right away while registration is open and seats remain.",
         "draw_method": "Who meets whom in the first round. You can change it before creating the draw.",
         "match_rules": "Defines how a single match is played. Used as a default; you can override per match later.",
@@ -3145,7 +3141,8 @@
       "hint_draft": "The tournament is a draft — applications are closed. Open registration above to make the link work.",
       "hint_club": "Only participants can see the tournament — the link will not open for anyone else. Make it public to accept applications from everyone.",
       "hint_ready": "Registration is open — players can apply via the link.",
-      "hint_closed": "Registration is closed — the link opens the tournament page in view-only mode."
+      "hint_closed": "Registration is closed — the link opens the tournament page in view-only mode.",
+      "hint_club_members": "The link opens for approved club members. Nobody else can see the tournament."
     },
     "standings": {
       "title": "Standings",
@@ -3392,7 +3389,10 @@
         "prizes": "has prizes",
         "regulations_text": "has regulations",
         "regulations_file": "regulations file attached"
-      }
+      },
+      "club_required": "Choose a club",
+      "no_clubs": "This setting only works for a club tournament, and you do not run a club yet. Create one or choose another setting.",
+      "current_club": "The tournament's current club"
     }
   },
   "tournamentsPlayer": {
@@ -4411,7 +4411,8 @@
         "rests": "Rest",
         "court": "Court"
       }
-    }
+    },
+    "club_only": "Club members only"
   },
   "footer": {
     "tagline": "Find a sparring partner, a coach or a tournament — and host your own. Tennis in your pocket.",

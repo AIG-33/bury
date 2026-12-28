@@ -8,7 +8,9 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { notifyUser } from "@/lib/notifications/notify";
 import { notifyNewTournamentMatches } from "@/lib/notifications/tournament-match";
 import {
-  TournamentFormSchema,
+  TournamentSaveSchema,
+  PRIVACY_OPTIONS,
+  visibilityNeedsClub,
   ScoreFormSchema,
   ResetScoreSchema,
   AddParticipantSchema,
@@ -96,6 +98,8 @@ export type TournamentRow = {
   privacy: Privacy;
   application_mode: ApplicationMode;
   club_id: string | null;
+  /** Loaded with the tournament's own page data only, not in lists. */
+  club_name?: string | null;
   status: TournamentStatus;
   draw_method: SeedingMethod | null;
   prizes_description: string | null;
@@ -436,7 +440,7 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
     .from("tournaments")
     .select(
       "id, owner_id, name, description, format, discipline, surface, starts_on, start_time, " +
-        "ends_on, registration_deadline, max_participants, entry_fee_byn, privacy, application_mode, club_id, status, " +
+        "ends_on, registration_deadline, max_participants, entry_fee_byn, privacy, application_mode, club_id, club:clubs!tournaments_club_id_fkey(name), status, " +
         "draw_method, prizes_description, match_rules, branding, created_at, " +
         "groups_count, advance_per_group, playoff_size, third_place_match, hide_organizer, " +
         "regulations_text, regulations_file_url, format_settings, is_rated",
@@ -445,6 +449,7 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
     .single()) as {
     data:
       | (Omit<TournamentRow, "participants_count" | "pending_count" | "venues" | "branding"> & {
+          club: { name: string } | { name: string }[] | null;
           owner_id: string;
           branding: unknown;
         })
@@ -625,6 +630,7 @@ export async function loadTournamentDetail(tournamentId: string): Promise<
       privacy: t.privacy,
       application_mode: t.application_mode,
       club_id: t.club_id ?? null,
+      club_name: (Array.isArray(t.club) ? t.club[0] : t.club)?.name ?? null,
       status: t.status,
       draw_method: t.draw_method,
       prizes_description: t.prizes_description,
@@ -732,7 +738,7 @@ export async function createTournament(
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase, userId } = auth;
 
-  const parsed = TournamentFormSchema.safeParse(input);
+  const parsed = TournamentSaveSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "invalid" };
   }
@@ -822,7 +828,7 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase, userId } = auth;
 
-  const parsed = TournamentFormSchema.safeParse(input);
+  const parsed = TournamentSaveSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "invalid" };
   }
@@ -833,13 +839,14 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
     .from("tournaments")
     .select(
       "id, owner_id, status, format, discipline, draw_method, match_rules, third_place_match, " +
-        "format_settings, is_rated",
+        "format_settings, is_rated, club_id",
     )
     .eq("id", id)
     .single()) as {
     data: {
       id: string;
       owner_id: string;
+      club_id: string | null;
       status: TournamentStatus;
       format: TournamentFormat;
       discipline: TournamentDiscipline;
@@ -854,7 +861,12 @@ export async function updateTournament(id: string, input: unknown): Promise<Save
   const manage = await assertCanManageTournament(supabase, id, userId, current.owner_id);
   if (!manage.ok) return manage;
 
-  if (v.club_id && !(await userAdministersClub(supabase, userId, v.club_id))) {
+  // A co-organizer who doesn't run the club can still save other changes.
+  if (
+    v.club_id &&
+    v.club_id !== current.club_id &&
+    !(await userAdministersClub(supabase, userId, v.club_id))
+  ) {
     return { ok: false, error: "not_club_admin" };
   }
 
@@ -1063,12 +1075,22 @@ export async function setTournamentPrivacy(
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase, userId } = auth;
 
-  if (privacy !== "club" && privacy !== "public") {
+  if (!PRIVACY_OPTIONS.includes(privacy)) {
     return { ok: false, error: "invalid_privacy" };
   }
 
   const manage = await assertCanManageTournament(supabase, id, userId);
   if (!manage.ok) return manage;
+
+  const { data: row } = (await supabase
+    .from("tournaments")
+    .select("club_id")
+    .eq("id", id)
+    .maybeSingle()) as { data: { club_id: string | null } | null };
+  if (!row) return { ok: false, error: "not_found" };
+  if (visibilityNeedsClub({ privacy, club_id: row.club_id })) {
+    return { ok: false, error: "club_required" };
+  }
 
   const { error } = await supabase
     .from("tournaments")
@@ -1077,6 +1099,7 @@ export async function setTournamentPrivacy(
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/me/tournaments/organized/${id}`);
   revalidatePath(`/tournaments/${id}`);
+  revalidatePath(`/m/tournaments/${id}`);
   revalidatePath("/me/tournaments/organized");
   revalidatePath("/tournaments");
   revalidatePath("/matches");

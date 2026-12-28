@@ -414,6 +414,11 @@ export default async function PublicTournamentDetailPage({ params }: Props) {
                 <span className="rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-[6px]">
                   {t(`format.${tournament.format}`)}
                 </span>
+                {tournament.privacy === "club_members" && (
+                  <span className="rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-[6px]">
+                    {t("club_only")}
+                  </span>
+                )}
                 {tournament.discipline === "doubles" && (
                   <span className="rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-[6px]">
                     {t("detail.discipline_doubles")}
@@ -1053,6 +1058,7 @@ async function TournamentMatchesByRound({
   const now = new Date();
   const liveOverlays = await loadLiveOverlays(
     matches.filter((m) => m.winner_id == null).map((m) => m.id),
+    "viewer",
   );
 
   const sections: MatchSection[] = [];

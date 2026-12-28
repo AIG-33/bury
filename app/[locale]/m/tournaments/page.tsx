@@ -92,6 +92,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
   // Format labels («Олимпийская», «Группы + плей-офф», …) already live in the
   // public catalogue namespace — reused instead of duplicating.
   const tFormat = await getTranslations("tournamentsPublic.format");
+  const tPublic = await getTranslations("tournamentsPublic");
 
   // Auth state only feeds the burger menu (profile/logout vs login CTA).
   const supabase = await createSupabaseServerClient();
@@ -198,6 +199,7 @@ export default async function MobileTournamentsPage({ params, searchParams }: Pr
         pulse: row.status === "registration" || row.status === "in_progress",
       },
       muted: row.status === "finished" || row.status === "cancelled",
+      extraMeta: row.privacy === "club_members" ? tPublic("club_only") : null,
     };
   };
 

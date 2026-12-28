@@ -117,7 +117,8 @@ export async function loadPublicTournaments(opts: {
         "registration_deadline, max_participants, entry_fee_byn, privacy, status, match_rules, branding, " +
         "club:clubs!tournaments_club_id_fkey(slug, name, logo_url)",
     )
-    .eq("privacy", "public")
+    // RLS leaves in only the club tournaments this viewer may open.
+    .in("privacy", ["public", "club_members"])
     // Drafts are organizer-private working copies — never list them publicly,
     // regardless of the tab/filter.
     .neq("status", "draft")

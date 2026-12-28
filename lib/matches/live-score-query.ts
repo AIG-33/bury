@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { MatchRulesSchema } from "@/lib/tournaments/schema";
 import { formatFromMatchRules, overlayFromRow, type LiveOverlay } from "@/lib/matches/live-score";
@@ -28,14 +29,17 @@ export function parseLiveRows(data: unknown[] | null | undefined): LiveScoreRow[
 /**
  * Live scores (live or finished, not abandoned) of the given feed / match ids
  * — `subject_id` = matches.id or external_matches.id. Anonymous client: RLS
- * returns exactly what a guest may see; per-viewer extras are not needed.
+ * returns exactly what a guest may see. Pages of one tournament or match pass
+ * "viewer": live scores of a closed tournament are for those who can open it.
  */
 export async function loadLiveOverlays(
   ids: readonly string[],
+  as: "guest" | "viewer" = "guest",
 ): Promise<Record<string, LiveOverlay>> {
   const unique = [...new Set(ids)].filter((id) => z.string().uuid().safeParse(id).success);
   if (unique.length === 0) return {};
-  const supabase = createSupabaseAnonClient();
+  const supabase =
+    as === "viewer" ? await createSupabaseServerClient() : createSupabaseAnonClient();
   const results = await Promise.all(
     Array.from(
       { length: Math.ceil(unique.length / BATCH) },

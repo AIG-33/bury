@@ -17,7 +17,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import {
-  TournamentFormSchema,
+  TournamentSaveSchema,
   type TournamentForm,
   TOURNAMENT_FORMATS,
   TOURNAMENT_DISCIPLINES,
@@ -203,7 +203,7 @@ export function TournamentFormDialog({
   const [fileError, setFileError] = useState<string | null>(null);
 
   const form = useForm<TournamentForm>({
-    resolver: zodResolver(TournamentFormSchema),
+    resolver: zodResolver(TournamentSaveSchema),
     defaultValues: initial?.form ??
       prefill ?? {
         name: "",
@@ -318,7 +318,7 @@ export function TournamentFormDialog({
   };
 
   function onInvalid(errors: FieldErrors<TournamentForm>) {
-    const hidden = hiddenErrorFields(errors);
+    const hidden = hiddenErrorFields(errors).filter((name) => name !== "club_id");
     const names = Object.keys(errors) as Array<keyof TournamentForm>;
     setError(tForm("check_fields", { fields: names.map(fieldLabel).join(", ") }));
     if (hidden.length === 0) return;
@@ -386,6 +386,37 @@ export function TournamentFormDialog({
       else setError(localizeActionError(tErrors, r.error));
     });
   }
+
+  // «Только члены клуба» needs a club, so the field moves up next to it.
+  const clubField =
+    clubOptions.length > 0 || values.club_id ? (
+      <div>
+        <label className="mb-1 block text-xs font-semibold text-ink-700">{copy.fields.club}</label>
+        <Controller
+          control={form.control}
+          name="club_id"
+          render={({ field }) => (
+            <select
+              value={field.value ?? ""}
+              onChange={(e) => field.onChange(e.target.value === "" ? null : e.target.value)}
+              className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+            >
+              <option value="">{copy.none}</option>
+              {field.value && !clubOptions.some((c) => c.id === field.value) && (
+                <option value={field.value}>{tForm("current_club")}</option>
+              )}
+              {clubOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        />
+        <p className="mt-1 text-[11px] text-ink-500">{copy.hints.club}</p>
+        <FieldError show={Boolean(form.formState.errors.club_id)} text={tForm("club_required")} />
+      </div>
+    ) : null;
 
   const title =
     mode === "edit"
@@ -540,6 +571,13 @@ export function TournamentFormDialog({
                 />
                 <p className="mt-1 text-[11px] text-ink-500">{copy.hints.privacy}</p>
               </div>
+
+              {values.privacy === "club_members" && clubField}
+              {values.privacy === "club_members" && clubOptions.length === 0 && !values.club_id && (
+                <p className="self-end rounded-lg bg-ball-50 px-3 py-2 text-xs text-ball-900">
+                  {tForm("no_clubs")}
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl border border-ink-200">
@@ -683,34 +721,7 @@ export function TournamentFormDialog({
                     <p className="mt-1 text-[11px] text-ink-500">{copy.hints.application_mode}</p>
                   </div>
 
-                  {clubOptions.length > 0 && (
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-ink-700">
-                        {copy.fields.club}
-                      </label>
-                      <Controller
-                        control={form.control}
-                        name="club_id"
-                        render={({ field }) => (
-                          <select
-                            value={field.value ?? ""}
-                            onChange={(e) =>
-                              field.onChange(e.target.value === "" ? null : e.target.value)
-                            }
-                            className="h-10 w-full rounded-[13px] border border-[rgba(20,60,30,0.12)] bg-[#FBFDF9] px-3 text-sm outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
-                          >
-                            <option value="">{copy.none}</option>
-                            {clubOptions.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      />
-                      <p className="mt-1 text-[11px] text-ink-500">{copy.hints.club}</p>
-                    </div>
-                  )}
+                  {values.privacy !== "club_members" && clubField}
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-ink-700">

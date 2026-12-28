@@ -40,13 +40,13 @@ export default async function LiveScorePage({ params }: Props) {
   const role = user ? await loadLiveRole(supabase, subject) : null;
 
   // Scorers see any state (incl. a cancelled score to restart); viewers only
-  // what RLS lets a guest read — no live score there, no page.
+  // what RLS lets them read — no live score there, no page.
   let overlay;
   if (role) {
     const row = await loadLiveRow(subject.id);
     overlay = row ? overlayFromRow(row) : null;
   } else {
-    overlay = (await loadLiveOverlays([subject.id]))[subject.id] ?? null;
+    overlay = (await loadLiveOverlays([subject.id], "viewer"))[subject.id] ?? null;
     if (!overlay) notFound();
   }
 
@@ -109,9 +109,7 @@ export default async function LiveScorePage({ params }: Props) {
             sets: subject.format.best_of,
             games: subject.format.set_games,
           }),
-          subject.format.tiebreak
-            ? t("format_tb", { games: subject.format.set_games })
-            : null,
+          subject.format.tiebreak ? t("format_tb", { games: subject.format.set_games }) : null,
           subject.format.super_tiebreak ? t("format_stb") : null,
         ]
           .filter(Boolean)

@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { notifyUser } from "@/lib/notifications/notify";
-import { ApplyToClubSchema, type JoinPolicy, type MemberRole, type MemberStatus } from "@/lib/clubs/schema";
-import { hashInviteToken } from "@/lib/clubs/token";
 import {
-  clubPageBlocksFromRow,
-  type ClubPageBlocks,
-} from "@/lib/clubs/rating-schema";
+  ApplyToClubSchema,
+  type JoinPolicy,
+  type MemberRole,
+  type MemberStatus,
+} from "@/lib/clubs/schema";
+import { hashInviteToken } from "@/lib/clubs/token";
+import { clubPageBlocksFromRow, type ClubPageBlocks } from "@/lib/clubs/rating-schema";
 import {
   clubBrandingFromRow,
   clubBrandingWithLegacy,
@@ -142,13 +144,11 @@ export async function loadClubs(filter: {
     rows.map(async (r) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = (await (supabase.rpc as any)("club_stats", { _club_id: r.id })) as {
-        data:
-          | Array<{
-              members_total: number;
-              coaches_total: number;
-              top5_avg_elo: number;
-            }>
-          | null;
+        data: Array<{
+          members_total: number;
+          coaches_total: number;
+          top5_avg_elo: number;
+        }> | null;
       };
       const s = data?.[0];
       return {
@@ -231,17 +231,17 @@ export async function loadClubBySlug(slug: string): Promise<
 
   // Stats via SECURITY DEFINER RPC.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: statsRows } = (await (supabase.rpc as any)("club_stats", { _club_id: club.id })) as {
-    data:
-      | Array<{
-          members_total: number;
-          coaches_total: number;
-          avg_elo: number;
-          top5_avg_elo: number;
-          active_30d: number;
-          tournaments_total: number;
-        }>
-      | null;
+  const { data: statsRows } = (await (supabase.rpc as any)("club_stats", {
+    _club_id: club.id,
+  })) as {
+    data: Array<{
+      members_total: number;
+      coaches_total: number;
+      avg_elo: number;
+      top5_avg_elo: number;
+      active_30d: number;
+      tournaments_total: number;
+    }> | null;
   };
   const stats: ClubStats = statsRows?.[0] ?? {
     members_total: 0,
@@ -489,7 +489,7 @@ export type ClubTournamentRow = {
   privacy: string;
 };
 
-/** Public tournaments linked to a club (drafts/club-private hidden from outsiders). */
+/** Tournaments of a club. RLS decides which of them this viewer may see; drafts are left out. */
 export async function loadClubTournaments(clubId: string): Promise<ClubTournamentRow[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = (await supabase
@@ -522,7 +522,9 @@ async function requireUser() {
  *   - `closed`             : rejected; the only way in is the invite link
  *                             (joinViaToken) or owner-side AddMember.
  */
-export async function applyToJoinClub(input: unknown): Promise<ActionResult<{ status: MemberStatus }>> {
+export async function applyToJoinClub(
+  input: unknown,
+): Promise<ActionResult<{ status: MemberStatus }>> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase, userId } = auth;
@@ -550,8 +552,7 @@ export async function applyToJoinClub(input: unknown): Promise<ActionResult<{ st
     return { ok: false, error: "club_closed" };
   }
 
-  const targetStatus: MemberStatus =
-    club.join_policy === "open" ? "approved" : "pending";
+  const targetStatus: MemberStatus = club.join_policy === "open" ? "approved" : "pending";
 
   // Detect existing row (any status) to decide insert vs update.
   const { data: existing } = (await supabase
@@ -570,13 +571,15 @@ export async function applyToJoinClub(input: unknown): Promise<ActionResult<{ st
     // user is not allowed to flip status themselves; so we go through the
     // service client here (rejected-row reapplication is a controlled action
     // that bypasses the self-update guard).
-    const { error: upErr } = await (supabase as unknown as {
-      from(t: string): {
-        update(values: Record<string, unknown>): {
-          eq(col: string, val: string): Promise<{ error: { message: string } | null }>;
+    const { error: upErr } = await (
+      supabase as unknown as {
+        from(t: string): {
+          update(values: Record<string, unknown>): {
+            eq(col: string, val: string): Promise<{ error: { message: string } | null }>;
+          };
         };
-      };
-    })
+      }
+    )
       .from("club_members")
       .update({
         status: targetStatus,
@@ -588,17 +591,15 @@ export async function applyToJoinClub(input: unknown): Promise<ActionResult<{ st
       .eq("id", existing.id);
     if (upErr) return { ok: false, error: upErr.message };
   } else {
-    const { error: insErr } = await supabase
-      .from("club_members")
-      .insert({
-        club_id: v.club_id,
-        user_id: userId,
-        status: targetStatus,
-        role: "member",
-        is_primary: false,
-        message: v.message,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
+    const { error: insErr } = await supabase.from("club_members").insert({
+      club_id: v.club_id,
+      user_id: userId,
+      status: targetStatus,
+      role: "member",
+      is_primary: false,
+      message: v.message,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
     if (insErr) return { ok: false, error: insErr.message };
   }
 
@@ -637,9 +638,9 @@ export async function applyToJoinClub(input: unknown): Promise<ActionResult<{ st
  * Delegates to the SECURITY DEFINER function `public.accept_club_invite` —
  * the only path that may write status='approved' for a `closed` club.
  */
-export async function joinViaToken(token: string): Promise<
-  ActionResult<{ club_id: string; slug: string }>
-> {
+export async function joinViaToken(
+  token: string,
+): Promise<ActionResult<{ club_id: string; slug: string }>> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase } = auth;

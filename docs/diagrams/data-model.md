@@ -292,7 +292,7 @@ create table tournaments (
   ends_on            date,
   registration_deadline timestamptz,
   max_participants   integer,
-  privacy            text not null default 'club' check (privacy in ('club','public')),
+  privacy            text not null default 'club' check (privacy in ('club','club_members','public')), -- club_members needs club_id
   status             text not null default 'draft' check (status in ('draft','registration','in_progress','finished','cancelled')),
   draw_method        text check (draw_method in ('rating','random','manual','hybrid')),
   prizes_description text,

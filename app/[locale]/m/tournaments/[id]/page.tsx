@@ -116,6 +116,7 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
   const hasGroups = groups.length > 0;
   const tab = sp.tab === "draw" ? "draw" : sp.tab === "info" ? "info" : "players";
   const tFeed = await getTranslations("matchFeed");
+  const tPublic = await getTranslations("tournamentsPublic");
   const tGuest = await getTranslations("guestParticipant");
   const eloDeltas =
     tab === "draw" ? await loadEloDeltas(ratedOutcomeMatchIds(matches)) : eloDeltaMap([]);
@@ -447,6 +448,11 @@ export default async function MobileTournamentDetailPage({ params, searchParams 
           <span className="rounded-full border border-[rgba(20,60,30,0.1)] bg-white px-3 py-1.5 text-[11px] font-bold text-[#3A5445] shadow-[0_1px_2px_rgba(20,60,30,0.06)]">
             {t(`tournament.format_${tournament.format}` as never)}
           </span>
+          {tournament.privacy === "club_members" && (
+            <span className="rounded-full border border-[rgba(20,60,30,0.1)] bg-white px-3 py-1.5 text-[11px] font-bold text-[#3A5445] shadow-[0_1px_2px_rgba(20,60,30,0.06)]">
+              {tPublic("club_only")}
+            </span>
+          )}
           {tournament.surface ? (
             <span className="rounded-full border border-[rgba(20,60,30,0.1)] bg-white px-3 py-1.5 text-[11px] font-bold text-[#3A5445] shadow-[0_1px_2px_rgba(20,60,30,0.06)]">
               {t(`common.surface_${tournament.surface}` as never)}
@@ -785,6 +791,7 @@ async function DrawList({
   const now = new Date();
   const liveOverlays = await loadLiveOverlays(
     (matches ?? []).filter((m) => m.winner_id == null).map((m) => m.id),
+    "viewer",
   );
   if (!matches || matches.length === 0) {
     return (

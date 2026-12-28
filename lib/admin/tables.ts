@@ -494,7 +494,7 @@ export const TABLES: readonly TableDef[] = [
         key: "privacy",
         label: "Privacy",
         type: "select",
-        options: ["club", "public"],
+        options: ["club", "club_members", "public"],
       },
       {
         key: "status",

@@ -14,7 +14,7 @@ import {
 } from "../actions";
 import { buildTournamentDialogCopy } from "../dialog-copy";
 import { AdminsSection, type AdminsCopy } from "./admins-section";
-import { PrivacyControl, type PrivacyControlCopy } from "./privacy-control";
+import { PrivacyControl } from "./privacy-control";
 import { EditTournamentButton } from "./edit-tournament-button";
 import { CloneTournamentLink } from "@/components/domain/CloneTournamentLink";
 import { RegistrationLink, type RegistrationLinkCopy } from "./registration-link";
@@ -94,6 +94,7 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
     open: t("registration_link.open"),
     hint_draft: t("registration_link.hint_draft"),
     hint_club: t("registration_link.hint_club"),
+    hint_club_members: t("registration_link.hint_club_members"),
     hint_ready: t("registration_link.hint_ready"),
     hint_closed: t("registration_link.hint_closed"),
   };
@@ -241,26 +242,8 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
 
       <PrivacyControl
         tournamentId={tournament.id}
-        initialPrivacy={tournament.privacy}
-        publicHref={`/${locale}/tournaments/${tournament.id}`}
-        copy={
-          {
-            status_label: t("privacy_control.status_label"),
-            club_label: t("privacy.club"),
-            public_label: t("privacy.public"),
-            club_hint: t("privacy_control.club_hint"),
-            public_hint: t("privacy_control.public_hint"),
-            publish_button: t("privacy_control.publish_button"),
-            unpublish_button: t("privacy_control.unpublish_button"),
-            publishing: t("privacy_control.publishing"),
-            hidden_results_title: t("privacy_control.hidden_results_title"),
-            hidden_results_body: t("privacy_control.hidden_results_body"),
-            visible_results_title: t("privacy_control.visible_results_title"),
-            visible_results_body: t("privacy_control.visible_results_body"),
-            view_public: t("privacy_control.view_public"),
-            error_prefix: t("bracket.error"),
-          } satisfies PrivacyControlCopy
-        }
+        privacy={tournament.privacy}
+        clubName={tournament.club_name ?? null}
       />
 
       <TournamentParticipantsManage detail={result} />

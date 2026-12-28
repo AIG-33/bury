@@ -22,7 +22,7 @@ export async function PublicLadderBlock({
   const pendingIds = view.rounds.flatMap((r) =>
     r.matches.filter((m) => m.sa == null).map((m) => m.id),
   );
-  const liveOverlays = await loadLiveOverlays(pendingIds);
+  const liveOverlays = await loadLiveOverlays(pendingIds, "viewer");
   const hasRests = view.rounds.some((r) => r.rest.length > 0);
   const generated = view.rounds.at(-1)?.round ?? 0;
 

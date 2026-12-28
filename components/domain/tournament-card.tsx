@@ -32,13 +32,7 @@ const DOT_CLASS: Record<TournamentStatus, string> = {
   cancelled: "text-white/85",
 };
 
-export async function TournamentCard({
-  tn,
-  locale,
-}: {
-  tn: PublicTournamentRow;
-  locale: string;
-}) {
+export async function TournamentCard({ tn, locale }: { tn: PublicTournamentRow; locale: string }) {
   const t = await getTranslations("tournamentsPublic");
 
   const dateFmt = new Intl.DateTimeFormat(locale, {
@@ -161,6 +155,11 @@ export async function TournamentCard({
               <span className="rounded-full bg-black/30 px-2.5 py-1.5 text-[11px] font-bold leading-none text-white/90">
                 {t(`format.${tn.format}`)}
               </span>
+              {tn.privacy === "club_members" && (
+                <span className="rounded-full bg-black/30 px-2.5 py-1.5 text-[11px] font-bold leading-none text-white/90">
+                  {t("club_only")}
+                </span>
+              )}
               {tn.surface && (
                 <span className="rounded-full bg-black/30 px-2.5 py-1.5 text-[11px] font-bold leading-none text-white/90">
                   {t(`surfaces.${tn.surface}`)}

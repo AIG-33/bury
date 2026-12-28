@@ -201,7 +201,10 @@ export default async function MobileHomePage({ params, searchParams }: Props) {
   const [board, ptTile, liveOverlays] = await Promise.all([
     clubId ? loadClubRatingBoard(clubId) : Promise.resolve(null),
     loadPtHomeElo(supabase, user.id, me.elo),
-    loadLiveOverlays(myFeedUpcoming.map((m) => m.id)),
+    loadLiveOverlays(
+      myFeedUpcoming.map((m) => m.id),
+      "viewer",
+    ),
   ]);
   let clubRank: number | null = null;
   if (board) {

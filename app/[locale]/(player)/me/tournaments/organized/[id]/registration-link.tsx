@@ -14,6 +14,7 @@ export type RegistrationLinkCopy = {
   open: string;
   hint_draft: string;
   hint_club: string;
+  hint_club_members: string;
   hint_ready: string;
   hint_closed: string;
 };
@@ -62,7 +63,9 @@ export function RegistrationLink({
         ? copy.hint_closed
         : privacy === "club"
           ? copy.hint_club
-          : copy.hint_ready;
+          : privacy === "club_members"
+            ? copy.hint_club_members
+            : copy.hint_ready;
 
   return (
     <section className="rounded-xl2 border border-ink-100 bg-white p-4 shadow-card">

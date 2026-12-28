@@ -134,7 +134,8 @@ export async function loadOpenTournaments(): Promise<
       "id, owner_id, name, description, format, discipline, surface, starts_on, ends_on, registration_deadline, " +
         "max_participants, privacy, status, match_rules",
     )
-    .eq("privacy", "public")
+    // RLS leaves in only the club tournaments this viewer may open.
+    .in("privacy", ["public", "club_members"])
     .eq("status", "registration")
     .order("starts_on", { ascending: true })) as {
     data: Array<
@@ -302,7 +303,9 @@ export async function loadMyTournaments(): Promise<
   if (ids.length > 0) {
     const { data: ms } = (await supabase
       .from("matches")
-      .select("id, tournament_id, round, p1_id, p2_id, p1_partner_id, p2_partner_id, outcome, scheduled_at")
+      .select(
+        "id, tournament_id, round, p1_id, p2_id, p1_partner_id, p2_partner_id, outcome, scheduled_at",
+      )
       .in("tournament_id", ids)
       .or(
         `p1_id.eq.${userId},p2_id.eq.${userId},p1_partner_id.eq.${userId},p2_partner_id.eq.${userId}`,
@@ -488,9 +491,7 @@ export async function applyToTournament(
     // resurrecting an old row, which is an UPDATE the player has no policy
     // for) therefore goes through the service role AFTER the checks above.
     const writer =
-      decision.nextStatus === "approved" || existing
-        ? createSupabaseServiceClient()
-        : supabase;
+      decision.nextStatus === "approved" || existing ? createSupabaseServiceClient() : supabase;
     if (existing) {
       const { error } = await writer
         .from("tournament_participants")
@@ -594,9 +595,8 @@ export async function withdrawFromTournament(
   // a partner-initiated withdrawal goes through the service role AFTER the
   // membership check above. The soft update always needs it (players have no
   // UPDATE policy on this table at all).
-  const writer = row.player_id === userId && wantHardDelete
-    ? supabase
-    : createSupabaseServiceClient();
+  const writer =
+    row.player_id === userId && wantHardDelete ? supabase : createSupabaseServiceClient();
 
   if (wantHardDelete) {
     const { error } = await writer.from("tournament_participants").delete().eq("id", row.id);

@@ -112,7 +112,10 @@ export async function PlayoffBracketView({
     getBracketBoardLabels(),
     getTranslations("matchFeed"),
     loadEloDeltas(ratedOutcomeMatchIds(matches)),
-    loadLiveOverlays(matches.filter((m) => m.winner_id == null).map((m) => m.id)),
+    loadLiveOverlays(
+      matches.filter((m) => m.winner_id == null).map((m) => m.id),
+      "viewer",
+    ),
   ]);
   const ratings: BoardRatings = { map: eloMap, title: tFeed("card.at_match_short") };
   const now = new Date();

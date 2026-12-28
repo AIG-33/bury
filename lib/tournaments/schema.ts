@@ -53,7 +53,10 @@ export type TournamentStatus = (typeof TOURNAMENT_STATUSES)[number];
 export const SEEDING_METHODS = ["rating", "random", "manual"] as const;
 export type SeedingMethod = (typeof SEEDING_METHODS)[number];
 
-export const PRIVACY_OPTIONS = ["club", "public"] as const;
+// Who can open the tournament. "club" is historical: it means participants and
+// organizers only. "club_members" adds approved members of the tournament's
+// club. Enforced by the `tournaments_read` policy and is_tournament_visible().
+export const PRIVACY_OPTIONS = ["club", "club_members", "public"] as const;
 export type Privacy = (typeof PRIVACY_OPTIONS)[number];
 
 // How player applications get confirmed: 'manual' — the organizer approves
@@ -247,6 +250,22 @@ export const TournamentFormSchema = z.object({
 });
 
 export type TournamentForm = z.infer<typeof TournamentFormSchema>;
+
+/** True when the chosen visibility has no club to apply to. */
+export function visibilityNeedsClub(v: { privacy: Privacy; club_id: string | null }): boolean {
+  return v.privacy === "club_members" && !v.club_id;
+}
+
+/**
+ * What the form and the save actions validate. Kept apart from
+ * TournamentFormSchema because templates and clone drafts extend that object
+ * and may hold the visibility without a club until the organizer picks one.
+ */
+export const TournamentSaveSchema = TournamentFormSchema.superRefine((v, ctx) => {
+  if (visibilityNeedsClub(v)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["club_id"], message: "club_required" });
+  }
+});
 
 // ─── Court ladder (Mexicano) ────────────────────────────────────────
 
