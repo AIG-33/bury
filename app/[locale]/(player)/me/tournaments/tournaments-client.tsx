@@ -468,7 +468,14 @@ function MyTournamentCard({
               </span>
               {tournament.next_match.scheduled_at && (
                 <span className="text-xs text-ink-500">
-                  · {new Date(tournament.next_match.scheduled_at).toLocaleString()}
+                  ·{" "}
+                  {new Date(tournament.next_match.scheduled_at).toLocaleString(locale, {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Europe/Minsk",
+                  })}
                 </span>
               )}
             </p>

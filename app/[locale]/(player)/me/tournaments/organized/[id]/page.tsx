@@ -239,12 +239,6 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         copy={registrationLinkCopy}
       />
 
-      <TournamentBrandingSection
-        tournamentId={tournament.id}
-        publicHref={`/${locale}/tournaments/${tournament.id}`}
-        initial={branding}
-      />
-
       <PrivacyControl
         tournamentId={tournament.id}
         initialPrivacy={tournament.privacy}
@@ -269,6 +263,10 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         }
       />
 
+      <TournamentParticipantsManage detail={result} />
+
+      <TournamentRunManage detail={result} />
+
       {tournament.is_owner && adminsResult.ok && (
         <AdminsSection
           tournamentId={tournament.id}
@@ -278,9 +276,11 @@ export default async function OrganizedTournamentDetailPage({ params }: Props) {
         />
       )}
 
-      <TournamentParticipantsManage detail={result} />
-
-      <TournamentRunManage detail={result} />
+      <TournamentBrandingSection
+        tournamentId={tournament.id}
+        publicHref={`/${locale}/tournaments/${tournament.id}`}
+        initial={branding}
+      />
     </div>
   );
 }

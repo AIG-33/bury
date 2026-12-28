@@ -49,7 +49,8 @@ export function AdminsSection({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (q.length === 0) return options.slice(0, 20);
+    // Nobody is suggested up front: a stranger one tap away from organizer rights is a trap.
+    if (q.length === 0) return [];
     return options.filter((o) => (o.display_name ?? "").toLowerCase().includes(q)).slice(0, 20);
   }, [search, options]);
 
@@ -95,7 +96,7 @@ export function AdminsSection({
           />
         </div>
 
-        {filtered.length === 0 ? (
+        {search.trim().length === 0 ? null : filtered.length === 0 ? (
           <p className="mt-2 text-xs text-ink-500">{copy.no_options}</p>
         ) : (
           <ul className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-ink-100">

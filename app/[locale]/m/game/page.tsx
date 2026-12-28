@@ -28,7 +28,7 @@ import { PlayButton } from "./play-button";
 // Screen 07 — Спарринги · поиск игры (ТЗ Mobile §7.07).
 // Sticky header «Игра» + filter, segment Найти / Мои заявки, filter chips,
 // dark invite card («Ищешь соперника?» + lime button), list rows with
-// avatar 44 + «Играть» buttons.
+// avatar 44 + «Откликнуться» buttons.
 // =============================================================================
 
 type Props = {
@@ -237,7 +237,7 @@ export default async function MobileGamePage({ params, searchParams }: Props) {
                   </p>
                 </div>
                 <Link
-                  href={(user ? "/open-matches/new" : "/login") as never}
+                  href={(user ? "/open-matches/new" : "/login?next=/open-matches/new") as never}
                   className="shrink-0 rounded-[12px] bg-ball-500 px-4 py-2.5 font-display text-[13px] font-extrabold text-grass-900 transition-opacity active:opacity-85"
                 >
                   {t("game.invite_cta")}
@@ -251,8 +251,8 @@ export default async function MobileGamePage({ params, searchParams }: Props) {
               <MEmptyState
                 title={t("game.empty_title")}
                 body={t("game.empty_body")}
-                cta={t("game.invite_cta")}
-                href={user ? "/open-matches/new" : "/login"}
+                cta={t("game.create_invite")}
+                href={user ? "/open-matches/new" : "/login?next=/open-matches/new"}
               />
             ) : (
               <ul className="space-y-[9px]">
@@ -381,7 +381,7 @@ function MineTab({
       <MEmptyState
         title={t("game.empty_mine_title")}
         body={t("game.empty_mine_body")}
-        cta={t("game.invite_cta")}
+        cta={t("game.create_invite")}
         href="/open-matches/new"
       />
     );

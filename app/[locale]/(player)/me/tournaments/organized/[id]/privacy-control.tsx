@@ -60,12 +60,12 @@ export function PrivacyControl({
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-clay-100 text-clay-700">
             <EyeOff className="h-4 w-4" />
           </span>
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-[220px] flex-1 space-y-1">
             <p className="font-display text-sm font-semibold text-clay-900">
               {copy.hidden_results_title}
             </p>
             <p className="text-xs text-clay-800">{copy.hidden_results_body}</p>
-            <p className="inline-flex items-center gap-1 text-[11px] text-clay-700">
+            <p className="flex flex-wrap items-center gap-1 text-[11px] text-clay-700">
               <Lock className="h-3 w-3" />
               {copy.status_label}
               <span className="rounded-full bg-white/70 px-1.5 py-0.5 font-medium uppercase tracking-wider">
@@ -103,12 +103,12 @@ export function PrivacyControl({
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-grass-100 text-grass-700">
           <Eye className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-[220px] flex-1 space-y-1">
           <p className="font-display text-sm font-semibold text-grass-900">
             {copy.visible_results_title}
           </p>
           <p className="text-xs text-grass-800">{copy.visible_results_body}</p>
-          <p className="inline-flex items-center gap-1 text-[11px] text-grass-700">
+          <p className="flex flex-wrap items-center gap-1 text-[11px] text-grass-700">
             <Globe2 className="h-3 w-3" />
             {copy.status_label}
             <span className="rounded-full bg-white/70 px-1.5 py-0.5 font-medium uppercase tracking-wider">
@@ -117,7 +117,7 @@ export function PrivacyControl({
             <span className="text-grass-600">— {copy.public_hint}</span>
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <a
             href={publicHref}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-grass-300 bg-white/70 px-3 text-[12px] font-semibold text-grass-800 hover:bg-white"

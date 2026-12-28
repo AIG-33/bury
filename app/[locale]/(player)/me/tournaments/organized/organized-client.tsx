@@ -269,7 +269,7 @@ export function OrganizedTournamentsClient({
               key={tour.id}
               className="hover:shadow-pop flex flex-col rounded-xl2 border border-ink-100 bg-white p-5 shadow-card transition"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="min-w-0">
                   <h3 className="font-display text-lg font-semibold text-ink-900">{tour.name}</h3>
                   <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-ink-600">
@@ -277,7 +277,7 @@ export function OrganizedTournamentsClient({
                     {copy.format_labels[tour.format]}
                   </p>
                 </div>
-                <div className="flex flex-col items-end gap-1">
+                <div className="flex flex-wrap items-center gap-1 sm:shrink-0 sm:flex-col sm:items-end">
                   <StatusPill status={tour.status} label={copy.status_labels[tour.status]} />
                   {!tour.is_owner && (
                     <span className="inline-flex items-center rounded-full bg-ball-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ball-800">

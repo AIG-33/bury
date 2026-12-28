@@ -179,8 +179,13 @@ function ClubRow({
 
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {club.top5_avg_elo > 0 ? (
-          <span className="font-mono text-[15px] font-bold tabular-nums text-grass-600">
-            {Math.round(club.top5_avg_elo)}
+          <span className="text-right leading-none">
+            <span className="block font-mono text-[15px] font-bold tabular-nums text-grass-600">
+              {Math.round(club.top5_avg_elo)}
+            </span>
+            <span className="mt-0.5 block text-[9.5px] font-bold text-ink-500">
+              {t("clubs.avg_elo")}
+            </span>
           </span>
         ) : null}
         <AccessBadge policy={club.join_policy} t={t} />

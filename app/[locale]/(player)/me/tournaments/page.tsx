@@ -105,7 +105,7 @@ export default async function PlayerTournamentsPage({ params }: Props) {
     no_next_match: t("no_next_match"),
     vs: t("vs"),
     by_organizer: t("by_organizer"),
-    pending_badge: t("pending_badge"),
+    pending_badge: t.raw("pending_badge") as string,
     open_organizer: t("open_organizer"),
     format_labels: formatLabels,
     status_labels: statusLabels,

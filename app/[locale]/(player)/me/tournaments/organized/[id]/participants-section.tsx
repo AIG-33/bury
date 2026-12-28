@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Plus,
   Trash2,
@@ -110,6 +110,13 @@ export function ParticipantsSection({
   const t = useTranslations("tournamentsOrganized.participants");
   const tErrors = useTranslations("tournamentsOrganized.errors");
   const tGuests = useTranslations("tournamentsOrganized.guests");
+  const locale = useLocale();
+  // Explicit locale and zone: the server and the browser must print the same day.
+  const dateFmt = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Minsk",
+  });
   const router = useRouter();
   const [pending, startT] = useTransition();
   const [search, setSearch] = useState("");
@@ -254,8 +261,8 @@ export function ParticipantsSection({
               {grouped.pending.map((p) => {
                 const busy = pending && busyId === p.id;
                 return (
-                  <li key={p.id} className="flex items-center justify-between gap-2 py-2">
-                    <div className="flex min-w-0 items-center gap-3">
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <div className="flex min-w-[180px] flex-1 items-center gap-3">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs text-clay-700 ring-1 ring-clay-200">
                         <Inbox className="h-3.5 w-3.5" />
                       </span>
@@ -270,7 +277,7 @@ export function ParticipantsSection({
                           )}
                         </p>
                         <p className="text-[11px] text-ink-500">
-                          Elo {p.current_elo} · {new Date(p.registered_at).toLocaleDateString()}
+                          Elo {p.current_elo} · {dateFmt.format(new Date(p.registered_at))}
                         </p>
                       </div>
                     </div>

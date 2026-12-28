@@ -82,7 +82,7 @@ export function RegistrationLink({
               readOnly
               value={url}
               onFocus={(e) => e.currentTarget.select()}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-ink-200 bg-ink-50/40 px-3 text-xs text-ink-700 outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
+              className="h-9 min-w-[200px] flex-1 rounded-lg border border-ink-200 bg-ink-50/40 px-3 text-xs text-ink-700 outline-none focus:border-grass-400 focus:ring-2 focus:ring-grass-200"
             />
             <button
               type="button"

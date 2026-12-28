@@ -410,6 +410,7 @@ export function BrandingEditor({
             theme={preview}
             branding={b}
             emptyLabel={t("preview_empty")}
+            buttonLabel={t("preview_button")}
             sampleTitle={t("preview_title")}
           />
         </div>
@@ -424,11 +425,13 @@ function BrandingPreview({
   theme,
   branding,
   emptyLabel,
+  buttonLabel,
   sampleTitle,
 }: {
   theme: ReturnType<typeof buildRoomTheme>;
   branding: TournamentBranding;
   emptyLabel: string;
+  buttonLabel: string;
   sampleTitle: string;
 }) {
   return (
@@ -495,7 +498,7 @@ function BrandingPreview({
               color: theme.onAccentColor,
             }}
           >
-            CTA
+            {buttonLabel}
           </span>
         </div>
       </div>

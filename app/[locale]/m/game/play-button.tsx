@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { applyToOpenMatch } from "@/app/[locale]/open-matches/actions";
 
 // =============================================================================
-// «Играть» button (ТЗ Mobile §7.07): gradient, radius 11, 12.5px/800.
+// «Откликнуться» button (ТЗ Mobile §7.07): gradient, radius 11, 12.5px/800.
 // Applies to the open match in one tap; guests are sent to /login.
 // =============================================================================
 
