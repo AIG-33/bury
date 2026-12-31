@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Santa vs. your swing</title>
+<meta name="claude:search" content="A New Year game for tennis players in English, Russian, Spanish and German. The player swings a phone like a racquet, a 3D Santa on a snowy night court replays the swing, guesses the shot, asks a short joke quiz and gives a present. Dark cinematic scene with aurora, snow and fireworks. Шуточное новогоднее поздравление, квиз для теннисистов.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Swing your phone like a racquet. Santa guesses the shot and gives you a present.">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#04101f">
+<meta property="og:title" content="Santa vs. your swing"><meta property="og:description" content="Swing your phone like a racquet. Santa guesses the shot and gives you a present."><meta property="og:type" content="website"><meta property="og:url" content="https://www.playtennis.by/santa/index.html"><meta property="og:image" content="https://www.playtennis.by/santa/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Santa Swing">
+<style>
+@font-face{font-family:Unbounded;src:url(unbounded-latin.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:Unbounded;src:url(unbounded-cyrillic.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;src:url(onest-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Onest;src:url(onest-cyrillic.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+:root{--night:#04101f;--ball:#d8f238;--ice:#cfe0f5}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--night);color:#fff;color-scheme:dark;font:500 16px/1.42 Onest,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font:800 clamp(25px,7.2vw,40px)/1.1 Unbounded,system-ui,sans-serif;margin:0;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:break-word}
+p{margin:0;text-wrap:pretty}[hidden]{display:none!important}
+button,.btn{font:600 16px/1.2 Onest,system-ui,sans-serif;min-height:50px;border:1px solid #ffffff38;border-radius:16px;padding:11px 16px;cursor:pointer;color:#fff;background:#0b2440b8;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .15s,background .2s,border-color .2s}
+button:active,.btn:active{transform:scale(.97)}button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.go{background:var(--ball);color:#0a1a08;border-color:transparent;font-size:18px;min-height:58px;width:100%;box-shadow:0 0 44px #d8f2384d}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}.flat #c{background:radial-gradient(circle at 50% 25%,#1a5a6b,#04101f 65%)}
+#app{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}#app>*{pointer-events:auto}#app{overflow-x:clip}
+#lang{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;display:flex;z-index:3}#lang button{min-height:44px;min-width:42px;padding:0;border:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:14px;color:#ffffffb8;text-shadow:0 1px 8px #000}#lang [aria-pressed=true]{color:var(--ball)}
+.panel{width:100%;max-width:560px;margin:0 auto;padding:90px max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:grid;gap:12px;position:relative}
+.panel::before{content:"";position:absolute;inset:0 -100vw;background:linear-gradient(#04101f00,#04101fc7 90px,#04101ff2);z-index:-1}#app{z-index:1;isolation:isolate}
+.panel>*{animation:up .6s cubic-bezier(.2,.8,.2,1) both}.panel>:nth-child(2){animation-delay:.07s}.panel>:nth-child(3){animation-delay:.14s}.panel>:nth-child(n+4){animation-delay:.2s}@keyframes up{from{opacity:0;transform:translateY(22px)}}
+.ice{color:var(--ice)}.small{font-size:14px;color:#b4c8e0}.lead{color:var(--ball);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hand{border:0;margin:0;padding:0}.hand label{position:relative;display:grid;place-items:center;min-height:48px;border-radius:16px;border:1px solid #ffffff38;font-weight:600;cursor:pointer;background:#0b2440b8}.hand input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.hand label:has(:checked){background:#fff;color:#04101f}.hand label:has(:focus-visible){outline:3px solid var(--ball)}
+#s-ready{text-align:center;justify-items:center}.ring{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ball) calc(var(--p,0)*1%),#ffffff26 0);box-shadow:0 0 50px #d8f23830}.ring svg{width:98px;height:98px;border-radius:50%;background:#06182c}.hit .ring{background:var(--ball);animation:pulse .5s infinite alternate}@keyframes pulse{to{box-shadow:0 0 90px var(--ball);transform:scale(1.08)}}.hit h2{font-size:clamp(52px,17vw,84px);color:var(--ball)}
+#s-think{padding-bottom:calc(34px + env(safe-area-inset-bottom))}#hud{font:800 clamp(34px,11vw,60px)/1 Unbounded,sans-serif;color:var(--ball);font-variant-numeric:tabular-nums}
+#dots{display:flex;gap:6px}#dots i{height:4px;flex:1;border-radius:9px;background:#ffffff2e}#dots .on{background:var(--ball)}#dots .now{background:#fff}
+#s-quiz h2{font-size:clamp(21px,5.9vw,32px)}.opts{display:grid;gap:8px}.opts button{text-align:left;min-height:54px;animation:up .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*60ms)}.opts .sel{background:var(--ball);color:#0a1a08;border-color:transparent}.stars{grid-template-columns:repeat(2,minmax(0,1fr))}.stars button{display:grid;align-content:start;min-height:98px;padding:12px}.opts small{display:block;font:500 14px/1.3 Onest,sans-serif;color:#b9cde6;margin-top:4px}.opts .sel small{color:#26350a}
+#s-res.in>*{animation-delay:1.35s}#s-res.in>:nth-child(n+4){animation-delay:1.6s}#s-res h2{font-size:clamp(23px,6.6vw,38px)}
+dialog{border:0;padding:16px;margin:auto;width:min(94vw,460px);max-height:96dvh;border-radius:24px;background:#0a1d33;color:#fff}dialog::backdrop{background:#020812d9}dialog[open]{display:grid;gap:10px}#card{width:100%;max-height:58dvh;object-fit:contain;border-radius:14px;display:block}.btn{display:grid;place-items:center;text-align:center;position:relative}.btn input{position:absolute;inset:0;opacity:0;font-size:16px;cursor:pointer}
+#dbg{position:fixed;top:60px;left:8px;right:8px;margin:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;background:#000b;padding:8px;z-index:9;pointer-events:none}
+@media (min-width:900px) and (min-height:600px){.panel{max-width:640px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas><nav id="lang" aria-label="Language"></nav>
+<main id="app">
+<section class="panel" id="s-start"><h1 data-t="h">Which shot do you want for New Year?</h1><p class="ice" id="st-sub" data-t="sub">Don’t say it. Swing your phone like a racquet and Santa will guess.</p>
+<fieldset class="hand two"><label><input type="radio" name="hand" id="h-r" value="1" checked><span data-t="right">Right-handed</span></label><label><input type="radio" name="hand" id="h-l" value="-1"><span data-t="left">Left-handed</span></label></fieldset>
+<button class="go" id="b-go" data-t="go">Walk on court</button><p class="small" data-t="safe"></p></section>
+<section class="panel" id="s-ready" hidden><h2 id="r-h"></h2><div class="ring" id="ring"><svg viewBox="0 0 104 104" aria-hidden="true"><path d="M30 104C28 84 30 70 40 64L66 64C76 70 76 86 72 104z" fill="#f0ae8c"/><rect x="35" y="14" width="34" height="66" rx="6" fill="#0a0a10"/><rect x="38" y="18" width="28" height="58" rx="3" fill="#d8f238"/><path d="M69 62Q80 66 74 78L64 78V70z" fill="#d98f6d"/><path d="M52 58V32M44 40L52 31L60 40" stroke="#0a1a08" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><p class="ice" id="r-p" aria-live="polite"></p><button id="b-manual" data-t="manual"></button></section>
+<section class="panel" id="s-think" hidden><h2 data-t="replay"></h2><div id="hud"></div><p class="ice" id="hud-l"></p></section>
+<section class="panel" id="s-pick" hidden><h2 data-t="ph"></h2><p class="ice" id="p-p"></p><div class="two" id="picks"></div></section>
+<section class="panel" id="s-quiz" hidden><div id="dots"></div><p class="lead" id="q-r" aria-live="polite"></p><h2 id="q-q"></h2><div class="opts" id="opts"></div><button id="b-wrong" data-t="wrong"></button></section>
+<section class="panel" id="s-res" hidden><p class="lead" id="g-r"></p><h2 id="g-t"></h2><p id="g-d"></p><p class="ice" id="g-b"></p><p class="small"><span id="g-m"></span><br><span data-t="warr"></span></p><button class="go" id="b-share"></button><div class="two"><button id="b-pic" data-t="pic"></button><button id="b-again" data-t="again"></button></div></section>
+</main>
+<dialog id="modal"><img id="card" alt=""><p class="small" data-t="hold"></p><button class="go" id="b-send"></button><div class="two"><label class="btn"><span data-t="face"></span><input type="file" id="face" accept="image/*"></label><button id="b-close" data-t="close"></button></div></dialog>
+<pre id="dbg" hidden></pre>
+<script src="app.js"></script>
+</body></html>

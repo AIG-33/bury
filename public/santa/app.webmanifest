@@ -1,0 +1,17 @@
+{
+  "name": "Santa vs. your swing",
+  "short_name": "Santa Swing",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04101f",
+  "theme_color": "#04101f",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
